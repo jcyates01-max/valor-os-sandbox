@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { Suspense } from "react";
-import { listTables } from "@/lib/db-inspect.functions";
+import { getTableCounts } from "@/lib/db-inspect.functions";
 
 const tablesQuery = queryOptions({
-  queryKey: ["db", "tables"],
-  queryFn: () => listTables(),
+  queryKey: ["db", "table-counts"],
+  queryFn: () => getTableCounts(),
 });
 
 export const Route = createFileRoute("/")({

@@ -2,9 +2,42 @@ import { createServerFn } from "@tanstack/react-start";
 
 export type TableInfo = { name: string; count: number | null; error?: string };
 
-export const listTables = createServerFn({ method: "GET" }).handler(async () => {
-  const url = process.env.SUPABASE_URL!;
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY!;
+const TABLES = [
+  "appliance_catalog",
+  "brand_markup",
+  "cabinetry_catalog",
+  "category_markups",
+  "countertop_levels",
+  "customers",
+  "electric_addons",
+  "electric_tiers",
+  "estimates",
+  "gas_tiers",
+  "hdpe_job_inputs",
+  "job_appliances",
+  "job_backsplashes",
+  "job_backwalls",
+  "job_cabinets",
+  "job_columns",
+  "job_countertop_selection",
+  "job_electric",
+  "job_electric_addons",
+  "job_gas",
+  "job_labor",
+  "job_manual_inputs",
+  "job_plumbing",
+  "job_secondary_finishes",
+  "jobs",
+  "line_items",
+  "material_prices",
+  "materials",
+  "stone_catalog",
+  "takeoff_results",
+] as const;
+
+export const getTableCounts = createServerFn({ method: "GET" }).handler(async () => {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
     return { tables: [] as TableInfo[], error: "Supabase env vars missing" };
   }
@@ -12,25 +45,17 @@ export const listTables = createServerFn({ method: "GET" }).handler(async () => 
   const base = `${url}/rest/v1/`;
   const headers = { apikey: key, Authorization: `Bearer ${key}` };
 
-  // PostgREST root returns an OpenAPI document listing all exposed tables.
-  const rootRes = await fetch(base, { headers });
-  if (!rootRes.ok) {
-    return { tables: [] as TableInfo[], error: `Root fetch failed: ${rootRes.status} ${rootRes.statusText}` };
-  }
-  const spec = (await rootRes.json()) as { definitions?: Record<string, unknown>; paths?: Record<string, unknown> };
-  const names = Object.keys(spec.definitions ?? {}).sort();
-
   const tables: TableInfo[] = await Promise.all(
-    names.map(async (name) => {
+    TABLES.map(async (name) => {
       try {
         const res = await fetch(`${base}${encodeURIComponent(name)}?select=*`, {
           method: "HEAD",
           headers: { ...headers, Prefer: "count=exact", Range: "0-0" },
         });
         if (!res.ok) {
-          return { name, count: null, error: `${res.status}` };
+          return { name, count: null, error: `HTTP ${res.status}` };
         }
-        const range = res.headers.get("content-range"); // "0-0/123" or "*/123"
+        const range = res.headers.get("content-range"); // e.g. "0-0/123" or "*/0"
         const total = range?.split("/")[1];
         const count = total && total !== "*" ? Number(total) : null;
         return { name, count };
