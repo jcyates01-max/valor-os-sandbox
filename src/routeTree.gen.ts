@@ -9,11 +9,17 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TakeoffTestRouteImport } from './routes/takeoff-test'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EstimatesIndexRouteImport } from './routes/estimates.index'
 import { Route as EstimatesNewRouteImport } from './routes/estimates.new'
 import { Route as CustomersNewRouteImport } from './routes/customers.new'
 
+const TakeoffTestRoute = TakeoffTestRouteImport.update({
+  id: '/takeoff-test',
+  path: '/takeoff-test',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -37,12 +43,14 @@ const CustomersNewRoute = CustomersNewRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/takeoff-test': typeof TakeoffTestRoute
   '/customers/new': typeof CustomersNewRoute
   '/estimates/new': typeof EstimatesNewRoute
   '/estimates/': typeof EstimatesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/takeoff-test': typeof TakeoffTestRoute
   '/customers/new': typeof CustomersNewRoute
   '/estimates/new': typeof EstimatesNewRoute
   '/estimates': typeof EstimatesIndexRoute
@@ -50,20 +58,33 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/takeoff-test': typeof TakeoffTestRoute
   '/customers/new': typeof CustomersNewRoute
   '/estimates/new': typeof EstimatesNewRoute
   '/estimates/': typeof EstimatesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/customers/new' | '/estimates/new' | '/estimates/'
+  fullPaths:
+    | '/'
+    | '/takeoff-test'
+    | '/customers/new'
+    | '/estimates/new'
+    | '/estimates/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/customers/new' | '/estimates/new' | '/estimates'
-  id: '__root__' | '/' | '/customers/new' | '/estimates/new' | '/estimates/'
+  to: '/' | '/takeoff-test' | '/customers/new' | '/estimates/new' | '/estimates'
+  id:
+    | '__root__'
+    | '/'
+    | '/takeoff-test'
+    | '/customers/new'
+    | '/estimates/new'
+    | '/estimates/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  TakeoffTestRoute: typeof TakeoffTestRoute
   CustomersNewRoute: typeof CustomersNewRoute
   EstimatesNewRoute: typeof EstimatesNewRoute
   EstimatesIndexRoute: typeof EstimatesIndexRoute
@@ -71,6 +92,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/takeoff-test': {
+      id: '/takeoff-test'
+      path: '/takeoff-test'
+      fullPath: '/takeoff-test'
+      preLoaderRoute: typeof TakeoffTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -104,6 +132,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  TakeoffTestRoute: TakeoffTestRoute,
   CustomersNewRoute: CustomersNewRoute,
   EstimatesNewRoute: EstimatesNewRoute,
   EstimatesIndexRoute: EstimatesIndexRoute,
@@ -111,13 +140,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
