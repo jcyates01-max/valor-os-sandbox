@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { calculateTakeoff } from "@/lib/takeoff";
+import { priceLineItems } from "@/lib/pricing";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { Button } from "@/components/ui/button";
@@ -33,13 +34,30 @@ export const Route = createFileRoute("/takeoff-test")({
 });
 
 type EstimateRef = { id: string; name: string };
-type LineItemRow = {
-  section: string | null;
+type PricedRow = {
   description: string | null;
   quantity: number | null;
   unit: string | null;
+  unit_cost: number | null;
+  margin_pct: number | null;
+  line_total: number | null;
   sort_order: number | null;
 };
+
+const MATERIAL_NAMES = [
+  "Aluminum 2x2 stick",
+  "Aluminum 2x3 stick",
+  "Durock backer sheet",
+];
+
+function fmtMoney(n: number | null | undefined) {
+  if (n == null) return "—";
+  return `$${n.toFixed(2)}`;
+}
+function fmtPct(n: number | null | undefined) {
+  if (n == null) return "—";
+  return `${Math.round(n * 100)}%`;
+}
 
 function TakeoffTestPage() {
   const [estimates, setEstimates] = useState<EstimateRef[]>([]);
@@ -57,7 +75,7 @@ function TakeoffTestPage() {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedRows, setSavedRows] = useState<LineItemRow[] | null>(null);
+  const [savedRows, setSavedRows] = useState<PricedRow[] | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -100,6 +118,37 @@ function TakeoffTestPage() {
       };
       const result = calculateTakeoff(input);
 
+      // Read prices + ids for clean-core materials
+      const { data: mats, error: matsErr } = await supabase
+        .from("materials")
+        .select("id, name")
+        .in("name", MATERIAL_NAMES);
+      if (matsErr) throw matsErr;
+      if (!mats || mats.length === 0) throw new Error("No clean-core materials found.");
+
+      const matIds = mats.map((m) => m.id);
+      const { data: prc, error: prcErr } = await supabase
+        .from("material_prices")
+        .select("material_id, unit_cost")
+        .eq("is_current", true)
+        .in("material_id", matIds);
+      if (prcErr) throw prcErr;
+
+      const priceByMaterialId = new Map<string, number>(
+        (prc ?? []).map((p) => [p.material_id as string, Number(p.unit_cost)]),
+      );
+      const prices: Record<string, number> = {};
+      const idByName: Record<string, string> = {};
+      for (const m of mats) {
+        idByName[m.name as string] = m.id as string;
+        const price = priceByMaterialId.get(m.id as string);
+        if (price != null) prices[m.name as string] = price;
+      }
+
+      // v1 PLACEHOLDER — replace when Josh's real markups are seeded
+      const markups = { systemDefaultPct: 0.3 };
+      const priced = priceLineItems(result, { prices, markups });
+
       const selectedEstimate = estimates.find((e) => e.id === selectedEstimateId);
       const takeoffName = selectedEstimate?.name ?? "Takeoff";
 
@@ -116,45 +165,32 @@ function TakeoffTestPage() {
       if (jobErr) throw jobErr;
       if (!job) throw new Error("Job insert returned no row.");
 
-      const rows: Array<{
-        job_id: string;
-        line_source: string;
-        section: string;
-        sort_order: number;
-        description: string;
-        quantity: number;
-        unit: string;
-      }> = [];
-      let order = 1;
-      const push = (description: string, quantity: number | undefined, unit: string) => {
-        if (quantity === undefined) return;
-        rows.push({
-          job_id: job.id,
-          line_source: "computed",
-          section: "materials",
-          sort_order: order++,
-          description,
-          quantity,
-          unit,
-        });
-      };
-      push("Aluminum 2x2 sticks", result.aluminum2x2Sticks, "stick");
-      push("Aluminum 2x3 sticks", result.aluminum2x3Sticks, "stick");
-      push("Durock sheets", result.durockSheets, "sheet");
-      push("Stone flats", result.stoneFlatsSf, "sf");
-      push("Stone corners", result.stoneCorners, "count");
+      const rows = priced.lines.map((line) => ({
+        job_id: job.id,
+        line_source: "computed",
+        section: line.section,
+        sort_order: line.sortOrder,
+        description: line.description,
+        quantity: line.quantity,
+        unit: line.unit,
+        unit_cost: line.unitCost,
+        margin_pct: line.marginPct,
+        line_total: line.lineTotal,
+        calc_reference: line.calcReference,
+        material_id: idByName[line.materialName] ?? null,
+      }));
 
       const { error: liErr } = await supabase.from("line_items").insert(rows);
       if (liErr) throw liErr;
 
       const { data: read, error: readErr } = await supabase
         .from("line_items")
-        .select("section, description, quantity, unit, sort_order")
+        .select("description, quantity, unit, unit_cost, margin_pct, line_total, sort_order")
         .eq("job_id", job.id)
         .order("sort_order");
       if (readErr) throw readErr;
 
-      setSavedRows((read ?? []) as LineItemRow[]);
+      setSavedRows((read ?? []) as PricedRow[]);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -173,8 +209,12 @@ function TakeoffTestPage() {
     ["Corners", cornerCount, setCornerCount],
   ];
 
+  const grandTotal = savedRows
+    ? savedRows.reduce((s, r) => s + (Number(r.line_total) || 0), 0)
+    : 0;
+
   return (
-    <div className="mx-auto max-w-2xl p-6 space-y-6">
+    <div className="mx-auto max-w-3xl p-6 space-y-6">
       <h1 className="text-2xl font-semibold">Takeoff Sandbox — 2x2 Cabinet</h1>
 
       <Card>
@@ -235,30 +275,47 @@ function TakeoffTestPage() {
       {savedRows && (
         <Card>
           <CardHeader>
-            <CardTitle>Saved line items</CardTitle>
+            <CardTitle>Priced line items</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             {savedRows.length === 0 ? (
               <p className="text-sm text-muted-foreground">No line items saved.</p>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Description</TableHead>
-                    <TableHead className="text-right">Quantity</TableHead>
-                    <TableHead>Unit</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {savedRows.map((r, i) => (
-                    <TableRow key={i}>
-                      <TableCell>{r.description}</TableCell>
-                      <TableCell className="text-right font-mono">{r.quantity}</TableCell>
-                      <TableCell>{r.unit}</TableCell>
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Description</TableHead>
+                      <TableHead className="text-right">Qty</TableHead>
+                      <TableHead>Unit</TableHead>
+                      <TableHead className="text-right">Unit cost</TableHead>
+                      <TableHead className="text-right">Margin</TableHead>
+                      <TableHead className="text-right">Line total</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {savedRows.map((r, i) => (
+                      <TableRow key={i}>
+                        <TableCell>{r.description}</TableCell>
+                        <TableCell className="text-right font-mono">{r.quantity}</TableCell>
+                        <TableCell>{r.unit}</TableCell>
+                        <TableCell className="text-right font-mono">
+                          {fmtMoney(r.unit_cost)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono">
+                          {fmtPct(r.margin_pct)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono">
+                          {fmtMoney(r.line_total)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div className="flex justify-end text-base font-semibold">
+                  Grand total: {fmtMoney(grandTotal)}
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
