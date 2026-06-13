@@ -1,0 +1,130 @@
+// =============================================================================
+// pricing.ts — Valor Estimator pricing layer (v1: CLEAN CORE only)
+// -----------------------------------------------------------------------------
+// Pure, deterministic, dependency-free. Consumes the FROZEN takeoff engine's
+// output (quantities) and produces priced line items. It must NEVER import or
+// touch takeoff.ts — pricing is a separate layer that sits *after* the engine.
+//
+// Treat this file the same way as takeoff.ts: it does the math, it is unit-
+// tested (pricing.test.ts), and no AI tool edits it after it is vendored.
+//
+// v1 prices the CLEAN CORE only — aluminum + durock, where price is a flat
+// unit cost. The special cases each get their own slice later and are added by
+// extending CLEAN_CORE / adding sibling builders, never by changing the math:
+//   - stone        (engine gives SF; bought by the box; per-SF price → box/SF reconciliation)
+//   - countertop   (per-SF allowance; customer-facing show-price rule)
+//   - tile         (waste factors)
+//   - trades       (owner-picked allowance TIERS, not derived; AI-locked)
+//   - labor
+//   - appliances   (catalog cost minus brand dealer-discount)
+//
+// MARKUP PRECEDENCE (schema-documented; resolved here, data supplied by the app):
+//   1. customer override   2. per-material   3. per-category   4. system default
+// =============================================================================
+
+/** Current unit cost per material, keyed by material NAME (matches the seeded
+ *  `materials.name`). The app builds this from `material_prices WHERE is_current`. */
+export type MaterialPrices = Record<string, number>;
+
+/** Everything needed to resolve a line's markup. The app reads these from the DB
+ *  (customers.markup_override_pct, materials.default_markup_pct, category_markups)
+ *  and supplies a systemDefaultPct fallback. All percentages are decimal
+ *  fractions: 0.30 = 30%. */
+export interface MarkupConfig {
+  customerOverridePct?: number | null;        // 1. per-customer
+  materialDefaults?: Record<string, number>;  // 2. per-material, by name
+  categoryMarkups?: Record<string, number>;   // 3. per-category
+  systemDefaultPct: number;                    // 4. fallback (REQUIRED)
+}
+
+export interface PricingInput {
+  prices: MaterialPrices;
+  markups: MarkupConfig;
+}
+
+export interface PricedLine {
+  calcReference: string;   // stable key tying this line to what produced it
+  materialName: string;    // matches materials.name (app maps to material_id)
+  description: string;
+  section: string;         // 'materials'
+  sortOrder: number;
+  unit: string;            // 'stick' | 'sheet' | ...
+  quantity: number;
+  unitCost: number;        // raw cost (pre-markup)
+  marginPct: number;       // resolved markup, decimal fraction
+  lineTotal: number;       // round2(quantity * unitCost * (1 + marginPct))
+}
+
+export interface PricingResult {
+  lines: PricedLine[];
+  grandTotal: number;      // sum of lineTotal (clean-core subtotal in v1)
+}
+
+/** The slice of the engine's TakeoffResult that v1 reads. The full TakeoffResult
+ *  is structurally assignable to this, so the app can pass it directly. */
+export interface CleanCoreTakeoff {
+  aluminum2x2Sticks: number;
+  aluminum2x3Sticks: number;
+  durockSheets: number;
+}
+
+interface CleanCoreDef {
+  field: keyof CleanCoreTakeoff;
+  calcReference: string;
+  materialName: string;
+  category: string;
+  unit: string;
+  description: string;
+  sortOrder: number;
+}
+
+// Engine output field -> material/category/calc_reference. The material names
+// match the seeded `materials.name`; the calc_reference values match the
+// schema's documented convention ('aluminum_2x2_sticks', 'durock_sheets', …).
+const CLEAN_CORE: readonly CleanCoreDef[] = [
+  { field: "aluminum2x2Sticks", calcReference: "aluminum_2x2_sticks", materialName: "Aluminum 2x2 stick", category: "aluminum", unit: "stick", description: "Aluminum 2x2 sticks", sortOrder: 1 },
+  { field: "aluminum2x3Sticks", calcReference: "aluminum_2x3_sticks", materialName: "Aluminum 2x3 stick", category: "aluminum", unit: "stick", description: "Aluminum 2x3 sticks", sortOrder: 2 },
+  { field: "durockSheets",      calcReference: "durock_sheets",       materialName: "Durock backer sheet", category: "durock",   unit: "sheet", description: "Durock backer sheet", sortOrder: 3 },
+];
+
+/** Round to cents, EPSILON-safe (avoids 41.599999… style drift). */
+export function round2(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+/** Resolve a line's markup via the documented precedence:
+ *  customer override → per-material → per-category → system default. */
+export function resolveMarkup(materialName: string, category: string, m: MarkupConfig): number {
+  if (m.customerOverridePct != null) return m.customerOverridePct;
+  const perMaterial = m.materialDefaults?.[materialName];
+  if (perMaterial != null) return perMaterial;
+  const perCategory = m.categoryMarkups?.[category];
+  if (perCategory != null) return perCategory;
+  return m.systemDefaultPct;
+}
+
+/** Price the clean-core engine outputs into line items + a grand total. */
+export function priceLineItems(takeoff: CleanCoreTakeoff, input: PricingInput): PricingResult {
+  const lines: PricedLine[] = CLEAN_CORE.map((def) => {
+    const quantity = takeoff[def.field] ?? 0;
+    const unitCost = input.prices[def.materialName];
+    if (unitCost == null) {
+      throw new Error(`pricing: no current price for material "${def.materialName}"`);
+    }
+    const marginPct = resolveMarkup(def.materialName, def.category, input.markups);
+    return {
+      calcReference: def.calcReference,
+      materialName: def.materialName,
+      description: def.description,
+      section: "materials",
+      sortOrder: def.sortOrder,
+      unit: def.unit,
+      quantity,
+      unitCost,
+      marginPct,
+      lineTotal: round2(quantity * unitCost * (1 + marginPct)),
+    };
+  });
+  const grandTotal = round2(lines.reduce((sum, l) => sum + l.lineTotal, 0));
+  return { lines, grandTotal };
+}
