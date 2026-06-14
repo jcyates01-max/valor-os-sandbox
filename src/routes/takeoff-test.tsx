@@ -292,7 +292,7 @@ function TakeoffTestPage() {
       const { data: read, error: readErr } = await supabase
         .from("line_items")
         .select("description, quantity, unit, unit_cost, margin_pct, line_total, sort_order")
-        .eq("job_id", job.id)
+        .eq("job_id", jobId)
         .order("sort_order");
       if (readErr) throw readErr;
 
