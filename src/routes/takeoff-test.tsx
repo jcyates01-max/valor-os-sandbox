@@ -183,12 +183,21 @@ function TakeoffTestPage() {
       if (result.normalTileSf != null || result.largeFormatTileSf != null) {
         const { data: tileCat, error: tileErr } = await supabase
           .from("tile_catalog")
-          .select("tile_type, price_per_sf, material_id");
+          .select("tile_type, price_per_sf");
         if (tileErr) throw new Error("tile_catalog read failed: " + tileErr.message);
         const normalTile = tileCat?.find((t) => t.tile_type === "normal");
         const lfTile = tileCat?.find((t) => t.tile_type === "large_format");
         if (!normalTile || !lfTile)
           throw new Error("tile_catalog missing rows: " + JSON.stringify(tileCat));
+
+        const { data: allMats, error: allMatsErr } = await supabase
+          .from("materials")
+          .select("id, name");
+        if (allMatsErr) throw new Error("materials read failed: " + allMatsErr.message);
+        const materialIdByName = Object.fromEntries(
+          (allMats ?? []).map((m) => [m.name as string, m.id as string]),
+        );
+
         tileLines = priceTile(
           result,
           {
@@ -198,8 +207,10 @@ function TakeoffTestPage() {
           markups,
         );
         console.log("tileLines", tileLines);
-        idByNameAll["Normal tile"] = normalTile.material_id as string;
-        idByNameAll["Large-format tile"] = lfTile.material_id as string;
+        if (materialIdByName["Normal tile"])
+          idByNameAll["Normal tile"] = materialIdByName["Normal tile"];
+        if (materialIdByName["Large-format tile"])
+          idByNameAll["Large-format tile"] = materialIdByName["Large-format tile"];
       }
       const allLines = [...priced.lines, ...stoneLines, ...tileLines];
 
