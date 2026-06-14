@@ -72,6 +72,7 @@ function TakeoffTestPage() {
   const [linearToFinish, setLinearToFinish] = useState(120);
   const [cornerCount, setCornerCount] = useState(2);
   const [stoneChecked, setStoneChecked] = useState(true);
+  const [tileFinish, setTileFinish] = useState<"none" | "normal" | "large_format">("none");
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
