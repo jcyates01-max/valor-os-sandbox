@@ -128,3 +128,74 @@ export function priceLineItems(takeoff: CleanCoreTakeoff, input: PricingInput): 
   const grandTotal = round2(lines.reduce((sum, l) => sum + l.lineTotal, 0));
   return { lines, grandTotal };
 }
+
+// =============================================================================
+// STONE (special case #1) — priced from the engine's box-rounded outputs.
+// -----------------------------------------------------------------------------
+// The engine already rounds quantities up to whole boxes (stoneFlatsSf → 6-SF
+// multiples; stoneCorners → 4-piece multiples), so the box/SF reconciliation is
+// already done upstream — pricing here is just rate × quantity.
+//
+// IMPORTANT — stone is COST + MARKUP, the SAME as the clean core (owner-confirmed):
+// `price_per_sf` is the owner's per-SF COST, and the markup precedence is applied on
+// top (resolveMarkup, category "stone"). The only thing different about stone is the
+// cost SOURCE (stone_catalog, per SF / per corner piece) and that the engine already
+// box-rounds the quantity — the markup itself is identical to every other line.
+//
+// Corners are a PIECE count; each piece covers `cornerCoverageSf` (the engine
+// constant STONE_CORNER_COVERAGE_SF = 1.0), so per-piece price = coverage × rate.
+// =============================================================================
+
+export interface StoneRates {
+  flatsPricePerSf: number;   // stone_catalog (flats).price_per_sf   — all-in quote
+  cornerPricePerSf: number;  // stone_catalog (corners).price_per_sf — all-in quote
+  cornerCoverageSf: number;  // SF per corner piece (pass engine STONE_CORNER_COVERAGE_SF)
+}
+
+/** Engine stone outputs (already box-rounded). Present only when stone is selected. */
+export interface StoneTakeoff {
+  stoneFlatsSf?: number;     // box-rounded SF
+  stoneCorners?: number;     // box-rounded piece count
+}
+
+/** Price the engine's stone outputs. Returns 0-2 lines (flats, corners). */
+export function priceStone(takeoff: StoneTakeoff, rates: StoneRates, markups: MarkupConfig): PricedLine[] {
+  const lines: PricedLine[] = [];
+
+  const flatsSf = takeoff.stoneFlatsSf ?? 0;
+  if (flatsSf > 0) {
+    const marginPct = resolveMarkup("Stone flats", "stone", markups);
+    lines.push({
+      calcReference: "stone_flats",
+      materialName: "Stone flats",
+      description: "Stone flats",
+      section: "materials",
+      sortOrder: 4,
+      unit: "sf",
+      quantity: flatsSf,
+      unitCost: rates.flatsPricePerSf,   // per-SF COST (marked up below)
+      marginPct,
+      lineTotal: round2(flatsSf * rates.flatsPricePerSf * (1 + marginPct)),
+    });
+  }
+
+  const corners = takeoff.stoneCorners ?? 0;
+  if (corners > 0) {
+    const costPerPiece = round2(rates.cornerCoverageSf * rates.cornerPricePerSf);
+    const marginPct = resolveMarkup("Stone corners", "stone", markups);
+    lines.push({
+      calcReference: "stone_corners",
+      materialName: "Stone corners",
+      description: "Stone corners",
+      section: "materials",
+      sortOrder: 5,
+      unit: "count",
+      quantity: corners,
+      unitCost: costPerPiece,            // coverage × per-SF COST (marked up below)
+      marginPct,
+      lineTotal: round2(corners * costPerPiece * (1 + marginPct)),
+    });
+  }
+
+  return lines;
+}
