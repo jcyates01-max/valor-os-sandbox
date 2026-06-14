@@ -218,20 +218,57 @@ function TakeoffTestPage() {
       const selectedEstimate = estimates.find((e) => e.id === selectedEstimateId);
       const takeoffName = selectedEstimate?.name ?? "Takeoff";
 
-      const { data: job, error: jobErr } = await supabase
+      const jobInputs = {
+        takeoff_name: takeoffName,
+        finish_stone: finish === "stone",
+        finish_normal_tile: finish === "normal",
+        finish_large_format_tile: finish === "large_format",
+      };
+
+      const { data: current, error: currentErr } = await supabase
         .from("jobs")
-        .insert({
-          estimate_id: selectedEstimateId,
-          version_number: 1,
-          takeoff_name: takeoffName,
-          finish_stone: finish === "stone",
-          finish_normal_tile: finish === "normal",
-          finish_large_format_tile: finish === "large_format",
-        })
-        .select()
-        .single();
-      if (jobErr) throw jobErr;
-      if (!job) throw new Error("Job insert returned no row.");
+        .select("id")
+        .eq("estimate_id", selectedEstimateId)
+        .eq("is_current_version", true)
+        .maybeSingle();
+      if (currentErr) throw new Error("jobs read failed: " + currentErr.message);
+
+      let jobId: string;
+      if (!current) {
+        const { data: job, error: jobErr } = await supabase
+          .from("jobs")
+          .insert({
+            estimate_id: selectedEstimateId,
+            version_number: 1,
+            is_current_version: true,
+            ...jobInputs,
+          })
+          .select("id")
+          .single();
+        if (jobErr) throw new Error("jobs insert failed: " + jobErr.message);
+        if (!job) throw new Error("Job insert returned no row.");
+        jobId = job.id as string;
+      } else {
+        jobId = current.id as string;
+        const { error: updErr } = await supabase
+          .from("jobs")
+          .update(jobInputs)
+          .eq("id", jobId);
+        if (updErr) throw new Error("jobs update failed: " + updErr.message);
+      }
+
+      // Replace computed outputs only — leave manual lines intact
+      const { error: trDelErr } = await supabase
+        .from("takeoff_results")
+        .delete()
+        .eq("job_id", jobId);
+      if (trDelErr) throw new Error("takeoff_results delete failed: " + trDelErr.message);
+      const { error: liDelErr } = await supabase
+        .from("line_items")
+        .delete()
+        .eq("job_id", jobId)
+        .eq("line_source", "computed");
+      if (liDelErr) throw new Error("line_items delete failed: " + liDelErr.message);
 
       const rows = allLines.map((line) => ({
         job_id: job.id,
