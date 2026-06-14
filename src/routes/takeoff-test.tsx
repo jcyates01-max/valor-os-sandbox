@@ -115,7 +115,11 @@ function TakeoffTestPage() {
             cornerCount: Number(cornerCount),
           },
         ],
-        finishes: { stone: stoneChecked },
+        finishes: {
+          stone: stoneChecked,
+          normalTile: tileFinish === "normal",
+          largeFormatTile: tileFinish === "large_format",
+        },
       };
       const result = calculateTakeoff(input);
 
