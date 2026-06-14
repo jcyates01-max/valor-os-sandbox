@@ -115,9 +115,9 @@ function TakeoffTestPage() {
           },
         ],
         finishes: {
-          stone: stoneChecked,
-          normalTile: tileFinish === "normal",
-          largeFormatTile: tileFinish === "large_format",
+          stone: finish === "stone" ? true : undefined,
+          normalTile: finish === "normal" ? true : undefined,
+          largeFormatTile: finish === "large_format" ? true : undefined,
         },
       };
       const result = calculateTakeoff(input);
