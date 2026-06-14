@@ -322,6 +322,18 @@ function TakeoffTestPage() {
             />
             <Label htmlFor="stone">Stone finish</Label>
           </div>
+          <div className="space-y-1">
+            <Label>Kitchen finish tile</Label>
+            <Select value={tileFinish} onValueChange={(v) => setTileFinish(v as "none" | "normal" | "large_format")}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="normal">Normal tile</SelectItem>
+                <SelectItem value="large_format">Large-format tile</SelectItem>
+              </SelectContent>
+            </Select>
           <Button onClick={handleComputeAndSave} disabled={saving || !selectedEstimateId}>
             {saving ? "Saving…" : "Compute & Save"}
           </Button>
