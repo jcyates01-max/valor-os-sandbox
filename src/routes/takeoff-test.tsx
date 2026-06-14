@@ -328,22 +328,14 @@ function TakeoffTestPage() {
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="stone"
-              checked={stoneChecked}
-              onCheckedChange={(c) => setStoneChecked(c === true)}
-            />
-            <Label htmlFor="stone">Stone finish</Label>
-          </div>
           <div className="space-y-1">
-            <Label>Kitchen finish tile</Label>
-            <Select value={tileFinish} onValueChange={(v) => setTileFinish(v as "none" | "normal" | "large_format")}>
+            <Label>Kitchen finish</Label>
+            <Select value={finish} onValueChange={(v) => setFinish(v as "stone" | "normal" | "large_format")}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="stone">Stone</SelectItem>
                 <SelectItem value="normal">Normal tile</SelectItem>
                 <SelectItem value="large_format">Large-format tile</SelectItem>
               </SelectContent>
