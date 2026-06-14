@@ -201,44 +201,71 @@ export function priceStone(takeoff: StoneTakeoff, rates: StoneRates, markups: Ma
 }
 
 // =============================================================================
-// TILE (special case #2) — an ALLOWANCE, priced cost × markup as ONE combined line.
+// TILE (special case #2) — kitchen FINISH tile, priced as a per-SF ALLOWANCE.
 // -----------------------------------------------------------------------------
-// Tile is sold as a per-SF ALLOWANCE (cf. the Maisano estimate's "$5/SF allowance
-// includes up to 131 SF + waste"), NOT a counted material. `allowancePerSf` is the
-// owner's per-SF COST; the markup precedence applies on top (resolveMarkup, category
-// "tile"), exactly like every other line.
+// Tile is sold as a per-SF allowance (cf. the Maisano estimate's "$5/SF allowance
+// includes up to 131 SF + waste"), cost × markup like every other line. The
+// kitchen FINISH is one tile format OR the other — jobs.finish_normal_tile XOR
+// jobs.finish_large_format_tile — so the engine fills exactly one SF bucket, and
+// the two formats carry their OWN rates (tile_catalog 'normal' / 'large_format').
+// priceTile emits the matching single line, correctly labeled. (large_format_tile_count
+// exists in the engine output for ORDERING; the customer allowance line is per-SF,
+// so large-format is priced by its SF, not its piece count.)
 //
-// Normal and large-format tile carry the SAME per-SF allowance — the format affects
-// WASTE, and that waste is already baked into the engine's SF outputs upstream
-// (large-format gets the safer corner-waste logic in takeoff.ts). So both SF figures
-// sum into ONE allowance line at one rate; nothing format-specific is left to price.
+// SCOPE: kitchen finish ONLY. The BACKSPLASH is a separate priced element with its
+// own finishes (job_backsplashes A=granite / B=tile / C=tile+grill / D=stone+granite)
+// and its own engine SF outputs; it is NOT priced here (calc_reference 'backsplash:N').
 // =============================================================================
 
 export interface TileRates {
-  allowancePerSf: number;    // per-SF COST allowance (marked up here)
+  normalPricePerSf: number;       // tile_catalog 'normal'.price_per_sf       (per-SF COST)
+  largeFormatPricePerSf: number;  // tile_catalog 'large_format'.price_per_sf (per-SF COST)
 }
 
-/** Engine tile outputs (waste already applied upstream). Present only when tile is selected. */
+/** Engine finish-tile outputs (waste already applied upstream). Present only when
+ *  the kitchen finish is tile — and then only ONE bucket (normal XOR large-format). */
 export interface TileTakeoff {
   normalTileSf?: number;
   largeFormatTileSf?: number;
 }
 
-/** Price tile as a single combined allowance line (normal + large-format SF). 0-1 lines. */
+/** Price the kitchen FINISH tile. One line per format present (normally 0 or 1). */
 export function priceTile(takeoff: TileTakeoff, rates: TileRates, markups: MarkupConfig): PricedLine[] {
-  const totalSf = (takeoff.normalTileSf ?? 0) + (takeoff.largeFormatTileSf ?? 0);
-  if (totalSf <= 0) return [];
-  const marginPct = resolveMarkup("Normal tile", "tile", markups);
-  return [{
-    calcReference: "tile_allowance",
-    materialName: "Normal tile",       // representative material for the combined line
-    description: "Tile allowance",
-    section: "materials",
-    sortOrder: 6,
-    unit: "sf",
-    quantity: totalSf,
-    unitCost: rates.allowancePerSf,    // per-SF COST (allowance); marked up below
-    marginPct,
-    lineTotal: round2(totalSf * rates.allowancePerSf * (1 + marginPct)),
-  }];
+  const lines: PricedLine[] = [];
+
+  const normalSf = takeoff.normalTileSf ?? 0;
+  if (normalSf > 0) {
+    const marginPct = resolveMarkup("Normal tile", "tile", markups);
+    lines.push({
+      calcReference: "tile_normal",
+      materialName: "Normal tile",
+      description: "Normal tile (finish)",
+      section: "materials",
+      sortOrder: 6,
+      unit: "sf",
+      quantity: normalSf,
+      unitCost: rates.normalPricePerSf,    // per-SF COST (allowance); marked up below
+      marginPct,
+      lineTotal: round2(normalSf * rates.normalPricePerSf * (1 + marginPct)),
+    });
+  }
+
+  const lfSf = takeoff.largeFormatTileSf ?? 0;
+  if (lfSf > 0) {
+    const marginPct = resolveMarkup("Large-format tile", "tile", markups);
+    lines.push({
+      calcReference: "tile_large_format",
+      materialName: "Large-format tile",
+      description: "Large-format tile (finish)",
+      section: "materials",
+      sortOrder: 7,
+      unit: "sf",
+      quantity: lfSf,
+      unitCost: rates.largeFormatPricePerSf,   // per-SF COST (allowance); marked up below
+      marginPct,
+      lineTotal: round2(lfSf * rates.largeFormatPricePerSf * (1 + marginPct)),
+    });
+  }
+
+  return lines;
 }
