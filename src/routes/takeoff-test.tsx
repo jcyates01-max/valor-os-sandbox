@@ -334,6 +334,7 @@ function TakeoffTestPage() {
                 <SelectItem value="large_format">Large-format tile</SelectItem>
               </SelectContent>
             </Select>
+          </div>
           <Button onClick={handleComputeAndSave} disabled={saving || !selectedEstimateId}>
             {saving ? "Saving…" : "Compute & Save"}
           </Button>
