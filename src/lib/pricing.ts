@@ -199,3 +199,46 @@ export function priceStone(takeoff: StoneTakeoff, rates: StoneRates, markups: Ma
 
   return lines;
 }
+
+// =============================================================================
+// TILE (special case #2) — an ALLOWANCE, priced cost × markup as ONE combined line.
+// -----------------------------------------------------------------------------
+// Tile is sold as a per-SF ALLOWANCE (cf. the Maisano estimate's "$5/SF allowance
+// includes up to 131 SF + waste"), NOT a counted material. `allowancePerSf` is the
+// owner's per-SF COST; the markup precedence applies on top (resolveMarkup, category
+// "tile"), exactly like every other line.
+//
+// Normal and large-format tile carry the SAME per-SF allowance — the format affects
+// WASTE, and that waste is already baked into the engine's SF outputs upstream
+// (large-format gets the safer corner-waste logic in takeoff.ts). So both SF figures
+// sum into ONE allowance line at one rate; nothing format-specific is left to price.
+// =============================================================================
+
+export interface TileRates {
+  allowancePerSf: number;    // per-SF COST allowance (marked up here)
+}
+
+/** Engine tile outputs (waste already applied upstream). Present only when tile is selected. */
+export interface TileTakeoff {
+  normalTileSf?: number;
+  largeFormatTileSf?: number;
+}
+
+/** Price tile as a single combined allowance line (normal + large-format SF). 0-1 lines. */
+export function priceTile(takeoff: TileTakeoff, rates: TileRates, markups: MarkupConfig): PricedLine[] {
+  const totalSf = (takeoff.normalTileSf ?? 0) + (takeoff.largeFormatTileSf ?? 0);
+  if (totalSf <= 0) return [];
+  const marginPct = resolveMarkup("Normal tile", "tile", markups);
+  return [{
+    calcReference: "tile_allowance",
+    materialName: "Normal tile",       // representative material for the combined line
+    description: "Tile allowance",
+    section: "materials",
+    sortOrder: 6,
+    unit: "sf",
+    quantity: totalSf,
+    unitCost: rates.allowancePerSf,    // per-SF COST (allowance); marked up below
+    marginPct,
+    lineTotal: round2(totalSf * rates.allowancePerSf * (1 + marginPct)),
+  }];
+}
