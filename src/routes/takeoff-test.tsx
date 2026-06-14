@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { calculateTakeoff } from "@/lib/takeoff";
-import { priceLineItems } from "@/lib/pricing";
+import { calculateTakeoff, STONE_CORNER_COVERAGE_SF } from "@/lib/takeoff";
+import { priceLineItems, priceStone, type PricedLine } from "@/lib/pricing";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { Button } from "@/components/ui/button";
@@ -149,6 +149,33 @@ function TakeoffTestPage() {
       const markups = { systemDefaultPct: 0.3 };
       const priced = priceLineItems(result, { prices, markups });
 
+      // Stone pricing
+      let stoneLines: PricedLine[] = [];
+      const idByNameAll: Record<string, string> = { ...idByName };
+      if (result.stoneFlatsSf != null || result.stoneCorners != null) {
+        const { data: stoneCat, error: stoneErr } = await supabase
+          .from("stone_catalog")
+          .select("kind, price_per_sf, material_id");
+        if (stoneErr) throw stoneErr;
+        const flatsCat = (stoneCat ?? []).find((s) => s.kind === "flats");
+        const cornersCat = (stoneCat ?? []).find((s) => s.kind === "corners");
+        if (!flatsCat || !cornersCat) throw new Error("Stone catalog missing flats/corners.");
+        stoneLines = priceStone(
+          result,
+          {
+            flatsPricePerSf: Number(flatsCat.price_per_sf),
+            cornerPricePerSf: Number(cornersCat.price_per_sf),
+            cornerCoverageSf: STONE_CORNER_COVERAGE_SF,
+          },
+          markups,
+        );
+        idByNameAll["Stone flats"] = flatsCat.material_id as string;
+        idByNameAll["Stone corners"] = cornersCat.material_id as string;
+      }
+      const allLines = [...priced.lines, ...stoneLines];
+
+
+
       const selectedEstimate = estimates.find((e) => e.id === selectedEstimateId);
       const takeoffName = selectedEstimate?.name ?? "Takeoff";
 
@@ -165,7 +192,7 @@ function TakeoffTestPage() {
       if (jobErr) throw jobErr;
       if (!job) throw new Error("Job insert returned no row.");
 
-      const rows = priced.lines.map((line) => ({
+      const rows = allLines.map((line) => ({
         job_id: job.id,
         line_source: "computed",
         section: line.section,
@@ -177,8 +204,9 @@ function TakeoffTestPage() {
         margin_pct: line.marginPct,
         line_total: line.lineTotal,
         calc_reference: line.calcReference,
-        material_id: idByName[line.materialName] ?? null,
+        material_id: idByNameAll[line.materialName] ?? null,
       }));
+
 
       const { error: liErr } = await supabase.from("line_items").insert(rows);
       if (liErr) throw liErr;
