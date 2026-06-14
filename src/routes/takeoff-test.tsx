@@ -128,7 +128,7 @@ function TakeoffTestPage() {
         .from("materials")
         .select("id, name")
         .in("name", MATERIAL_NAMES);
-      if (matsErr) throw matsErr;
+      if (matsErr) throw new Error("materials read failed: " + matsErr.message);
       if (!mats || mats.length === 0) throw new Error("No clean-core materials found.");
 
       const matIds = mats.map((m) => m.id);
