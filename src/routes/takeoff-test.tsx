@@ -183,21 +183,23 @@ function TakeoffTestPage() {
       if (result.normalTileSf != null || result.largeFormatTileSf != null) {
         const { data: tileCat, error: tileErr } = await supabase
           .from("tile_catalog")
-          .select("kind, price_per_sf, material_id");
-        if (tileErr) throw tileErr;
-        const normalCat = (tileCat ?? []).find((t) => t.kind === "normal");
-        const lfCat = (tileCat ?? []).find((t) => t.kind === "large_format");
-        if (!normalCat || !lfCat) throw new Error("Tile catalog missing normal/large_format.");
+          .select("tile_type, price_per_sf, material_id");
+        if (tileErr) throw new Error("tile_catalog read failed: " + tileErr.message);
+        const normalTile = tileCat?.find((t) => t.tile_type === "normal");
+        const lfTile = tileCat?.find((t) => t.tile_type === "large_format");
+        if (!normalTile || !lfTile)
+          throw new Error("tile_catalog missing rows: " + JSON.stringify(tileCat));
         tileLines = priceTile(
           result,
           {
-            normalPricePerSf: Number(normalCat.price_per_sf),
-            largeFormatPricePerSf: Number(lfCat.price_per_sf),
+            normalPricePerSf: Number(normalTile.price_per_sf),
+            largeFormatPricePerSf: Number(lfTile.price_per_sf),
           },
           markups,
         );
-        idByNameAll["Normal tile"] = normalCat.material_id as string;
-        idByNameAll["Large-format tile"] = lfCat.material_id as string;
+        console.log("tileLines", tileLines);
+        idByNameAll["Normal tile"] = normalTile.material_id as string;
+        idByNameAll["Large-format tile"] = lfTile.material_id as string;
       }
       const allLines = [...priced.lines, ...stoneLines, ...tileLines];
 
@@ -249,7 +251,9 @@ function TakeoffTestPage() {
 
       setSavedRows((read ?? []) as PricedRow[]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      console.error("Compute & Save failed:", e);
+      const err = e as { message?: string };
+      setError(err?.message ?? JSON.stringify(e));
     } finally {
       setSaving(false);
     }
