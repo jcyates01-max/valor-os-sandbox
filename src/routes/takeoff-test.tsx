@@ -224,9 +224,9 @@ function TakeoffTestPage() {
           estimate_id: selectedEstimateId,
           version_number: 1,
           takeoff_name: takeoffName,
-          finish_stone: stoneChecked,
-          finish_normal_tile: tileFinish === "normal",
-          finish_large_format_tile: tileFinish === "large_format",
+          finish_stone: finish === "stone",
+          finish_normal_tile: finish === "normal",
+          finish_large_format_tile: finish === "large_format",
         })
         .select()
         .single();
