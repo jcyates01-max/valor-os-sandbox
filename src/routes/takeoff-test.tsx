@@ -71,8 +71,7 @@ function TakeoffTestPage() {
   const [widthCount, setWidthCount] = useState(2);
   const [linearToFinish, setLinearToFinish] = useState(120);
   const [cornerCount, setCornerCount] = useState(2);
-  const [stoneChecked, setStoneChecked] = useState(true);
-  const [tileFinish, setTileFinish] = useState<"none" | "normal" | "large_format">("none");
+  const [finish, setFinish] = useState<"stone" | "normal" | "large_format">("normal");
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -116,9 +115,9 @@ function TakeoffTestPage() {
           },
         ],
         finishes: {
-          stone: stoneChecked,
-          normalTile: tileFinish === "normal",
-          largeFormatTile: tileFinish === "large_format",
+          stone: finish === "stone" ? true : undefined,
+          normalTile: finish === "normal" ? true : undefined,
+          largeFormatTile: finish === "large_format" ? true : undefined,
         },
       };
       const result = calculateTakeoff(input);
@@ -225,9 +224,9 @@ function TakeoffTestPage() {
           estimate_id: selectedEstimateId,
           version_number: 1,
           takeoff_name: takeoffName,
-          finish_stone: stoneChecked,
-          finish_normal_tile: tileFinish === "normal",
-          finish_large_format_tile: tileFinish === "large_format",
+          finish_stone: finish === "stone",
+          finish_normal_tile: finish === "normal",
+          finish_large_format_tile: finish === "large_format",
         })
         .select()
         .single();
@@ -329,22 +328,14 @@ function TakeoffTestPage() {
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="stone"
-              checked={stoneChecked}
-              onCheckedChange={(c) => setStoneChecked(c === true)}
-            />
-            <Label htmlFor="stone">Stone finish</Label>
-          </div>
           <div className="space-y-1">
-            <Label>Kitchen finish tile</Label>
-            <Select value={tileFinish} onValueChange={(v) => setTileFinish(v as "none" | "normal" | "large_format")}>
+            <Label>Kitchen finish</Label>
+            <Select value={finish} onValueChange={(v) => setFinish(v as "stone" | "normal" | "large_format")}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="stone">Stone</SelectItem>
                 <SelectItem value="normal">Normal tile</SelectItem>
                 <SelectItem value="large_format">Large-format tile</SelectItem>
               </SelectContent>
