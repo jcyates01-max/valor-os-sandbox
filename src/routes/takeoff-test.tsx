@@ -177,7 +177,29 @@ function TakeoffTestPage() {
         idByNameAll["Stone flats"] = flatsCat.material_id as string;
         idByNameAll["Stone corners"] = cornersCat.material_id as string;
       }
-      const allLines = [...priced.lines, ...stoneLines];
+
+      // Tile pricing (kitchen finish — normal XOR large-format)
+      let tileLines: PricedLine[] = [];
+      if (result.normalTileSf != null || result.largeFormatTileSf != null) {
+        const { data: tileCat, error: tileErr } = await supabase
+          .from("tile_catalog")
+          .select("kind, price_per_sf, material_id");
+        if (tileErr) throw tileErr;
+        const normalCat = (tileCat ?? []).find((t) => t.kind === "normal");
+        const lfCat = (tileCat ?? []).find((t) => t.kind === "large_format");
+        if (!normalCat || !lfCat) throw new Error("Tile catalog missing normal/large_format.");
+        tileLines = priceTile(
+          result,
+          {
+            normalPricePerSf: Number(normalCat.price_per_sf),
+            largeFormatPricePerSf: Number(lfCat.price_per_sf),
+          },
+          markups,
+        );
+        idByNameAll["Normal tile"] = normalCat.material_id as string;
+        idByNameAll["Large-format tile"] = lfCat.material_id as string;
+      }
+      const allLines = [...priced.lines, ...stoneLines, ...tileLines];
 
 
 
