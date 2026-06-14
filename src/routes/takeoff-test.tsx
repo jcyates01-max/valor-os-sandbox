@@ -213,6 +213,8 @@ function TakeoffTestPage() {
           version_number: 1,
           takeoff_name: takeoffName,
           finish_stone: stoneChecked,
+          finish_normal_tile: tileFinish === "normal",
+          finish_large_format_tile: tileFinish === "large_format",
         })
         .select()
         .single();
