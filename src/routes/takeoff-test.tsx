@@ -271,7 +271,7 @@ function TakeoffTestPage() {
       if (liDelErr) throw new Error("line_items delete failed: " + liDelErr.message);
 
       const rows = allLines.map((line) => ({
-        job_id: job.id,
+        job_id: jobId,
         line_source: "computed",
         section: line.section,
         sort_order: line.sortOrder,
