@@ -73,6 +73,13 @@ function TakeoffTestPage() {
   const [cornerCount, setCornerCount] = useState(2);
   const [finish, setFinish] = useState<"stone" | "normal" | "large_format">("normal");
 
+  const [backsplashType, setBacksplashType] = useState<"none" | "A" | "B" | "C" | "D">("none");
+  const [backsplashHeight, setBacksplashHeight] = useState(18);
+  const [totalWidth, setTotalWidth] = useState(120);
+  const [grillWidth, setGrillWidth] = useState(36);
+  const [grillHeight, setGrillHeight] = useState(18);
+  const [ceilingHeight, setCeilingHeight] = useState(96);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedRows, setSavedRows] = useState<PricedRow[] | null>(null);
