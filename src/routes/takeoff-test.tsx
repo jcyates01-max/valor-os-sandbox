@@ -576,6 +576,41 @@ function TakeoffTestPage() {
           <CardTitle>Inputs</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {jobType === "hdpe_composite" ? (
+            <>
+              <div className="space-y-1">
+                <Label>Cabinetry product</Label>
+                <Select value={selectedCabinetryId} onValueChange={setSelectedCabinetryId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pick a cabinetry product…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {cabCat.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {`${c.brand ?? ""} — ${c.product_name} ($${Number(c.price_per_lf)}/LF)`.replace(/^ — /, "")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label>Total linear feet</Label>
+                <Input
+                  type="number"
+                  value={totalLinearFeet}
+                  onChange={(e) => setTotalLinearFeet(e.target.value)}
+                />
+              </div>
+              <Button
+                onClick={handleComputeAndSave}
+                disabled={saving || !selectedEstimateId || !selectedCabinetryId}
+              >
+                {saving ? "Saving…" : "Compute & Save"}
+              </Button>
+              {error && <p className="text-sm text-destructive">{error}</p>}
+            </>
+          ) : (
+          <></>
           <div className="grid grid-cols-2 gap-4">
             {fields.map(([label, value, setter]) => (
               <div key={label} className="space-y-1">
