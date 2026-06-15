@@ -432,7 +432,11 @@ function DetailsStep() {
             ? "Enter dimensions for each piece configured in Setup."
             : "Pick a cabinetry product and enter total linear feet."}
         </p>
+        <p className="text-[12px] text-[var(--brand-muted)] italic">
+          Tip: type math right in a cell — e.g. <span className="font-mono not-italic">96 + 24 - 6</span> — and it calculates when you click away.
+        </p>
       </header>
+
 
       {error && (
         <div className="rounded-[4px] border border-[#d64545]/40 bg-[#d64545]/10 px-4 py-3 text-[13px] text-[#a52a2a]">
