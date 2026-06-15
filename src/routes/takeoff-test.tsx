@@ -498,6 +498,15 @@ function TakeoffTestPage() {
               ))}
             </div>
           )}
+          <div className="space-y-1">
+            <Label>Schluter strips (optional)</Label>
+            <Input
+              type="number"
+              placeholder="blank = none"
+              value={schluterSticks}
+              onChange={(e) => setSchluterSticks(e.target.value)}
+            />
+          </div>
           <Button onClick={handleComputeAndSave} disabled={saving || !selectedEstimateId}>
             {saving ? "Saving…" : "Compute & Save"}
           </Button>
