@@ -107,6 +107,8 @@ function DetailsStep() {
     price_per_lf_snapshot: null,
   });
   const [finish, setFinish] = useState<FinishInputs>(DEFAULT_FINISH);
+  const [backsplash, setBacksplash] = useState<BacksplashRow | null>(null);
+  const [schluterSticks, setSchluterSticks] = useState<string>("");
 
   useEffect(() => {
     if (!estimateId) {
