@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { useCreateEstimate } from "./-create-estimate/context";
+
 
 export const Route = createFileRoute("/estimates/create/details")({
   component: DetailsStep,
@@ -430,7 +432,11 @@ function DetailsStep() {
             ? "Enter dimensions for each piece configured in Setup."
             : "Pick a cabinetry product and enter total linear feet."}
         </p>
+        <p className="text-[12px] text-[var(--brand-muted)] italic">
+          Tip: type math right in a cell — e.g. <span className="font-mono not-italic">96 + 24 - 6</span> — and it calculates when you click away.
+        </p>
       </header>
+
 
       {error && (
         <div className="rounded-[4px] border border-[#d64545]/40 bg-[#d64545]/10 px-4 py-3 text-[13px] text-[#a52a2a]">
@@ -707,22 +713,19 @@ function HdpeCard({
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1.5 max-w-xs">
-          <Label>Total Linear Feet</Label>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="any"
-            min={0}
-            value={value.total_linear_feet}
-            onChange={(e) => onChange({ total_linear_feet: e.target.value })}
-            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+        <div className="max-w-xs">
+          <FormulaNumberInput
+            label="Total Linear Feet"
+            value={value.total_linear_feet === "" ? null : Number(value.total_linear_feet)}
+            opts={{ min: 0 }}
+            onCommit={(v) => onChange({ total_linear_feet: v == null ? "" : String(v) })}
           />
         </div>
       </div>
     </CardShell>
   );
 }
+
 
 function FinishCard({
   value,
@@ -753,19 +756,14 @@ function FinishCard({
             <option value="stone">Stone</option>
           </select>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>Tile waste %</Label>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="any"
-            min={0}
-            value={value.tile_waste_pct}
-            onChange={(e) => onChange({ tile_waste_pct: e.target.value })}
-            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
-            placeholder="0"
-          />
-        </div>
+        <FormulaNumberInput
+          label="Tile waste %"
+          value={value.tile_waste_pct === "" ? null : Number(value.tile_waste_pct)}
+          opts={{ min: 0 }}
+          suffix="%"
+          placeholder="0"
+          onCommit={(v) => onChange({ tile_waste_pct: v == null ? "" : String(v) })}
+        />
       </div>
 
       {isLF && (
@@ -774,57 +772,34 @@ function FinishCard({
             Needed to calculate large-format tile SF — the tile area reads 0 until these are filled.
           </div>
           <FieldGrid>
-            <div className="flex flex-col gap-1.5">
-              <Label>Grout width (in)</Label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min={0}
-                value={value.lf_grout_width_in}
-                onChange={(e) => onChange({ lf_grout_width_in: e.target.value })}
-                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Tile width (in)</Label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min={0}
-                value={value.lf_tile_width_in}
-                onChange={(e) => onChange({ lf_tile_width_in: e.target.value })}
-                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Tile height (in)</Label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min={0}
-                value={value.lf_tile_height_in}
-                onChange={(e) => onChange({ lf_tile_height_in: e.target.value })}
-                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Waste additional pieces</Label>
-              <input
-                type="number"
-                inputMode="numeric"
-                step={1}
-                min={0}
-                value={value.lf_waste_extra_pieces}
-                onChange={(e) => onChange({ lf_waste_extra_pieces: e.target.value })}
-                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
-              />
-            </div>
+            <FormulaNumberInput
+              label="Grout width (in)"
+              value={value.lf_grout_width_in === "" ? null : Number(value.lf_grout_width_in)}
+              opts={{ min: 0 }}
+              onCommit={(v) => onChange({ lf_grout_width_in: v == null ? "" : String(v) })}
+            />
+            <FormulaNumberInput
+              label="Tile width (in)"
+              value={value.lf_tile_width_in === "" ? null : Number(value.lf_tile_width_in)}
+              opts={{ min: 0 }}
+              onCommit={(v) => onChange({ lf_tile_width_in: v == null ? "" : String(v) })}
+            />
+            <FormulaNumberInput
+              label="Tile height (in)"
+              value={value.lf_tile_height_in === "" ? null : Number(value.lf_tile_height_in)}
+              opts={{ min: 0 }}
+              onCommit={(v) => onChange({ lf_tile_height_in: v == null ? "" : String(v) })}
+            />
+            <FormulaNumberInput
+              label="Waste additional pieces"
+              value={value.lf_waste_extra_pieces === "" ? null : Number(value.lf_waste_extra_pieces)}
+              opts={{ integer: true, min: 0 }}
+              onCommit={(v) => onChange({ lf_waste_extra_pieces: v == null ? "" : String(v) })}
+            />
           </FieldGrid>
         </div>
       )}
+
     </CardShell>
   );
 }
@@ -854,35 +829,16 @@ function NumberField({
   integer: boolean;
   onChange: (v: number | null) => void;
 }) {
-  const [text, setText] = useState<string>(value == null ? "" : String(value));
-  // Keep local text in sync if parent value changes externally
-  useEffect(() => {
-    setText(value == null ? "" : String(value));
-  }, [value]);
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label>{label}</Label>
-      <input
-        type="number"
-        inputMode={integer ? "numeric" : "decimal"}
-        step={integer ? 1 : "any"}
-        min={0}
-        value={text}
-        onChange={(e) => {
-          const v = e.target.value;
-          setText(v);
-          if (v === "") {
-            onChange(null);
-            return;
-          }
-          const n = integer ? parseInt(v, 10) : parseFloat(v);
-          if (Number.isFinite(n)) onChange(n);
-        }}
-        className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
-      />
-    </div>
+    <FormulaNumberInput
+      label={label}
+      value={value}
+      opts={integer ? { integer: true, min: 0 } : { min: 0 }}
+      onCommit={onChange}
+    />
   );
 }
+
 
 function EmptyHint({ children }: { children: React.ReactNode }) {
   return (
@@ -959,20 +915,15 @@ function SchluterCard({
   return (
     <CardShell title="Schluter" complete={complete}>
       <div className="max-w-xs">
-        <div className="flex flex-col gap-1.5">
-          <Label>Sticks of Schluter</Label>
-          <input
-            type="number"
-            inputMode="numeric"
-            step={1}
-            min={0}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
-          />
-          <p className="text-[12px] text-[var(--brand-muted)]">Manual count — design-dependent.</p>
-        </div>
+        <FormulaNumberInput
+          label="Sticks of Schluter"
+          value={value === "" ? null : Number(value)}
+          opts={{ integer: true, min: 0 }}
+          onCommit={(v) => onChange(v == null ? "" : String(v))}
+        />
+        <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">Manual count — design-dependent.</p>
       </div>
     </CardShell>
+
   );
 }
