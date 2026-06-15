@@ -96,6 +96,7 @@ function DetailsStep() {
     total_linear_feet: "",
     price_per_lf_snapshot: null,
   });
+  const [finish, setFinish] = useState<FinishInputs>(DEFAULT_FINISH);
 
   useEffect(() => {
     if (!estimateId) {
