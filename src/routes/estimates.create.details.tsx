@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { useCreateEstimate } from "./-create-estimate/context";
+
 
 export const Route = createFileRoute("/estimates/create/details")({
   component: DetailsStep,
