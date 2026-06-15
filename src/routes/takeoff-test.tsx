@@ -107,7 +107,7 @@ function TakeoffTestPage() {
     setSaving(true);
     setSavedRows(null);
     try {
-      const input = {
+      const input: Parameters<typeof calculateTakeoff>[0] = {
         cabinets: [
           {
             kind: "2x2" as const,
@@ -127,6 +127,16 @@ function TakeoffTestPage() {
           largeFormatTile: finish === "large_format" ? true : undefined,
         },
       };
+      if (backsplashType !== "none") {
+        input.backsplash = {
+          type: backsplashType,
+          backsplashHeight: Number(backsplashHeight),
+          totalWidth: Number(totalWidth),
+          grillWidth: Number(grillWidth),
+          grillHeight: Number(grillHeight),
+          ceilingHeight: Number(ceilingHeight),
+        };
+      }
       const result = calculateTakeoff(input);
 
       // Read prices + ids for clean-core materials
