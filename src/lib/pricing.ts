@@ -367,3 +367,37 @@ export function priceSchluter(sticks: number, unitCost: number, markups: MarkupC
     lineTotal: round2(qty * unitCost * (1 + marginPct)),
   }];
 }
+
+// =============================================================================
+// CABINETRY (job_type 'hdpe_composite') — linear-foot pricing, NO engine, NO markup.
+// -----------------------------------------------------------------------------
+// HDPE/composite kitchens don't run takeoff.ts at all. Pricing is purely:
+//     line_total = total_linear_feet × price_per_lf            (schema line 1251)
+// The $640/LF (HDPE) and $850/LF (composite) are the all-in SELL rate, so — unlike
+// every other line — NO markup is applied (marginPct = 0). [REVISIT: if Josh
+// confirms these are a COST he marks up, this gains a markups arg and the rate
+// becomes cost. Owner data owed.] An hdpe_composite estimate has ONLY this line
+// from the engine side; jackets/appliances/countertop ride with the UI phase, and
+// special add-ons (back panels, hood surrounds) are manual lines.
+// No material_id: cabinetry is in cabinetry_catalog, not `materials` (line = null).
+// =============================================================================
+export function priceCabinetry(
+  totalLinearFeet: number,
+  pricePerLf: number,
+  productName: string,
+): PricedLine[] {
+  const lf = totalLinearFeet ?? 0;
+  if (lf <= 0) return [];
+  return [{
+    calcReference: "cabinetry",
+    materialName: productName, // label only ('HDPE' | 'Wood-look Composite'); no materials row
+    description: `${productName} cabinetry`,
+    section: "materials",
+    sortOrder: 1, // the primary structural line for HDPE (there is no clean core)
+    unit: "lf",
+    quantity: lf,
+    unitCost: pricePerLf,
+    marginPct: 0, // all-in sell rate — no markup (schema line 1251)
+    lineTotal: round2(lf * pricePerLf),
+  }];
+}
