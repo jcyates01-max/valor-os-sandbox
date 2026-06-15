@@ -324,6 +324,21 @@ function TakeoffTestPage() {
         if (bsInsErr) throw new Error("job_backsplashes insert failed: " + bsInsErr.message);
       }
 
+      // Refresh job_manual_inputs (1:1 with job)
+      const { error: miDelErr } = await supabase
+        .from("job_manual_inputs")
+        .delete()
+        .eq("job_id", jobId);
+      if (miDelErr) throw new Error("job_manual_inputs delete failed: " + miDelErr.message);
+      if (schluterVal != null && !Number.isNaN(schluterVal) && schluterVal > 0) {
+        const { error: miInsErr } = await supabase.from("job_manual_inputs").insert({
+          job_id: jobId,
+          schluter_sticks: schluterVal,
+        });
+        if (miInsErr) throw new Error("job_manual_inputs insert failed: " + miInsErr.message);
+      }
+
+
       // Replace computed outputs only — leave manual lines intact
       const { error: trDelErr } = await supabase
         .from("takeoff_results")
