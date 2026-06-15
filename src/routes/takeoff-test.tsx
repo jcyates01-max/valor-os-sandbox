@@ -292,6 +292,25 @@ function TakeoffTestPage() {
         if (updErr) throw new Error("jobs update failed: " + updErr.message);
       }
 
+      // Refresh job_backsplashes (1:1 with job)
+      const { error: bsDelErr } = await supabase
+        .from("job_backsplashes")
+        .delete()
+        .eq("job_id", jobId);
+      if (bsDelErr) throw new Error("job_backsplashes delete failed: " + bsDelErr.message);
+      if (backsplashType !== "none") {
+        const { error: bsInsErr } = await supabase.from("job_backsplashes").insert({
+          job_id: jobId,
+          type: backsplashType,
+          backsplash_height: Number(backsplashHeight),
+          total_width: Number(totalWidth),
+          grill_width: Number(grillWidth),
+          grill_height: Number(grillHeight),
+          ceiling_height: Number(ceilingHeight),
+        });
+        if (bsInsErr) throw new Error("job_backsplashes insert failed: " + bsInsErr.message);
+      }
+
       // Replace computed outputs only — leave manual lines intact
       const { error: trDelErr } = await supabase
         .from("takeoff_results")
