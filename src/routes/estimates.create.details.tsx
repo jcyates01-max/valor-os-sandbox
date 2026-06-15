@@ -860,35 +860,16 @@ function NumberField({
   integer: boolean;
   onChange: (v: number | null) => void;
 }) {
-  const [text, setText] = useState<string>(value == null ? "" : String(value));
-  // Keep local text in sync if parent value changes externally
-  useEffect(() => {
-    setText(value == null ? "" : String(value));
-  }, [value]);
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label>{label}</Label>
-      <input
-        type="number"
-        inputMode={integer ? "numeric" : "decimal"}
-        step={integer ? 1 : "any"}
-        min={0}
-        value={text}
-        onChange={(e) => {
-          const v = e.target.value;
-          setText(v);
-          if (v === "") {
-            onChange(null);
-            return;
-          }
-          const n = integer ? parseInt(v, 10) : parseFloat(v);
-          if (Number.isFinite(n)) onChange(n);
-        }}
-        className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
-      />
-    </div>
+    <FormulaNumberInput
+      label={label}
+      value={value}
+      opts={integer ? { integer: true, min: 0 } : { min: 0 }}
+      onCommit={onChange}
+    />
   );
 }
+
 
 function EmptyHint({ children }: { children: React.ReactNode }) {
   return (
