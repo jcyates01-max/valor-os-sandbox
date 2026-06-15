@@ -50,6 +50,26 @@ type HdpeInputs = {
   price_per_lf_snapshot: number | null;
 };
 
+type FinishKind = "large_format_tile" | "normal_tile" | "stone";
+
+type FinishInputs = {
+  kind: FinishKind;
+  tile_waste_pct: string; // stored as decimal in DB; displayed as percent
+  lf_grout_width_in: string;
+  lf_tile_width_in: string;
+  lf_tile_height_in: string;
+  lf_waste_extra_pieces: string;
+};
+
+const DEFAULT_FINISH: FinishInputs = {
+  kind: "large_format_tile",
+  tile_waste_pct: "",
+  lf_grout_width_in: "",
+  lf_tile_width_in: "",
+  lf_tile_height_in: "",
+  lf_waste_extra_pieces: "",
+};
+
 function DetailsStep() {
   const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
 
@@ -76,6 +96,7 @@ function DetailsStep() {
     total_linear_feet: "",
     price_per_lf_snapshot: null,
   });
+  const [finish, setFinish] = useState<FinishInputs>(DEFAULT_FINISH);
 
   useEffect(() => {
     if (!estimateId) {
@@ -99,7 +120,9 @@ function DetailsStep() {
 
         const { data: job, error: jobErr } = await supabase
           .from("jobs")
-          .select("id")
+          .select(
+            "id, finish_large_format_tile, finish_normal_tile, finish_stone, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces",
+          )
           .eq("estimate_id", estimateId)
           .eq("is_current_version", true)
           .maybeSingle();
@@ -111,6 +134,26 @@ function DetailsStep() {
         const jid = job.id as string;
         if (cancelled) return;
         setJobId(jid);
+
+        // Hydrate kitchen finish from jobs row
+        const fKind: FinishKind = job.finish_stone
+          ? "stone"
+          : job.finish_normal_tile
+            ? "normal_tile"
+            : "large_format_tile";
+        setFinish({
+          kind: fKind,
+          tile_waste_pct:
+            job.tile_waste_pct != null ? String(Number(job.tile_waste_pct) * 100) : "",
+          lf_grout_width_in:
+            job.lf_grout_width_in != null ? String(job.lf_grout_width_in) : "",
+          lf_tile_width_in:
+            job.lf_tile_width_in != null ? String(job.lf_tile_width_in) : "",
+          lf_tile_height_in:
+            job.lf_tile_height_in != null ? String(job.lf_tile_height_in) : "",
+          lf_waste_extra_pieces:
+            job.lf_waste_extra_pieces != null ? String(job.lf_waste_extra_pieces) : "",
+        });
 
         if (jt === "framed_finished") {
           const [{ data: cabs }, { data: backs }, { data: cols }] = await Promise.all([
@@ -225,6 +268,26 @@ function DetailsStep() {
             .eq("id", r.id);
           if (e) throw new Error("job_columns update failed: " + e.message);
         }
+
+        // Persist Kitchen finish to current jobs row
+        const isLF = finish.kind === "large_format_tile";
+        const pctNum =
+          finish.tile_waste_pct === "" ? null : Number(finish.tile_waste_pct) / 100;
+        const numOrNull = (s: string) => (s === "" ? null : Number(s));
+        const { error: jErr } = await supabase
+          .from("jobs")
+          .update({
+            finish_large_format_tile: finish.kind === "large_format_tile",
+            finish_normal_tile: finish.kind === "normal_tile",
+            finish_stone: finish.kind === "stone",
+            tile_waste_pct: pctNum,
+            lf_grout_width_in: isLF ? numOrNull(finish.lf_grout_width_in) : null,
+            lf_tile_width_in: isLF ? numOrNull(finish.lf_tile_width_in) : null,
+            lf_tile_height_in: isLF ? numOrNull(finish.lf_tile_height_in) : null,
+            lf_waste_extra_pieces: isLF ? numOrNull(finish.lf_waste_extra_pieces) : null,
+          })
+          .eq("id", jobId);
+        if (jErr) throw new Error("jobs finish update failed: " + jErr.message);
       } else {
         const chosen = cabCat.find((c) => c.id === hdpe.cabinetry_catalog_id);
         const lfNum = hdpe.total_linear_feet === "" ? null : Number(hdpe.total_linear_feet);
@@ -260,7 +323,7 @@ function DetailsStep() {
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish]);
 
   useEffect(() => {
     registerSaver(save);
@@ -301,6 +364,9 @@ function DetailsStep() {
 
       {jobType === "framed_finished" ? (
         <>
+          <SectionGroup title="Kitchen finish">
+            <FinishCard value={finish} onChange={(p) => setFinish((f) => ({ ...f, ...p }))} />
+          </SectionGroup>
           {cabinets22.length > 0 && (
             <SectionGroup title="2×2 Cabinets">
               {cabinets22.map((r, i) => (
@@ -554,6 +620,111 @@ function HdpeCard({
           />
         </div>
       </div>
+    </CardShell>
+  );
+}
+
+function FinishCard({
+  value,
+  onChange,
+}: {
+  value: FinishInputs;
+  onChange: (p: Partial<FinishInputs>) => void;
+}) {
+  const isLF = value.kind === "large_format_tile";
+  const lfComplete =
+    !!value.lf_grout_width_in &&
+    !!value.lf_tile_width_in &&
+    !!value.lf_tile_height_in &&
+    !!value.lf_waste_extra_pieces;
+  const complete = isLF ? lfComplete : true;
+  return (
+    <CardShell title="Kitchen finish" complete={complete}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label>Kitchen finish</Label>
+          <select
+            value={value.kind}
+            onChange={(e) => onChange({ kind: e.target.value as FinishKind })}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          >
+            <option value="large_format_tile">Large-format Tile</option>
+            <option value="normal_tile">Normal Tile</option>
+            <option value="stone">Stone</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>Tile waste %</Label>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="any"
+            min={0}
+            value={value.tile_waste_pct}
+            onChange={(e) => onChange({ tile_waste_pct: e.target.value })}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+            placeholder="0"
+          />
+        </div>
+      </div>
+
+      {isLF && (
+        <div className="mt-5 space-y-3">
+          <div className="rounded-[4px] border border-[#d59a2a]/40 bg-[#fff6e3] px-3 py-2 text-[12px] text-[#8a5a00]">
+            Needed to calculate large-format tile SF — the tile area reads 0 until these are filled.
+          </div>
+          <FieldGrid>
+            <div className="flex flex-col gap-1.5">
+              <Label>Grout width (in)</Label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min={0}
+                value={value.lf_grout_width_in}
+                onChange={(e) => onChange({ lf_grout_width_in: e.target.value })}
+                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>Tile width (in)</Label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min={0}
+                value={value.lf_tile_width_in}
+                onChange={(e) => onChange({ lf_tile_width_in: e.target.value })}
+                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>Tile height (in)</Label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min={0}
+                value={value.lf_tile_height_in}
+                onChange={(e) => onChange({ lf_tile_height_in: e.target.value })}
+                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>Waste additional pieces</Label>
+              <input
+                type="number"
+                inputMode="numeric"
+                step={1}
+                min={0}
+                value={value.lf_waste_extra_pieces}
+                onChange={(e) => onChange({ lf_waste_extra_pieces: e.target.value })}
+                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+              />
+            </div>
+          </FieldGrid>
+        </div>
+      )}
     </CardShell>
   );
 }
