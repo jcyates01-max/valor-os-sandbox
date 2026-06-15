@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Check } from "lucide-react";
-import { CreateEstimateProvider } from "./-create-estimate/context";
+import { useState } from "react";
+import { CreateEstimateProvider, useCreateEstimate } from "./-create-estimate/context";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
 
 export const Route = createFileRoute("/estimates/create")({
@@ -15,8 +16,18 @@ const STEPS = [
 ] as const;
 
 function CreateEstimateLayout() {
+  return (
+    <CreateEstimateProvider>
+      <LayoutInner />
+    </CreateEstimateProvider>
+  );
+}
+
+function LayoutInner() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { runSave } = useCreateEstimate();
+  const [busy, setBusy] = useState(false);
 
   let activeIndex = STEPS.findIndex((s) => pathname.startsWith(s.path));
   if (activeIndex === -1) activeIndex = 0;
@@ -26,66 +37,80 @@ function CreateEstimateLayout() {
     if (target) navigate({ to: target.path });
   };
 
-  const onContinue = () => {
-    if (activeIndex < STEPS.length - 1) goTo(activeIndex + 1);
+  const onContinue = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const ok = await runSave();
+      if (ok && activeIndex < STEPS.length - 1) goTo(activeIndex + 1);
+    } finally {
+      setBusy(false);
+    }
   };
   const onBack = () => {
     if (activeIndex > 0) goTo(activeIndex - 1);
+  };
+  const onSaveExit = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const ok = await runSave();
+      if (ok) navigate({ to: "/estimates" });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const isLast = activeIndex === STEPS.length - 1;
   const isFirst = activeIndex === 0;
 
-  // Stepper fill: 0% on first, 50% on middle, 100% on last
   const fillPct = STEPS.length > 1 ? (activeIndex / (STEPS.length - 1)) * 100 : 0;
 
   return (
-    <CreateEstimateProvider>
-      <div className="min-h-screen flex flex-col bg-[var(--brand-bg)]">
-        {/* Top bar */}
-        <header className="w-full bg-black text-white">
-          <div className="mx-auto max-w-6xl px-6 h-12 flex items-center">
-            <span className="font-display font-bold tracking-[0.08em] text-[16px]">VALOR</span>
-          </div>
-        </header>
+    <div className="min-h-screen flex flex-col bg-[var(--brand-bg)]">
+      {/* Top bar */}
+      <header className="w-full bg-black text-white">
+        <div className="mx-auto max-w-6xl px-6 h-12 flex items-center">
+          <span className="font-display font-bold tracking-[0.08em] text-[16px]">VALOR</span>
+        </div>
+      </header>
 
-        {/* Stepper */}
-        <div className="w-full bg-white border-b border-[var(--brand-border)]">
-          <div className="mx-auto max-w-6xl px-6 py-5">
-            <Stepper activeIndex={activeIndex} fillPct={fillPct} />
+      {/* Stepper */}
+      <div className="w-full bg-white border-b border-[var(--brand-border)]">
+        <div className="mx-auto max-w-6xl px-6 py-5">
+          <Stepper activeIndex={activeIndex} fillPct={fillPct} />
+        </div>
+      </div>
+
+      {/* Step content */}
+      <main className="flex-1">
+        <div className="mx-auto max-w-6xl px-6 py-10">
+          <Outlet />
+        </div>
+      </main>
+
+      {/* Footer button row */}
+      <footer className="w-full bg-white border-t border-[var(--brand-border)]">
+        <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
+          <TertiaryButton type="button" onClick={onSaveExit} disabled={busy}>
+            Save &amp; exit
+          </TertiaryButton>
+          <div className="flex items-center gap-3">
+            <SecondaryButton type="button" onClick={onBack} disabled={isFirst || busy}>
+              Back
+            </SecondaryButton>
+            <PrimaryButton
+              type="button"
+              onClick={onContinue}
+              disabled={isLast || busy}
+              trailingArrow={!isLast}
+            >
+              {busy ? "Saving…" : isLast ? "Finish" : "Continue"}
+            </PrimaryButton>
           </div>
         </div>
-
-        {/* Step content */}
-        <main className="flex-1">
-          <div className="mx-auto max-w-6xl px-6 py-10">
-            <Outlet />
-          </div>
-        </main>
-
-        {/* Footer button row */}
-        <footer className="w-full bg-white border-t border-[var(--brand-border)]">
-          <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
-            <TertiaryButton type="button" onClick={() => { /* wired in next prompt */ }}>
-              Save &amp; exit
-            </TertiaryButton>
-            <div className="flex items-center gap-3">
-              <SecondaryButton type="button" onClick={onBack} disabled={isFirst}>
-                Back
-              </SecondaryButton>
-              <PrimaryButton
-                type="button"
-                onClick={onContinue}
-                disabled={isLast}
-                trailingArrow={!isLast}
-              >
-                {isLast ? "Finish" : "Continue"}
-              </PrimaryButton>
-            </div>
-          </div>
-        </footer>
-      </div>
-    </CreateEstimateProvider>
+      </footer>
+    </div>
   );
 }
 

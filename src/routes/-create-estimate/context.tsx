@@ -1,26 +1,32 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
-export type CreateEstimateState = {
-  // placeholder for future form data
-  setup: Record<string, unknown>;
-  details: Record<string, unknown>;
-};
+export type StepSaver = () => Promise<boolean>;
 
 type Ctx = {
-  state: CreateEstimateState;
-  patch: (partial: Partial<CreateEstimateState>) => void;
+  estimateId: string | null;
+  setEstimateId: (id: string | null) => void;
+  registerSaver: (fn: StepSaver | null) => void;
+  runSave: () => Promise<boolean>;
 };
 
 const CreateEstimateContext = createContext<Ctx | null>(null);
 
 export function CreateEstimateProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<CreateEstimateState>({ setup: {}, details: {} });
+  const [estimateId, setEstimateId] = useState<string | null>(null);
+  const saverRef = useRef<StepSaver | null>(null);
+
+  const registerSaver = useCallback((fn: StepSaver | null) => {
+    saverRef.current = fn;
+  }, []);
+
+  const runSave = useCallback(async () => {
+    if (!saverRef.current) return true;
+    return saverRef.current();
+  }, []);
+
   const value = useMemo<Ctx>(
-    () => ({
-      state,
-      patch: (partial) => setState((s) => ({ ...s, ...partial })),
-    }),
-    [state],
+    () => ({ estimateId, setEstimateId, registerSaver, runSave }),
+    [estimateId, registerSaver, runSave],
   );
   return <CreateEstimateContext.Provider value={value}>{children}</CreateEstimateContext.Provider>;
 }
