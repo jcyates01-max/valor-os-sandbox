@@ -713,22 +713,19 @@ function HdpeCard({
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1.5 max-w-xs">
-          <Label>Total Linear Feet</Label>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="any"
-            min={0}
-            value={value.total_linear_feet}
-            onChange={(e) => onChange({ total_linear_feet: e.target.value })}
-            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+        <div className="max-w-xs">
+          <FormulaNumberInput
+            label="Total Linear Feet"
+            value={value.total_linear_feet === "" ? null : Number(value.total_linear_feet)}
+            opts={{ min: 0 }}
+            onCommit={(v) => onChange({ total_linear_feet: v == null ? "" : String(v) })}
           />
         </div>
       </div>
     </CardShell>
   );
 }
+
 
 function FinishCard({
   value,
