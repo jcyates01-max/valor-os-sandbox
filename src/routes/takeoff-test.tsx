@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { calculateTakeoff, STONE_CORNER_COVERAGE_SF } from "@/lib/takeoff";
-import { priceLineItems, priceStone, priceTile, priceBacksplash, priceSchluter, type PricedLine } from "@/lib/pricing";
+import { priceLineItems, priceStone, priceTile, priceBacksplash, priceSchluter, priceCabinetry, type PricedLine } from "@/lib/pricing";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
