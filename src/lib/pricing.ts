@@ -339,3 +339,31 @@ export function priceBacksplash(
     };
   });
 }
+
+// =============================================================================
+// SCHLUTER (special case #4) — a manual passthrough, priced like the clean core.
+// -----------------------------------------------------------------------------
+// result.schluterSticks is a manual passthrough: the user enters the stick count
+// and the engine forwards it. 'Schluter strip' has a real per-stick COST in
+// material_prices ($35, owner-confirmed), so it is cost × markup exactly like
+// aluminum/durock. The only reason it is not in priceLineItems is that it is
+// OPTIONAL (present only when entered), not part of the always-present clean core.
+// materialName matches materials.name, so the line carries a real material_id.
+// =============================================================================
+export function priceSchluter(sticks: number, unitCost: number, markups: MarkupConfig): PricedLine[] {
+  const qty = sticks ?? 0;
+  if (qty <= 0) return [];
+  const marginPct = resolveMarkup("Schluter strip", "schluter", markups);
+  return [{
+    calcReference: "schluter_sticks",
+    materialName: "Schluter strip",
+    description: "Schluter strips",
+    section: "materials",
+    sortOrder: 4,
+    unit: "stick",
+    quantity: qty,
+    unitCost,
+    marginPct,
+    lineTotal: round2(qty * unitCost * (1 + marginPct)),
+  }];
+}
