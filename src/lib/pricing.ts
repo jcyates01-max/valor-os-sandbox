@@ -269,3 +269,73 @@ export function priceTile(takeoff: TileTakeoff, rates: TileRates, markups: Marku
 
   return lines;
 }
+
+// =============================================================================
+// BACKSPLASH (special case #3) — a SEPARATE priced product, its own category.
+// -----------------------------------------------------------------------------
+// The engine emits result.backsplash = { type, lines:[{label, sf}] } — 1 line for
+// types A/B, 2 for C/D. Each label cleanly names its material:
+//   A: "SF of Granite B/S"                                          -> granite
+//   B: "SF of Tile Full Wall"                                       -> tile
+//   C: "SF of Tile B/S Behind Grill" + "SF of Tile B/S remaining Wall" -> tile, tile
+//   D: "SF of Granite B/S Behind Grill" + "SF of Stone B/S remaining Wall" -> granite, stone
+// So material is inferred from the label keyword (every label has exactly one of
+// Granite / Stone / Tile). Each line is a per-SF allowance (cost x markup), keyed
+// calc_reference "backsplash:N" and placed in its OWN section "backsplash".
+//
+// *** GRANITE DOUBLE-COUNT — READ BEFORE BUILDING COUNTERTOP PRICING ***
+// The engine folds backsplash granite (types A & D) into result.totalGraniteSf
+// (totalGraniteSf = graniteTopsSf + graniteRiserSf + backsplashGraniteSf).
+// priceBacksplash OWNS those granite lines. So when countertop pricing is built it
+// MUST price graniteTopsSf + graniteRiserSf — NEVER totalGraniteSf — or the
+// backsplash granite is billed twice. (See PROJECT_STATE §9A.)
+// =============================================================================
+
+export interface BacksplashRates {
+  tilePerSf: number;     // backsplash_catalog 'tile'.price_per_sf
+  granitePerSf: number;  // backsplash_catalog 'granite'.price_per_sf
+  stonePerSf: number;    // backsplash_catalog 'stone'.price_per_sf
+}
+
+/** Mirror of takeoff.ts BacksplashResult (re-declared so pricing.ts stays standalone). */
+export interface BacksplashResultInput {
+  type: "A" | "B" | "C" | "D";
+  lines: { label: string; sf: number }[];
+}
+
+/** Price the backsplash. One line per engine line, material inferred from the label. */
+export function priceBacksplash(
+  backsplash: BacksplashResultInput,
+  rates: BacksplashRates,
+  markups: MarkupConfig,
+): PricedLine[] {
+  return backsplash.lines.map((line, i) => {
+    const lc = line.label.toLowerCase();
+    let materialName: string;
+    let rate: number;
+    if (lc.includes("granite")) {
+      materialName = "Backsplash granite";
+      rate = rates.granitePerSf;
+    } else if (lc.includes("stone")) {
+      materialName = "Backsplash stone";
+      rate = rates.stonePerSf;
+    } else {
+      materialName = "Backsplash tile"; // every remaining label is tile
+      rate = rates.tilePerSf;
+    }
+    const marginPct = resolveMarkup(materialName, "backsplash", markups);
+    const cleanLabel = line.label.replace(/^SF of /, "").replace(/ B\/S/, "");
+    return {
+      calcReference: `backsplash:${i}`,
+      materialName,
+      description: `Backsplash — ${cleanLabel}`,
+      section: "backsplash",
+      sortOrder: 8 + i,
+      unit: "sf",
+      quantity: line.sf,
+      unitCost: rate,
+      marginPct,
+      lineTotal: round2(line.sf * rate * (1 + marginPct)),
+    };
+  });
+}

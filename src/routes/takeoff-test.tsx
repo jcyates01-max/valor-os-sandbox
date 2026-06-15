@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { calculateTakeoff, STONE_CORNER_COVERAGE_SF } from "@/lib/takeoff";
-import { priceLineItems, priceStone, priceTile, type PricedLine } from "@/lib/pricing";
+import { priceLineItems, priceStone, priceTile, priceBacksplash, type PricedLine } from "@/lib/pricing";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { Button } from "@/components/ui/button";
@@ -73,6 +73,13 @@ function TakeoffTestPage() {
   const [cornerCount, setCornerCount] = useState(2);
   const [finish, setFinish] = useState<"stone" | "normal" | "large_format">("normal");
 
+  const [backsplashType, setBacksplashType] = useState<"none" | "A" | "B" | "C" | "D">("none");
+  const [backsplashHeight, setBacksplashHeight] = useState(18);
+  const [totalWidth, setTotalWidth] = useState(120);
+  const [grillWidth, setGrillWidth] = useState(36);
+  const [grillHeight, setGrillHeight] = useState(18);
+  const [ceilingHeight, setCeilingHeight] = useState(96);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedRows, setSavedRows] = useState<PricedRow[] | null>(null);
@@ -100,7 +107,7 @@ function TakeoffTestPage() {
     setSaving(true);
     setSavedRows(null);
     try {
-      const input = {
+      const input: Parameters<typeof calculateTakeoff>[0] = {
         cabinets: [
           {
             kind: "2x2" as const,
@@ -120,6 +127,16 @@ function TakeoffTestPage() {
           largeFormatTile: finish === "large_format" ? true : undefined,
         },
       };
+      if (backsplashType !== "none") {
+        input.backsplash = {
+          type: backsplashType,
+          backsplashHeight: Number(backsplashHeight),
+          totalWidth: Number(totalWidth),
+          grillWidth: Number(grillWidth),
+          grillHeight: Number(grillHeight),
+          ceilingHeight: Number(ceilingHeight),
+        };
+      }
       const result = calculateTakeoff(input);
 
       // Read prices + ids for clean-core materials
@@ -211,7 +228,25 @@ function TakeoffTestPage() {
         if (materialIdByName["Large-format tile"])
           idByNameAll["Large-format tile"] = materialIdByName["Large-format tile"];
       }
-      const allLines = [...priced.lines, ...stoneLines, ...tileLines];
+
+      // Backsplash pricing
+      let backsplashLines: PricedLine[] = [];
+      if (result.backsplash) {
+        const { data: bsCat, error: bsErr } = await supabase
+          .from("backsplash_catalog")
+          .select("material, price_per_sf");
+        if (bsErr) throw new Error("backsplash_catalog read failed: " + bsErr.message);
+        const rate = (m: string) =>
+          Number((bsCat ?? []).find((r) => r.material === m)?.price_per_sf);
+        const bsRates = {
+          tilePerSf: rate("tile"),
+          granitePerSf: rate("granite"),
+          stonePerSf: rate("stone"),
+        };
+        backsplashLines = priceBacksplash(result.backsplash, bsRates, markups);
+      }
+
+      const allLines = [...priced.lines, ...stoneLines, ...tileLines, ...backsplashLines];
 
 
 
@@ -255,6 +290,25 @@ function TakeoffTestPage() {
           .update(jobInputs)
           .eq("id", jobId);
         if (updErr) throw new Error("jobs update failed: " + updErr.message);
+      }
+
+      // Refresh job_backsplashes (1:1 with job)
+      const { error: bsDelErr } = await supabase
+        .from("job_backsplashes")
+        .delete()
+        .eq("job_id", jobId);
+      if (bsDelErr) throw new Error("job_backsplashes delete failed: " + bsDelErr.message);
+      if (backsplashType !== "none") {
+        const { error: bsInsErr } = await supabase.from("job_backsplashes").insert({
+          job_id: jobId,
+          type: backsplashType,
+          backsplash_height: Number(backsplashHeight),
+          total_width: Number(totalWidth),
+          grill_width: Number(grillWidth),
+          grill_height: Number(grillHeight),
+          ceiling_height: Number(ceilingHeight),
+        });
+        if (bsInsErr) throw new Error("job_backsplashes insert failed: " + bsInsErr.message);
       }
 
       // Replace computed outputs only — leave manual lines intact
@@ -378,6 +432,44 @@ function TakeoffTestPage() {
               </SelectContent>
             </Select>
           </div>
+          <div className="space-y-1">
+            <Label>Backsplash</Label>
+            <Select
+              value={backsplashType}
+              onValueChange={(v) => setBacksplashType(v as "none" | "A" | "B" | "C" | "D")}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="A">A — Granite</SelectItem>
+                <SelectItem value="B">B — Full tile</SelectItem>
+                <SelectItem value="C">C — Tile + accent behind grill</SelectItem>
+                <SelectItem value="D">D — Stone wall + granite behind grill</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {backsplashType !== "none" && (
+            <div className="grid grid-cols-2 gap-4">
+              {([
+                ["Backsplash height", backsplashHeight, setBacksplashHeight],
+                ["Total width", totalWidth, setTotalWidth],
+                ["Grill width", grillWidth, setGrillWidth],
+                ["Grill height", grillHeight, setGrillHeight],
+                ["Ceiling height", ceilingHeight, setCeilingHeight],
+              ] as Array<[string, number, (n: number) => void]>).map(([label, value, setter]) => (
+                <div key={label} className="space-y-1">
+                  <Label>{label}</Label>
+                  <Input
+                    type="number"
+                    value={value}
+                    onChange={(e) => setter(Number(e.target.value))}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
           <Button onClick={handleComputeAndSave} disabled={saving || !selectedEstimateId}>
             {saving ? "Saving…" : "Compute & Save"}
           </Button>
