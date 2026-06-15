@@ -109,6 +109,37 @@ function TakeoffTestPage() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (!selectedEstimateId) {
+      setJobType(null);
+      return;
+    }
+    void (async () => {
+      const { data: est, error: estErr } = await supabase
+        .from("estimates")
+        .select("job_type")
+        .eq("id", selectedEstimateId)
+        .single();
+      if (estErr) {
+        setError(estErr.message);
+        return;
+      }
+      const jt = est?.job_type as "framed_finished" | "hdpe_composite";
+      setJobType(jt);
+      if (jt === "hdpe_composite") {
+        const { data: cc, error: ccErr } = await supabase
+          .from("cabinetry_catalog")
+          .select("id, product_name, brand, price_per_lf")
+          .eq("is_active", true);
+        if (ccErr) {
+          setError(ccErr.message);
+          return;
+        }
+        setCabCat((cc ?? []) as CabCatRow[]);
+      }
+    })();
+  }, [selectedEstimateId]);
+
   const handleComputeAndSave = async () => {
     setError(null);
     if (!selectedEstimateId) {
