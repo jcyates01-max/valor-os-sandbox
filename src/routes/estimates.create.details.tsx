@@ -891,3 +891,88 @@ function EmptyHint({ children }: { children: React.ReactNode }) {
     </section>
   );
 }
+
+function BacksplashCard({
+  row,
+  onChange,
+}: {
+  row: BacksplashRow;
+  onChange: (p: Partial<BacksplashRow>) => void;
+}) {
+  const hasGrill = row.type === "A" || row.type === "C" || row.type === "D";
+  const hasCeiling = row.type === "C" || row.type === "D";
+  const required: Array<keyof BacksplashRow> = ["backsplash_height", "total_width"];
+  if (hasGrill) required.push("grill_width", "grill_height");
+  const complete = required.every((k) => row[k] != null);
+  return (
+    <CardShell title={`Backsplash (Type ${row.type})`} complete={complete}>
+      <FieldGrid>
+        <NumberField
+          label="Backsplash height (in)"
+          value={row.backsplash_height}
+          integer={false}
+          onChange={(v) => onChange({ backsplash_height: v })}
+        />
+        <NumberField
+          label="Total width (in)"
+          value={row.total_width}
+          integer={false}
+          onChange={(v) => onChange({ total_width: v })}
+        />
+        {hasGrill && (
+          <>
+            <NumberField
+              label="Width behind grill (in)"
+              value={row.grill_width}
+              integer={false}
+              onChange={(v) => onChange({ grill_width: v })}
+            />
+            <NumberField
+              label="Height behind grill (in)"
+              value={row.grill_height}
+              integer={false}
+              onChange={(v) => onChange({ grill_height: v })}
+            />
+          </>
+        )}
+        {hasCeiling && (
+          <NumberField
+            label="Ceiling height (in)"
+            value={row.ceiling_height}
+            integer={false}
+            onChange={(v) => onChange({ ceiling_height: v })}
+          />
+        )}
+      </FieldGrid>
+    </CardShell>
+  );
+}
+
+function SchluterCard({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const complete = value !== "";
+  return (
+    <CardShell title="Schluter" complete={complete}>
+      <div className="max-w-xs">
+        <div className="flex flex-col gap-1.5">
+          <Label>Sticks of Schluter</Label>
+          <input
+            type="number"
+            inputMode="numeric"
+            step={1}
+            min={0}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+          />
+          <p className="text-[12px] text-[var(--brand-muted)]">Manual count — design-dependent.</p>
+        </div>
+      </div>
+    </CardShell>
+  );
+}
