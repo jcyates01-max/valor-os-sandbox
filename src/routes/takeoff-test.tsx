@@ -149,6 +149,20 @@ function TakeoffTestPage() {
     setSaving(true);
     setSavedRows(null);
     try {
+      // Read estimate job_type to branch
+      const { data: est, error: estErr } = await supabase
+        .from("estimates")
+        .select("job_type")
+        .eq("id", selectedEstimateId)
+        .single();
+      if (estErr) throw new Error("estimates read failed: " + estErr.message);
+      const currentJobType = est?.job_type as "framed_finished" | "hdpe_composite";
+
+      if (currentJobType === "hdpe_composite") {
+        await computeAndSaveHdpe();
+        return;
+      }
+
       const input: Parameters<typeof calculateTakeoff>[0] = {
         cabinets: [
           {
