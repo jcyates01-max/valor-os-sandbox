@@ -135,6 +135,26 @@ function DetailsStep() {
         if (cancelled) return;
         setJobId(jid);
 
+        // Hydrate kitchen finish from jobs row
+        const fKind: FinishKind = job.finish_stone
+          ? "stone"
+          : job.finish_normal_tile
+            ? "normal_tile"
+            : "large_format_tile";
+        setFinish({
+          kind: fKind,
+          tile_waste_pct:
+            job.tile_waste_pct != null ? String(Number(job.tile_waste_pct) * 100) : "",
+          lf_grout_width_in:
+            job.lf_grout_width_in != null ? String(job.lf_grout_width_in) : "",
+          lf_tile_width_in:
+            job.lf_tile_width_in != null ? String(job.lf_tile_width_in) : "",
+          lf_tile_height_in:
+            job.lf_tile_height_in != null ? String(job.lf_tile_height_in) : "",
+          lf_waste_extra_pieces:
+            job.lf_waste_extra_pieces != null ? String(job.lf_waste_extra_pieces) : "",
+        });
+
         if (jt === "framed_finished") {
           const [{ data: cabs }, { data: backs }, { data: cols }] = await Promise.all([
             supabase
