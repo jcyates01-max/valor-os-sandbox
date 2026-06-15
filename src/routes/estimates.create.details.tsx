@@ -268,6 +268,26 @@ function DetailsStep() {
             .eq("id", r.id);
           if (e) throw new Error("job_columns update failed: " + e.message);
         }
+
+        // Persist Kitchen finish to current jobs row
+        const isLF = finish.kind === "large_format_tile";
+        const pctNum =
+          finish.tile_waste_pct === "" ? null : Number(finish.tile_waste_pct) / 100;
+        const numOrNull = (s: string) => (s === "" ? null : Number(s));
+        const { error: jErr } = await supabase
+          .from("jobs")
+          .update({
+            finish_large_format_tile: finish.kind === "large_format_tile",
+            finish_normal_tile: finish.kind === "normal_tile",
+            finish_stone: finish.kind === "stone",
+            tile_waste_pct: pctNum,
+            lf_grout_width_in: isLF ? numOrNull(finish.lf_grout_width_in) : null,
+            lf_tile_width_in: isLF ? numOrNull(finish.lf_tile_width_in) : null,
+            lf_tile_height_in: isLF ? numOrNull(finish.lf_tile_height_in) : null,
+            lf_waste_extra_pieces: isLF ? numOrNull(finish.lf_waste_extra_pieces) : null,
+          })
+          .eq("id", jobId);
+        if (jErr) throw new Error("jobs finish update failed: " + jErr.message);
       } else {
         const chosen = cabCat.find((c) => c.id === hdpe.cabinetry_catalog_id);
         const lfNum = hdpe.total_linear_feet === "" ? null : Number(hdpe.total_linear_feet);
