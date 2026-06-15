@@ -50,6 +50,16 @@ type HdpeInputs = {
   price_per_lf_snapshot: number | null;
 };
 
+type BacksplashRow = {
+  id: string;
+  type: "A" | "B" | "C" | "D";
+  backsplash_height: number | null;
+  total_width: number | null;
+  grill_width: number | null;
+  grill_height: number | null;
+  ceiling_height: number | null;
+};
+
 type FinishKind = "large_format_tile" | "normal_tile" | "stone";
 
 type FinishInputs = {
@@ -97,6 +107,8 @@ function DetailsStep() {
     price_per_lf_snapshot: null,
   });
   const [finish, setFinish] = useState<FinishInputs>(DEFAULT_FINISH);
+  const [backsplash, setBacksplash] = useState<BacksplashRow | null>(null);
+  const [schluterSticks, setSchluterSticks] = useState<string>("");
 
   useEffect(() => {
     if (!estimateId) {
@@ -154,6 +166,29 @@ function DetailsStep() {
           lf_waste_extra_pieces:
             job.lf_waste_extra_pieces != null ? String(job.lf_waste_extra_pieces) : "",
         });
+
+        // Backsplash row (both job types)
+        const { data: bs, error: bsErr } = await supabase
+          .from("job_backsplashes")
+          .select("id, type, backsplash_height, total_width, grill_width, grill_height, ceiling_height")
+          .eq("job_id", jid)
+          .maybeSingle();
+        if (bsErr) throw new Error(bsErr.message);
+        if (!cancelled) setBacksplash((bs as BacksplashRow | null) ?? null);
+
+        // Schluter (framed only)
+        if (jt === "framed_finished") {
+          const { data: mi, error: miErr } = await supabase
+            .from("job_manual_inputs")
+            .select("schluter_sticks")
+            .eq("job_id", jid)
+            .maybeSingle();
+          if (miErr) throw new Error(miErr.message);
+          if (!cancelled)
+            setSchluterSticks(
+              mi?.schluter_sticks != null ? String(mi.schluter_sticks) : "",
+            );
+        }
 
         if (jt === "framed_finished") {
           const [{ data: cabs }, { data: backs }, { data: cols }] = await Promise.all([
@@ -317,13 +352,54 @@ function DetailsStep() {
           setHdpe((h) => ({ ...h, price_per_lf_snapshot: Number(chosen.price_per_lf) }));
         }
       }
+
+      // Backsplash dimensions — both job types, only when a row exists
+      if (backsplash) {
+        const hasGrill =
+          backsplash.type === "A" || backsplash.type === "C" || backsplash.type === "D";
+        const hasCeiling = backsplash.type === "C" || backsplash.type === "D";
+        const { error: bsErr } = await supabase
+          .from("job_backsplashes")
+          .update({
+            backsplash_height: backsplash.backsplash_height,
+            total_width: backsplash.total_width,
+            grill_width: hasGrill ? backsplash.grill_width : null,
+            grill_height: hasGrill ? backsplash.grill_height : null,
+            ceiling_height: hasCeiling ? backsplash.ceiling_height : null,
+          })
+          .eq("id", backsplash.id);
+        if (bsErr) throw new Error("job_backsplashes update failed: " + bsErr.message);
+      }
+
+      // Schluter — framed only; upsert manual inputs row, set only schluter_sticks
+      if (jobType === "framed_finished") {
+        const sticksNum = schluterSticks === "" ? null : parseInt(schluterSticks, 10);
+        const { data: miExisting } = await supabase
+          .from("job_manual_inputs")
+          .select("job_id")
+          .eq("job_id", jobId)
+          .maybeSingle();
+        if (!miExisting) {
+          const { error: e } = await supabase
+            .from("job_manual_inputs")
+            .insert({ job_id: jobId, schluter_sticks: sticksNum });
+          if (e) throw new Error("job_manual_inputs insert failed: " + e.message);
+        } else {
+          const { error: e } = await supabase
+            .from("job_manual_inputs")
+            .update({ schluter_sticks: sticksNum })
+            .eq("job_id", jobId);
+          if (e) throw new Error("job_manual_inputs update failed: " + e.message);
+        }
+      }
+
       return true;
     } catch (e) {
       const err = e as { message?: string };
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks]);
 
   useEffect(() => {
     registerSaver(save);
@@ -420,13 +496,37 @@ function DetailsStep() {
           {cabinets.length === 0 && backwalls.length === 0 && columns.length === 0 && (
             <EmptyHint>No structures configured in Setup. Go back and add some.</EmptyHint>
           )}
+          {backsplash && (
+            <SectionGroup title="Backsplash dimensions">
+              <BacksplashCard
+                row={backsplash}
+                onChange={(patch) => setBacksplash((b) => (b ? { ...b, ...patch } : b))}
+              />
+            </SectionGroup>
+          )}
+          <SectionGroup title="Schluter">
+            <SchluterCard
+              value={schluterSticks}
+              onChange={setSchluterSticks}
+            />
+          </SectionGroup>
         </>
       ) : (
-        <HdpeCard
-          cabCat={cabCat}
-          value={hdpe}
-          onChange={(patch) => setHdpe((h) => ({ ...h, ...patch }))}
-        />
+        <>
+          <HdpeCard
+            cabCat={cabCat}
+            value={hdpe}
+            onChange={(patch) => setHdpe((h) => ({ ...h, ...patch }))}
+          />
+          {backsplash && (
+            <SectionGroup title="Backsplash dimensions">
+              <BacksplashCard
+                row={backsplash}
+                onChange={(patch) => setBacksplash((b) => (b ? { ...b, ...patch } : b))}
+              />
+            </SectionGroup>
+          )}
+        </>
       )}
     </div>
   );
@@ -789,5 +889,90 @@ function EmptyHint({ children }: { children: React.ReactNode }) {
     <section className="rounded-[6px] border border-dashed border-[var(--brand-border)] bg-white p-10 text-center">
       <p className="text-[14px] text-[var(--brand-muted)]">{children}</p>
     </section>
+  );
+}
+
+function BacksplashCard({
+  row,
+  onChange,
+}: {
+  row: BacksplashRow;
+  onChange: (p: Partial<BacksplashRow>) => void;
+}) {
+  const hasGrill = row.type === "A" || row.type === "C" || row.type === "D";
+  const hasCeiling = row.type === "C" || row.type === "D";
+  const required: Array<keyof BacksplashRow> = ["backsplash_height", "total_width"];
+  if (hasGrill) required.push("grill_width", "grill_height");
+  const complete = required.every((k) => row[k] != null);
+  return (
+    <CardShell title={`Backsplash (Type ${row.type})`} complete={complete}>
+      <FieldGrid>
+        <NumberField
+          label="Backsplash height (in)"
+          value={row.backsplash_height}
+          integer={false}
+          onChange={(v) => onChange({ backsplash_height: v })}
+        />
+        <NumberField
+          label="Total width (in)"
+          value={row.total_width}
+          integer={false}
+          onChange={(v) => onChange({ total_width: v })}
+        />
+        {hasGrill && (
+          <>
+            <NumberField
+              label="Width behind grill (in)"
+              value={row.grill_width}
+              integer={false}
+              onChange={(v) => onChange({ grill_width: v })}
+            />
+            <NumberField
+              label="Height behind grill (in)"
+              value={row.grill_height}
+              integer={false}
+              onChange={(v) => onChange({ grill_height: v })}
+            />
+          </>
+        )}
+        {hasCeiling && (
+          <NumberField
+            label="Ceiling height (in)"
+            value={row.ceiling_height}
+            integer={false}
+            onChange={(v) => onChange({ ceiling_height: v })}
+          />
+        )}
+      </FieldGrid>
+    </CardShell>
+  );
+}
+
+function SchluterCard({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const complete = value !== "";
+  return (
+    <CardShell title="Schluter" complete={complete}>
+      <div className="max-w-xs">
+        <div className="flex flex-col gap-1.5">
+          <Label>Sticks of Schluter</Label>
+          <input
+            type="number"
+            inputMode="numeric"
+            step={1}
+            min={0}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+          />
+          <p className="text-[12px] text-[var(--brand-muted)]">Manual count — design-dependent.</p>
+        </div>
+      </div>
+    </CardShell>
   );
 }
