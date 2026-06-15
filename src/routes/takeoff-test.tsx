@@ -691,6 +691,8 @@ function TakeoffTestPage() {
             {saving ? "Saving…" : "Compute & Save"}
           </Button>
           {error && <p className="text-sm text-destructive">{error}</p>}
+          </>
+          )}
         </CardContent>
       </Card>
 
