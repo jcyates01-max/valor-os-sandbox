@@ -496,13 +496,37 @@ function DetailsStep() {
           {cabinets.length === 0 && backwalls.length === 0 && columns.length === 0 && (
             <EmptyHint>No structures configured in Setup. Go back and add some.</EmptyHint>
           )}
+          {backsplash && (
+            <SectionGroup title="Backsplash dimensions">
+              <BacksplashCard
+                row={backsplash}
+                onChange={(patch) => setBacksplash((b) => (b ? { ...b, ...patch } : b))}
+              />
+            </SectionGroup>
+          )}
+          <SectionGroup title="Schluter">
+            <SchluterCard
+              value={schluterSticks}
+              onChange={setSchluterSticks}
+            />
+          </SectionGroup>
         </>
       ) : (
-        <HdpeCard
-          cabCat={cabCat}
-          value={hdpe}
-          onChange={(patch) => setHdpe((h) => ({ ...h, ...patch }))}
-        />
+        <>
+          <HdpeCard
+            cabCat={cabCat}
+            value={hdpe}
+            onChange={(patch) => setHdpe((h) => ({ ...h, ...patch }))}
+          />
+          {backsplash && (
+            <SectionGroup title="Backsplash dimensions">
+              <BacksplashCard
+                row={backsplash}
+                onChange={(patch) => setBacksplash((b) => (b ? { ...b, ...patch } : b))}
+              />
+            </SectionGroup>
+          )}
+        </>
       )}
     </div>
   );
