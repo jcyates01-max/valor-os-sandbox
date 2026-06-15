@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { calculateTakeoff, STONE_CORNER_COVERAGE_SF } from "@/lib/takeoff";
-import { priceLineItems, priceStone, priceTile, priceBacksplash, type PricedLine } from "@/lib/pricing";
+import { priceLineItems, priceStone, priceTile, priceBacksplash, priceSchluter, type PricedLine } from "@/lib/pricing";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,7 @@ const MATERIAL_NAMES = [
   "Aluminum 2x2 stick",
   "Aluminum 2x3 stick",
   "Durock backer sheet",
+  "Schluter strip",
 ];
 
 function fmtMoney(n: number | null | undefined) {
@@ -79,6 +80,10 @@ function TakeoffTestPage() {
   const [grillWidth, setGrillWidth] = useState(36);
   const [grillHeight, setGrillHeight] = useState(18);
   const [ceilingHeight, setCeilingHeight] = useState(96);
+
+  const [schluterSticks, setSchluterSticks] = useState<string>("");
+
+
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,6 +141,10 @@ function TakeoffTestPage() {
           grillHeight: Number(grillHeight),
           ceilingHeight: Number(ceilingHeight),
         };
+      }
+      const schluterVal = schluterSticks.trim() === "" ? null : Number(schluterSticks);
+      if (schluterVal != null && !Number.isNaN(schluterVal) && schluterVal > 0) {
+        input.manual = { ...(input.manual ?? {}), schluterSticks: schluterVal };
       }
       const result = calculateTakeoff(input);
 
@@ -246,7 +255,11 @@ function TakeoffTestPage() {
         backsplashLines = priceBacksplash(result.backsplash, bsRates, markups);
       }
 
-      const allLines = [...priced.lines, ...stoneLines, ...tileLines, ...backsplashLines];
+      let schluterLines: PricedLine[] = [];
+      if (result.schluterSticks) {
+        schluterLines = priceSchluter(result.schluterSticks, prices["Schluter strip"], markups);
+      }
+      const allLines = [...priced.lines, ...stoneLines, ...tileLines, ...backsplashLines, ...schluterLines];
 
 
 
