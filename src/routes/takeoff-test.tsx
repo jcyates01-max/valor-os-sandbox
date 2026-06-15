@@ -613,7 +613,8 @@ function TakeoffTestPage() {
             <></>
           )}
           {jobType !== "hdpe_composite" && (
-          <></>
+          <>
+
           <div className="grid grid-cols-2 gap-4">
             {fields.map(([label, value, setter]) => (
               <div key={label} className="space-y-1">
