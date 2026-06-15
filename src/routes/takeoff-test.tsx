@@ -60,9 +60,15 @@ function fmtPct(n: number | null | undefined) {
   return `${Math.round(n * 100)}%`;
 }
 
+type CabCatRow = { id: string; product_name: string; brand: string | null; price_per_lf: number };
+
 function TakeoffTestPage() {
   const [estimates, setEstimates] = useState<EstimateRef[]>([]);
   const [selectedEstimateId, setSelectedEstimateId] = useState<string>("");
+  const [jobType, setJobType] = useState<"framed_finished" | "hdpe_composite" | null>(null);
+  const [cabCat, setCabCat] = useState<CabCatRow[]>([]);
+  const [selectedCabinetryId, setSelectedCabinetryId] = useState<string>("");
+  const [totalLinearFeet, setTotalLinearFeet] = useState<string>("");
 
   const [height, setHeight] = useState(36);
   const [depth, setDepth] = useState(24);
