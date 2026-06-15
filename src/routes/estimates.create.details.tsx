@@ -50,6 +50,26 @@ type HdpeInputs = {
   price_per_lf_snapshot: number | null;
 };
 
+type FinishKind = "large_format_tile" | "normal_tile" | "stone";
+
+type FinishInputs = {
+  kind: FinishKind;
+  tile_waste_pct: string; // stored as decimal in DB; displayed as percent
+  lf_grout_width_in: string;
+  lf_tile_width_in: string;
+  lf_tile_height_in: string;
+  lf_waste_extra_pieces: string;
+};
+
+const DEFAULT_FINISH: FinishInputs = {
+  kind: "large_format_tile",
+  tile_waste_pct: "",
+  lf_grout_width_in: "",
+  lf_tile_width_in: "",
+  lf_tile_height_in: "",
+  lf_waste_extra_pieces: "",
+};
+
 function DetailsStep() {
   const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
 
