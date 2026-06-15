@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Check } from "lucide-react";
-import { CreateEstimateProvider } from "./-create-estimate/context";
+import { useState } from "react";
+import { CreateEstimateProvider, useCreateEstimate } from "./-create-estimate/context";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
 
 export const Route = createFileRoute("/estimates/create")({
