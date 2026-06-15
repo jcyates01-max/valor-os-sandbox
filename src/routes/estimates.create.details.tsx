@@ -352,6 +352,47 @@ function DetailsStep() {
           setHdpe((h) => ({ ...h, price_per_lf_snapshot: Number(chosen.price_per_lf) }));
         }
       }
+
+      // Backsplash dimensions — both job types, only when a row exists
+      if (backsplash) {
+        const hasGrill =
+          backsplash.type === "A" || backsplash.type === "C" || backsplash.type === "D";
+        const hasCeiling = backsplash.type === "C" || backsplash.type === "D";
+        const { error: bsErr } = await supabase
+          .from("job_backsplashes")
+          .update({
+            backsplash_height: backsplash.backsplash_height,
+            total_width: backsplash.total_width,
+            grill_width: hasGrill ? backsplash.grill_width : null,
+            grill_height: hasGrill ? backsplash.grill_height : null,
+            ceiling_height: hasCeiling ? backsplash.ceiling_height : null,
+          })
+          .eq("id", backsplash.id);
+        if (bsErr) throw new Error("job_backsplashes update failed: " + bsErr.message);
+      }
+
+      // Schluter — framed only; upsert manual inputs row, set only schluter_sticks
+      if (jobType === "framed_finished") {
+        const sticksNum = schluterSticks === "" ? null : parseInt(schluterSticks, 10);
+        const { data: miExisting } = await supabase
+          .from("job_manual_inputs")
+          .select("job_id")
+          .eq("job_id", jobId)
+          .maybeSingle();
+        if (!miExisting) {
+          const { error: e } = await supabase
+            .from("job_manual_inputs")
+            .insert({ job_id: jobId, schluter_sticks: sticksNum });
+          if (e) throw new Error("job_manual_inputs insert failed: " + e.message);
+        } else {
+          const { error: e } = await supabase
+            .from("job_manual_inputs")
+            .update({ schluter_sticks: sticksNum })
+            .eq("job_id", jobId);
+          if (e) throw new Error("job_manual_inputs update failed: " + e.message);
+        }
+      }
+
       return true;
     } catch (e) {
       const err = e as { message?: string };
