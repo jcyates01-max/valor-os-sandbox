@@ -610,6 +610,9 @@ function TakeoffTestPage() {
               {error && <p className="text-sm text-destructive">{error}</p>}
             </>
           ) : (
+            <></>
+          )}
+          {jobType !== "hdpe_composite" && (
           <></>
           <div className="grid grid-cols-2 gap-4">
             {fields.map(([label, value, setter]) => (
