@@ -140,6 +140,96 @@ function TakeoffTestPage() {
     })();
   }, [selectedEstimateId]);
 
+  const computeAndSaveHdpe = async () => {
+    const chosen = cabCat.find((c) => c.id === selectedCabinetryId);
+    if (!chosen) throw new Error("Please pick a cabinetry product.");
+    const lf = Number(totalLinearFeet);
+    if (!lf || lf <= 0) throw new Error("Please enter total linear feet.");
+
+    const selectedEstimate = estimates.find((e) => e.id === selectedEstimateId);
+    const takeoffName = selectedEstimate?.name ?? "Takeoff";
+
+    const { data: current, error: currentErr } = await supabase
+      .from("jobs")
+      .select("id")
+      .eq("estimate_id", selectedEstimateId)
+      .eq("is_current_version", true)
+      .maybeSingle();
+    if (currentErr) throw new Error("jobs read failed: " + currentErr.message);
+
+    let jobId: string;
+    if (!current) {
+      const { data: job, error: jobErr } = await supabase
+        .from("jobs")
+        .insert({
+          estimate_id: selectedEstimateId,
+          version_number: 1,
+          is_current_version: true,
+          takeoff_name: takeoffName,
+        })
+        .select("id")
+        .single();
+      if (jobErr) throw new Error("jobs insert failed: " + jobErr.message);
+      if (!job) throw new Error("Job insert returned no row.");
+      jobId = job.id as string;
+    } else {
+      jobId = current.id as string;
+      const { error: updErr } = await supabase
+        .from("jobs")
+        .update({ takeoff_name: takeoffName })
+        .eq("id", jobId);
+      if (updErr) throw new Error("jobs update failed: " + updErr.message);
+    }
+
+    // Refresh hdpe_job_inputs (1:1 with job)
+    const { error: hDelErr } = await supabase
+      .from("hdpe_job_inputs")
+      .delete()
+      .eq("job_id", jobId);
+    if (hDelErr) throw new Error("hdpe_job_inputs delete failed: " + hDelErr.message);
+    const { error: hInsErr } = await supabase.from("hdpe_job_inputs").insert({
+      job_id: jobId,
+      cabinetry_catalog_id: chosen.id,
+      total_linear_feet: lf,
+      price_per_lf_snapshot: chosen.price_per_lf,
+    });
+    if (hInsErr) throw new Error("hdpe_job_inputs insert failed: " + hInsErr.message);
+
+    const allLines = priceCabinetry(lf, Number(chosen.price_per_lf), chosen.product_name);
+
+    const { error: liDelErr } = await supabase
+      .from("line_items")
+      .delete()
+      .eq("job_id", jobId)
+      .eq("line_source", "computed");
+    if (liDelErr) throw new Error("line_items delete failed: " + liDelErr.message);
+
+    const rows = allLines.map((line) => ({
+      job_id: jobId,
+      line_source: "computed",
+      section: line.section,
+      sort_order: line.sortOrder,
+      description: line.description,
+      quantity: line.quantity,
+      unit: line.unit,
+      unit_cost: line.unitCost,
+      margin_pct: line.marginPct,
+      line_total: line.lineTotal,
+      calc_reference: line.calcReference,
+      material_id: null,
+    }));
+    const { error: liErr } = await supabase.from("line_items").insert(rows);
+    if (liErr) throw liErr;
+
+    const { data: read, error: readErr } = await supabase
+      .from("line_items")
+      .select("description, quantity, unit, unit_cost, margin_pct, line_total, sort_order")
+      .eq("job_id", jobId)
+      .order("sort_order");
+    if (readErr) throw readErr;
+    setSavedRows((read ?? []) as PricedRow[]);
+  };
+
   const handleComputeAndSave = async () => {
     setError(null);
     if (!selectedEstimateId) {
