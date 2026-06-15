@@ -120,7 +120,9 @@ function DetailsStep() {
 
         const { data: job, error: jobErr } = await supabase
           .from("jobs")
-          .select("id")
+          .select(
+            "id, finish_large_format_tile, finish_normal_tile, finish_stone, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces",
+          )
           .eq("estimate_id", estimateId)
           .eq("is_current_version", true)
           .maybeSingle();
