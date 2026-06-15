@@ -13,7 +13,12 @@ import { Route as TakeoffTestRouteImport } from './routes/takeoff-test'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EstimatesIndexRouteImport } from './routes/estimates.index'
 import { Route as EstimatesNewRouteImport } from './routes/estimates.new'
+import { Route as EstimatesCreateRouteImport } from './routes/estimates.create'
 import { Route as CustomersNewRouteImport } from './routes/customers.new'
+import { Route as EstimatesCreateIndexRouteImport } from './routes/estimates.create.index'
+import { Route as EstimatesCreateSetupRouteImport } from './routes/estimates.create.setup'
+import { Route as EstimatesCreateReviewRouteImport } from './routes/estimates.create.review'
+import { Route as EstimatesCreateDetailsRouteImport } from './routes/estimates.create.details'
 
 const TakeoffTestRoute = TakeoffTestRouteImport.update({
   id: '/takeoff-test',
@@ -35,18 +40,48 @@ const EstimatesNewRoute = EstimatesNewRouteImport.update({
   path: '/estimates/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EstimatesCreateRoute = EstimatesCreateRouteImport.update({
+  id: '/estimates/create',
+  path: '/estimates/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CustomersNewRoute = CustomersNewRouteImport.update({
   id: '/customers/new',
   path: '/customers/new',
   getParentRoute: () => rootRouteImport,
+} as any)
+const EstimatesCreateIndexRoute = EstimatesCreateIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => EstimatesCreateRoute,
+} as any)
+const EstimatesCreateSetupRoute = EstimatesCreateSetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => EstimatesCreateRoute,
+} as any)
+const EstimatesCreateReviewRoute = EstimatesCreateReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => EstimatesCreateRoute,
+} as any)
+const EstimatesCreateDetailsRoute = EstimatesCreateDetailsRouteImport.update({
+  id: '/details',
+  path: '/details',
+  getParentRoute: () => EstimatesCreateRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/takeoff-test': typeof TakeoffTestRoute
   '/customers/new': typeof CustomersNewRoute
+  '/estimates/create': typeof EstimatesCreateRouteWithChildren
   '/estimates/new': typeof EstimatesNewRoute
   '/estimates/': typeof EstimatesIndexRoute
+  '/estimates/create/details': typeof EstimatesCreateDetailsRoute
+  '/estimates/create/review': typeof EstimatesCreateReviewRoute
+  '/estimates/create/setup': typeof EstimatesCreateSetupRoute
+  '/estimates/create/': typeof EstimatesCreateIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,14 +89,23 @@ export interface FileRoutesByTo {
   '/customers/new': typeof CustomersNewRoute
   '/estimates/new': typeof EstimatesNewRoute
   '/estimates': typeof EstimatesIndexRoute
+  '/estimates/create/details': typeof EstimatesCreateDetailsRoute
+  '/estimates/create/review': typeof EstimatesCreateReviewRoute
+  '/estimates/create/setup': typeof EstimatesCreateSetupRoute
+  '/estimates/create': typeof EstimatesCreateIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/takeoff-test': typeof TakeoffTestRoute
   '/customers/new': typeof CustomersNewRoute
+  '/estimates/create': typeof EstimatesCreateRouteWithChildren
   '/estimates/new': typeof EstimatesNewRoute
   '/estimates/': typeof EstimatesIndexRoute
+  '/estimates/create/details': typeof EstimatesCreateDetailsRoute
+  '/estimates/create/review': typeof EstimatesCreateReviewRoute
+  '/estimates/create/setup': typeof EstimatesCreateSetupRoute
+  '/estimates/create/': typeof EstimatesCreateIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -69,23 +113,43 @@ export interface FileRouteTypes {
     | '/'
     | '/takeoff-test'
     | '/customers/new'
+    | '/estimates/create'
     | '/estimates/new'
     | '/estimates/'
+    | '/estimates/create/details'
+    | '/estimates/create/review'
+    | '/estimates/create/setup'
+    | '/estimates/create/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/takeoff-test' | '/customers/new' | '/estimates/new' | '/estimates'
+  to:
+    | '/'
+    | '/takeoff-test'
+    | '/customers/new'
+    | '/estimates/new'
+    | '/estimates'
+    | '/estimates/create/details'
+    | '/estimates/create/review'
+    | '/estimates/create/setup'
+    | '/estimates/create'
   id:
     | '__root__'
     | '/'
     | '/takeoff-test'
     | '/customers/new'
+    | '/estimates/create'
     | '/estimates/new'
     | '/estimates/'
+    | '/estimates/create/details'
+    | '/estimates/create/review'
+    | '/estimates/create/setup'
+    | '/estimates/create/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TakeoffTestRoute: typeof TakeoffTestRoute
   CustomersNewRoute: typeof CustomersNewRoute
+  EstimatesCreateRoute: typeof EstimatesCreateRouteWithChildren
   EstimatesNewRoute: typeof EstimatesNewRoute
   EstimatesIndexRoute: typeof EstimatesIndexRoute
 }
@@ -120,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EstimatesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/estimates/create': {
+      id: '/estimates/create'
+      path: '/estimates/create'
+      fullPath: '/estimates/create'
+      preLoaderRoute: typeof EstimatesCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/customers/new': {
       id: '/customers/new'
       path: '/customers/new'
@@ -127,13 +198,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/estimates/create/': {
+      id: '/estimates/create/'
+      path: '/'
+      fullPath: '/estimates/create/'
+      preLoaderRoute: typeof EstimatesCreateIndexRouteImport
+      parentRoute: typeof EstimatesCreateRoute
+    }
+    '/estimates/create/setup': {
+      id: '/estimates/create/setup'
+      path: '/setup'
+      fullPath: '/estimates/create/setup'
+      preLoaderRoute: typeof EstimatesCreateSetupRouteImport
+      parentRoute: typeof EstimatesCreateRoute
+    }
+    '/estimates/create/review': {
+      id: '/estimates/create/review'
+      path: '/review'
+      fullPath: '/estimates/create/review'
+      preLoaderRoute: typeof EstimatesCreateReviewRouteImport
+      parentRoute: typeof EstimatesCreateRoute
+    }
+    '/estimates/create/details': {
+      id: '/estimates/create/details'
+      path: '/details'
+      fullPath: '/estimates/create/details'
+      preLoaderRoute: typeof EstimatesCreateDetailsRouteImport
+      parentRoute: typeof EstimatesCreateRoute
+    }
   }
 }
+
+interface EstimatesCreateRouteChildren {
+  EstimatesCreateDetailsRoute: typeof EstimatesCreateDetailsRoute
+  EstimatesCreateReviewRoute: typeof EstimatesCreateReviewRoute
+  EstimatesCreateSetupRoute: typeof EstimatesCreateSetupRoute
+  EstimatesCreateIndexRoute: typeof EstimatesCreateIndexRoute
+}
+
+const EstimatesCreateRouteChildren: EstimatesCreateRouteChildren = {
+  EstimatesCreateDetailsRoute: EstimatesCreateDetailsRoute,
+  EstimatesCreateReviewRoute: EstimatesCreateReviewRoute,
+  EstimatesCreateSetupRoute: EstimatesCreateSetupRoute,
+  EstimatesCreateIndexRoute: EstimatesCreateIndexRoute,
+}
+
+const EstimatesCreateRouteWithChildren = EstimatesCreateRoute._addFileChildren(
+  EstimatesCreateRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TakeoffTestRoute: TakeoffTestRoute,
   CustomersNewRoute: CustomersNewRoute,
+  EstimatesCreateRoute: EstimatesCreateRouteWithChildren,
   EstimatesNewRoute: EstimatesNewRoute,
   EstimatesIndexRoute: EstimatesIndexRoute,
 }
