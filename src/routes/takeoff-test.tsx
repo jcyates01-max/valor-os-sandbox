@@ -432,6 +432,44 @@ function TakeoffTestPage() {
               </SelectContent>
             </Select>
           </div>
+          <div className="space-y-1">
+            <Label>Backsplash</Label>
+            <Select
+              value={backsplashType}
+              onValueChange={(v) => setBacksplashType(v as "none" | "A" | "B" | "C" | "D")}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="A">A — Granite</SelectItem>
+                <SelectItem value="B">B — Full tile</SelectItem>
+                <SelectItem value="C">C — Tile + accent behind grill</SelectItem>
+                <SelectItem value="D">D — Stone wall + granite behind grill</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {backsplashType !== "none" && (
+            <div className="grid grid-cols-2 gap-4">
+              {([
+                ["Backsplash height", backsplashHeight, setBacksplashHeight],
+                ["Total width", totalWidth, setTotalWidth],
+                ["Grill width", grillWidth, setGrillWidth],
+                ["Grill height", grillHeight, setGrillHeight],
+                ["Ceiling height", ceilingHeight, setCeilingHeight],
+              ] as Array<[string, number, (n: number) => void]>).map(([label, value, setter]) => (
+                <div key={label} className="space-y-1">
+                  <Label>{label}</Label>
+                  <Input
+                    type="number"
+                    value={value}
+                    onChange={(e) => setter(Number(e.target.value))}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
           <Button onClick={handleComputeAndSave} disabled={saving || !selectedEstimateId}>
             {saving ? "Saving…" : "Compute & Save"}
           </Button>
