@@ -624,6 +624,111 @@ function HdpeCard({
   );
 }
 
+function FinishCard({
+  value,
+  onChange,
+}: {
+  value: FinishInputs;
+  onChange: (p: Partial<FinishInputs>) => void;
+}) {
+  const isLF = value.kind === "large_format_tile";
+  const lfComplete =
+    !!value.lf_grout_width_in &&
+    !!value.lf_tile_width_in &&
+    !!value.lf_tile_height_in &&
+    !!value.lf_waste_extra_pieces;
+  const complete = isLF ? lfComplete : true;
+  return (
+    <CardShell title="Kitchen finish" complete={complete}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label>Kitchen finish</Label>
+          <select
+            value={value.kind}
+            onChange={(e) => onChange({ kind: e.target.value as FinishKind })}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          >
+            <option value="large_format_tile">Large-format Tile</option>
+            <option value="normal_tile">Normal Tile</option>
+            <option value="stone">Stone</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>Tile waste %</Label>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="any"
+            min={0}
+            value={value.tile_waste_pct}
+            onChange={(e) => onChange({ tile_waste_pct: e.target.value })}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+            placeholder="0"
+          />
+        </div>
+      </div>
+
+      {isLF && (
+        <div className="mt-5 space-y-3">
+          <div className="rounded-[4px] border border-[#d59a2a]/40 bg-[#fff6e3] px-3 py-2 text-[12px] text-[#8a5a00]">
+            Needed to calculate large-format tile SF — the tile area reads 0 until these are filled.
+          </div>
+          <FieldGrid>
+            <div className="flex flex-col gap-1.5">
+              <Label>Grout width (in)</Label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min={0}
+                value={value.lf_grout_width_in}
+                onChange={(e) => onChange({ lf_grout_width_in: e.target.value })}
+                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>Tile width (in)</Label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min={0}
+                value={value.lf_tile_width_in}
+                onChange={(e) => onChange({ lf_tile_width_in: e.target.value })}
+                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>Tile height (in)</Label>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min={0}
+                value={value.lf_tile_height_in}
+                onChange={(e) => onChange({ lf_tile_height_in: e.target.value })}
+                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>Waste additional pieces</Label>
+              <input
+                type="number"
+                inputMode="numeric"
+                step={1}
+                min={0}
+                value={value.lf_waste_extra_pieces}
+                onChange={(e) => onChange({ lf_waste_extra_pieces: e.target.value })}
+                className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+              />
+            </div>
+          </FieldGrid>
+        </div>
+      )}
+    </CardShell>
+  );
+}
+
 /* ---------- primitives ---------- */
 
 function FieldGrid({ children }: { children: React.ReactNode }) {
