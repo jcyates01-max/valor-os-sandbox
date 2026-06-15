@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { calculateTakeoff, STONE_CORNER_COVERAGE_SF } from "@/lib/takeoff";
-import { priceLineItems, priceStone, priceTile, priceBacksplash, priceSchluter, type PricedLine } from "@/lib/pricing";
+import { priceLineItems, priceStone, priceTile, priceBacksplash, priceSchluter, priceCabinetry, type PricedLine } from "@/lib/pricing";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -60,9 +60,15 @@ function fmtPct(n: number | null | undefined) {
   return `${Math.round(n * 100)}%`;
 }
 
+type CabCatRow = { id: string; product_name: string; brand: string | null; price_per_lf: number };
+
 function TakeoffTestPage() {
   const [estimates, setEstimates] = useState<EstimateRef[]>([]);
   const [selectedEstimateId, setSelectedEstimateId] = useState<string>("");
+  const [jobType, setJobType] = useState<"framed_finished" | "hdpe_composite" | null>(null);
+  const [cabCat, setCabCat] = useState<CabCatRow[]>([]);
+  const [selectedCabinetryId, setSelectedCabinetryId] = useState<string>("");
+  const [totalLinearFeet, setTotalLinearFeet] = useState<string>("");
 
   const [height, setHeight] = useState(36);
   const [depth, setDepth] = useState(24);
@@ -103,6 +109,127 @@ function TakeoffTestPage() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (!selectedEstimateId) {
+      setJobType(null);
+      return;
+    }
+    void (async () => {
+      const { data: est, error: estErr } = await supabase
+        .from("estimates")
+        .select("job_type")
+        .eq("id", selectedEstimateId)
+        .single();
+      if (estErr) {
+        setError(estErr.message);
+        return;
+      }
+      const jt = est?.job_type as "framed_finished" | "hdpe_composite";
+      setJobType(jt);
+      if (jt === "hdpe_composite") {
+        const { data: cc, error: ccErr } = await supabase
+          .from("cabinetry_catalog")
+          .select("id, product_name, brand, price_per_lf")
+          .eq("is_active", true);
+        if (ccErr) {
+          setError(ccErr.message);
+          return;
+        }
+        setCabCat((cc ?? []) as CabCatRow[]);
+      }
+    })();
+  }, [selectedEstimateId]);
+
+  const computeAndSaveHdpe = async () => {
+    const chosen = cabCat.find((c) => c.id === selectedCabinetryId);
+    if (!chosen) throw new Error("Please pick a cabinetry product.");
+    const lf = Number(totalLinearFeet);
+    if (!lf || lf <= 0) throw new Error("Please enter total linear feet.");
+
+    const selectedEstimate = estimates.find((e) => e.id === selectedEstimateId);
+    const takeoffName = selectedEstimate?.name ?? "Takeoff";
+
+    const { data: current, error: currentErr } = await supabase
+      .from("jobs")
+      .select("id")
+      .eq("estimate_id", selectedEstimateId)
+      .eq("is_current_version", true)
+      .maybeSingle();
+    if (currentErr) throw new Error("jobs read failed: " + currentErr.message);
+
+    let jobId: string;
+    if (!current) {
+      const { data: job, error: jobErr } = await supabase
+        .from("jobs")
+        .insert({
+          estimate_id: selectedEstimateId,
+          version_number: 1,
+          is_current_version: true,
+          takeoff_name: takeoffName,
+        })
+        .select("id")
+        .single();
+      if (jobErr) throw new Error("jobs insert failed: " + jobErr.message);
+      if (!job) throw new Error("Job insert returned no row.");
+      jobId = job.id as string;
+    } else {
+      jobId = current.id as string;
+      const { error: updErr } = await supabase
+        .from("jobs")
+        .update({ takeoff_name: takeoffName })
+        .eq("id", jobId);
+      if (updErr) throw new Error("jobs update failed: " + updErr.message);
+    }
+
+    // Refresh hdpe_job_inputs (1:1 with job)
+    const { error: hDelErr } = await supabase
+      .from("hdpe_job_inputs")
+      .delete()
+      .eq("job_id", jobId);
+    if (hDelErr) throw new Error("hdpe_job_inputs delete failed: " + hDelErr.message);
+    const { error: hInsErr } = await supabase.from("hdpe_job_inputs").insert({
+      job_id: jobId,
+      cabinetry_catalog_id: chosen.id,
+      total_linear_feet: lf,
+      price_per_lf_snapshot: chosen.price_per_lf,
+    });
+    if (hInsErr) throw new Error("hdpe_job_inputs insert failed: " + hInsErr.message);
+
+    const allLines = priceCabinetry(lf, Number(chosen.price_per_lf), chosen.product_name);
+
+    const { error: liDelErr } = await supabase
+      .from("line_items")
+      .delete()
+      .eq("job_id", jobId)
+      .eq("line_source", "computed");
+    if (liDelErr) throw new Error("line_items delete failed: " + liDelErr.message);
+
+    const rows = allLines.map((line) => ({
+      job_id: jobId,
+      line_source: "computed",
+      section: line.section,
+      sort_order: line.sortOrder,
+      description: line.description,
+      quantity: line.quantity,
+      unit: line.unit,
+      unit_cost: line.unitCost,
+      margin_pct: line.marginPct,
+      line_total: line.lineTotal,
+      calc_reference: line.calcReference,
+      material_id: null,
+    }));
+    const { error: liErr } = await supabase.from("line_items").insert(rows);
+    if (liErr) throw liErr;
+
+    const { data: read, error: readErr } = await supabase
+      .from("line_items")
+      .select("description, quantity, unit, unit_cost, margin_pct, line_total, sort_order")
+      .eq("job_id", jobId)
+      .order("sort_order");
+    if (readErr) throw readErr;
+    setSavedRows((read ?? []) as PricedRow[]);
+  };
+
   const handleComputeAndSave = async () => {
     setError(null);
     if (!selectedEstimateId) {
@@ -112,6 +239,20 @@ function TakeoffTestPage() {
     setSaving(true);
     setSavedRows(null);
     try {
+      // Read estimate job_type to branch
+      const { data: est, error: estErr } = await supabase
+        .from("estimates")
+        .select("job_type")
+        .eq("id", selectedEstimateId)
+        .single();
+      if (estErr) throw new Error("estimates read failed: " + estErr.message);
+      const currentJobType = est?.job_type as "framed_finished" | "hdpe_composite";
+
+      if (currentJobType === "hdpe_composite") {
+        await computeAndSaveHdpe();
+        return;
+      }
+
       const input: Parameters<typeof calculateTakeoff>[0] = {
         cabinets: [
           {
@@ -435,6 +576,45 @@ function TakeoffTestPage() {
           <CardTitle>Inputs</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {jobType === "hdpe_composite" ? (
+            <>
+              <div className="space-y-1">
+                <Label>Cabinetry product</Label>
+                <Select value={selectedCabinetryId} onValueChange={setSelectedCabinetryId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pick a cabinetry product…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {cabCat.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {`${c.brand ?? ""} — ${c.product_name} ($${Number(c.price_per_lf)}/LF)`.replace(/^ — /, "")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label>Total linear feet</Label>
+                <Input
+                  type="number"
+                  value={totalLinearFeet}
+                  onChange={(e) => setTotalLinearFeet(e.target.value)}
+                />
+              </div>
+              <Button
+                onClick={handleComputeAndSave}
+                disabled={saving || !selectedEstimateId || !selectedCabinetryId}
+              >
+                {saving ? "Saving…" : "Compute & Save"}
+              </Button>
+              {error && <p className="text-sm text-destructive">{error}</p>}
+            </>
+          ) : (
+            <></>
+          )}
+          {jobType !== "hdpe_composite" && (
+          <>
+
           <div className="grid grid-cols-2 gap-4">
             {fields.map(([label, value, setter]) => (
               <div key={label} className="space-y-1">
@@ -511,6 +691,8 @@ function TakeoffTestPage() {
             {saving ? "Saving…" : "Compute & Save"}
           </Button>
           {error && <p className="text-sm text-destructive">{error}</p>}
+          </>
+          )}
         </CardContent>
       </Card>
 
