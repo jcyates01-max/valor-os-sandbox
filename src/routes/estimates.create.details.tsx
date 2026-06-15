@@ -915,20 +915,15 @@ function SchluterCard({
   return (
     <CardShell title="Schluter" complete={complete}>
       <div className="max-w-xs">
-        <div className="flex flex-col gap-1.5">
-          <Label>Sticks of Schluter</Label>
-          <input
-            type="number"
-            inputMode="numeric"
-            step={1}
-            min={0}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
-          />
-          <p className="text-[12px] text-[var(--brand-muted)]">Manual count — design-dependent.</p>
-        </div>
+        <FormulaNumberInput
+          label="Sticks of Schluter"
+          value={value === "" ? null : Number(value)}
+          opts={{ integer: true, min: 0 }}
+          onCommit={(v) => onChange(v == null ? "" : String(v))}
+        />
+        <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">Manual count — design-dependent.</p>
       </div>
     </CardShell>
+
   );
 }
