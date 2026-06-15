@@ -228,7 +228,25 @@ function TakeoffTestPage() {
         if (materialIdByName["Large-format tile"])
           idByNameAll["Large-format tile"] = materialIdByName["Large-format tile"];
       }
-      const allLines = [...priced.lines, ...stoneLines, ...tileLines];
+
+      // Backsplash pricing
+      let backsplashLines: PricedLine[] = [];
+      if (result.backsplash) {
+        const { data: bsCat, error: bsErr } = await supabase
+          .from("backsplash_catalog")
+          .select("material, price_per_sf");
+        if (bsErr) throw new Error("backsplash_catalog read failed: " + bsErr.message);
+        const rate = (m: string) =>
+          Number((bsCat ?? []).find((r) => r.material === m)?.price_per_sf);
+        const bsRates = {
+          tilePerSf: rate("tile"),
+          granitePerSf: rate("granite"),
+          stonePerSf: rate("stone"),
+        };
+        backsplashLines = priceBacksplash(result.backsplash, bsRates, markups);
+      }
+
+      const allLines = [...priced.lines, ...stoneLines, ...tileLines, ...backsplashLines];
 
 
 
