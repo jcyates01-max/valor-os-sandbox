@@ -167,6 +167,29 @@ function DetailsStep() {
             job.lf_waste_extra_pieces != null ? String(job.lf_waste_extra_pieces) : "",
         });
 
+        // Backsplash row (both job types)
+        const { data: bs, error: bsErr } = await supabase
+          .from("job_backsplashes")
+          .select("id, type, backsplash_height, total_width, grill_width, grill_height, ceiling_height")
+          .eq("job_id", jid)
+          .maybeSingle();
+        if (bsErr) throw new Error(bsErr.message);
+        if (!cancelled) setBacksplash((bs as BacksplashRow | null) ?? null);
+
+        // Schluter (framed only)
+        if (jt === "framed_finished") {
+          const { data: mi, error: miErr } = await supabase
+            .from("job_manual_inputs")
+            .select("schluter_sticks")
+            .eq("job_id", jid)
+            .maybeSingle();
+          if (miErr) throw new Error(miErr.message);
+          if (!cancelled)
+            setSchluterSticks(
+              mi?.schluter_sticks != null ? String(mi.schluter_sticks) : "",
+            );
+        }
+
         if (jt === "framed_finished") {
           const [{ data: cabs }, { data: backs }, { data: cols }] = await Promise.all([
             supabase
