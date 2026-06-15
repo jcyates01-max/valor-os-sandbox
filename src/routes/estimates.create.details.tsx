@@ -364,6 +364,9 @@ function DetailsStep() {
 
       {jobType === "framed_finished" ? (
         <>
+          <SectionGroup title="Kitchen finish">
+            <FinishCard value={finish} onChange={(p) => setFinish((f) => ({ ...f, ...p }))} />
+          </SectionGroup>
           {cabinets22.length > 0 && (
             <SectionGroup title="2×2 Cabinets">
               {cabinets22.map((r, i) => (
