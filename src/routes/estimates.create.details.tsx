@@ -50,6 +50,16 @@ type HdpeInputs = {
   price_per_lf_snapshot: number | null;
 };
 
+type BacksplashRow = {
+  id: string;
+  type: "A" | "B" | "C" | "D";
+  backsplash_height: number | null;
+  total_width: number | null;
+  grill_width: number | null;
+  grill_height: number | null;
+  ceiling_height: number | null;
+};
+
 type FinishKind = "large_format_tile" | "normal_tile" | "stone";
 
 type FinishInputs = {
