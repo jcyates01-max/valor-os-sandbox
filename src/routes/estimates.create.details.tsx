@@ -1,16 +1,622 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useCreateEstimate } from "./-create-estimate/context";
 
 export const Route = createFileRoute("/estimates/create/details")({
   component: DetailsStep,
 });
 
+type JobType = "framed_finished" | "hdpe_composite";
+
+type CabinetRow = {
+  id: string;
+  position: number;
+  kind: "2x2" | "2x3";
+  height: number | null;
+  depth: number | null;
+  width: number | null;
+  uprights: number | null;
+  returns: number | null;
+  width_count: number | null;
+  linear_to_finish: number | null;
+  corner_count: number | null;
+};
+
+type BackwallRow = {
+  id: string;
+  position: number;
+  height: number | null;
+  width: number | null;
+  uprights: number | null;
+  linear_to_finish: number | null;
+  corner_count: number | null;
+};
+
+type ColumnRow = {
+  id: string;
+  position: number;
+  height: number | null;
+  support_bracket_length: number | null;
+  support_bracket_count: number | null;
+};
+
+type CabCat = { id: string; product_name: string; price_per_lf: number };
+
+type HdpeInputs = {
+  cabinetry_catalog_id: string;
+  total_linear_feet: string;
+  price_per_lf_snapshot: number | null;
+};
+
 function DetailsStep() {
+  const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
+
+  // Resume id from URL
+  useEffect(() => {
+    if (estimateId) return;
+    if (typeof window === "undefined") return;
+    const id = new URL(window.location.href).searchParams.get("id");
+    if (id) setEstimateId(id);
+  }, [estimateId, setEstimateId]);
+
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [jobType, setJobType] = useState<JobType>("framed_finished");
+  const [jobId, setJobId] = useState<string | null>(null);
+
+  const [cabinets, setCabinets] = useState<CabinetRow[]>([]);
+  const [backwalls, setBackwalls] = useState<BackwallRow[]>([]);
+  const [columns, setColumns] = useState<ColumnRow[]>([]);
+
+  const [cabCat, setCabCat] = useState<CabCat[]>([]);
+  const [hdpe, setHdpe] = useState<HdpeInputs>({
+    cabinetry_catalog_id: "",
+    total_linear_feet: "",
+    price_per_lf_snapshot: null,
+  });
+
+  useEffect(() => {
+    if (!estimateId) {
+      setLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoaded(false);
+      setError(null);
+      try {
+        const { data: est, error: estErr } = await supabase
+          .from("estimates")
+          .select("job_type")
+          .eq("id", estimateId)
+          .maybeSingle();
+        if (estErr) throw new Error(estErr.message);
+        const jt = (est?.job_type as JobType) ?? "framed_finished";
+        if (cancelled) return;
+        setJobType(jt);
+
+        const { data: job, error: jobErr } = await supabase
+          .from("jobs")
+          .select("id")
+          .eq("estimate_id", estimateId)
+          .eq("is_current_version", true)
+          .maybeSingle();
+        if (jobErr) throw new Error(jobErr.message);
+        if (!job) {
+          setLoaded(true);
+          return;
+        }
+        const jid = job.id as string;
+        if (cancelled) return;
+        setJobId(jid);
+
+        if (jt === "framed_finished") {
+          const [{ data: cabs }, { data: backs }, { data: cols }] = await Promise.all([
+            supabase
+              .from("job_cabinets")
+              .select("id, position, kind, height, depth, width, uprights, returns, width_count, linear_to_finish, corner_count")
+              .eq("job_id", jid)
+              .order("position"),
+            supabase
+              .from("job_backwalls")
+              .select("id, position, height, width, uprights, linear_to_finish, corner_count")
+              .eq("job_id", jid)
+              .order("position"),
+            supabase
+              .from("job_columns")
+              .select("id, position, height, support_bracket_length, support_bracket_count")
+              .eq("job_id", jid)
+              .order("position"),
+          ]);
+          if (cancelled) return;
+          setCabinets((cabs ?? []) as CabinetRow[]);
+          setBackwalls((backs ?? []) as BackwallRow[]);
+          setColumns((cols ?? []) as ColumnRow[]);
+        } else {
+          const [{ data: cc }, { data: hi }] = await Promise.all([
+            supabase
+              .from("cabinetry_catalog")
+              .select("id, product_name, price_per_lf")
+              .eq("is_active", true)
+              .order("product_name"),
+            supabase
+              .from("hdpe_job_inputs")
+              .select("cabinetry_catalog_id, total_linear_feet, price_per_lf_snapshot")
+              .eq("job_id", jid)
+              .maybeSingle(),
+          ]);
+          if (cancelled) return;
+          setCabCat((cc ?? []) as CabCat[]);
+          if (hi) {
+            setHdpe({
+              cabinetry_catalog_id: (hi.cabinetry_catalog_id as string) ?? "",
+              total_linear_feet:
+                hi.total_linear_feet != null ? String(hi.total_linear_feet) : "",
+              price_per_lf_snapshot: (hi.price_per_lf_snapshot as number | null) ?? null,
+            });
+          }
+        }
+      } catch (e) {
+        const err = e as { message?: string };
+        setError(err.message ?? "Load failed");
+      } finally {
+        if (!cancelled) setLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [estimateId]);
+
+  const cabinets22 = useMemo(() => cabinets.filter((c) => c.kind === "2x2"), [cabinets]);
+  const cabinets23 = useMemo(() => cabinets.filter((c) => c.kind === "2x3"), [cabinets]);
+
+  const updateCabinet = (id: string, patch: Partial<CabinetRow>) =>
+    setCabinets((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const updateBackwall = (id: string, patch: Partial<BackwallRow>) =>
+    setBackwalls((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const updateColumn = (id: string, patch: Partial<ColumnRow>) =>
+    setColumns((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+
+  const save = useCallback(async (): Promise<boolean> => {
+    if (!estimateId || !jobId) return true; // nothing to save yet
+    setError(null);
+    try {
+      if (jobType === "framed_finished") {
+        for (const r of cabinets) {
+          const { error: e } = await supabase
+            .from("job_cabinets")
+            .update({
+              height: r.height,
+              depth: r.depth,
+              width: r.width,
+              uprights: r.uprights,
+              returns: r.returns,
+              width_count: r.width_count,
+              linear_to_finish: r.linear_to_finish,
+              corner_count: r.corner_count,
+            })
+            .eq("id", r.id);
+          if (e) throw new Error("job_cabinets update failed: " + e.message);
+        }
+        for (const r of backwalls) {
+          const { error: e } = await supabase
+            .from("job_backwalls")
+            .update({
+              height: r.height,
+              width: r.width,
+              uprights: r.uprights,
+              linear_to_finish: r.linear_to_finish,
+              corner_count: r.corner_count,
+            })
+            .eq("id", r.id);
+          if (e) throw new Error("job_backwalls update failed: " + e.message);
+        }
+        for (const r of columns) {
+          const { error: e } = await supabase
+            .from("job_columns")
+            .update({
+              height: r.height,
+              support_bracket_length: r.support_bracket_length,
+              support_bracket_count: r.support_bracket_count,
+            })
+            .eq("id", r.id);
+          if (e) throw new Error("job_columns update failed: " + e.message);
+        }
+      } else {
+        const chosen = cabCat.find((c) => c.id === hdpe.cabinetry_catalog_id);
+        const lfNum = hdpe.total_linear_feet === "" ? null : Number(hdpe.total_linear_feet);
+        const snapshot = chosen ? Number(chosen.price_per_lf) : hdpe.price_per_lf_snapshot;
+        const { data: existing } = await supabase
+          .from("hdpe_job_inputs")
+          .select("job_id")
+          .eq("job_id", jobId)
+          .maybeSingle();
+        const payload = {
+          job_id: jobId,
+          cabinetry_catalog_id: hdpe.cabinetry_catalog_id || null,
+          total_linear_feet: lfNum,
+          price_per_lf_snapshot: snapshot,
+        };
+        if (!existing) {
+          const { error: e } = await supabase.from("hdpe_job_inputs").insert(payload);
+          if (e) throw new Error("hdpe_job_inputs insert failed: " + e.message);
+        } else {
+          const { error: e } = await supabase
+            .from("hdpe_job_inputs")
+            .update(payload)
+            .eq("job_id", jobId);
+          if (e) throw new Error("hdpe_job_inputs update failed: " + e.message);
+        }
+        if (chosen) {
+          setHdpe((h) => ({ ...h, price_per_lf_snapshot: Number(chosen.price_per_lf) }));
+        }
+      }
+      return true;
+    } catch (e) {
+      const err = e as { message?: string };
+      setError(err.message ?? "Save failed");
+      return false;
+    }
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe]);
+
+  useEffect(() => {
+    registerSaver(save);
+    return () => registerSaver(null);
+  }, [registerSaver, save]);
+
+  if (!loaded) {
+    return <div className="text-center text-[var(--brand-muted)] py-10">Loading…</div>;
+  }
+
+  if (!estimateId) {
+    return (
+      <section className="mx-auto max-w-2xl rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">
+        <h1 className="font-display font-bold text-[28px] text-[#111]">Details</h1>
+        <p className="mt-3 text-[14px] text-[var(--brand-muted)]">
+          Finish Setup first to begin entering details.
+        </p>
+      </section>
+    );
+  }
+
   return (
-    <section className="mx-auto max-w-2xl rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">
-      <h1 className="font-display font-bold text-[28px] text-[#111]">Details</h1>
-      <p className="mt-3 text-[14px] text-[var(--brand-muted)]">
-        Details — coming soon.
-      </p>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <header className="space-y-1">
+        <h1 className="font-display font-bold text-[28px] text-[#111]">Details</h1>
+        <p className="text-[14px] text-[var(--brand-muted)]">
+          {jobType === "framed_finished"
+            ? "Enter dimensions for each piece configured in Setup."
+            : "Pick a cabinetry product and enter total linear feet."}
+        </p>
+      </header>
+
+      {error && (
+        <div className="rounded-[4px] border border-[#d64545]/40 bg-[#d64545]/10 px-4 py-3 text-[13px] text-[#a52a2a]">
+          {error}
+        </div>
+      )}
+
+      {jobType === "framed_finished" ? (
+        <>
+          {cabinets22.length > 0 && (
+            <SectionGroup title="2×2 Cabinets">
+              {cabinets22.map((r, i) => (
+                <CabinetCard
+                  key={r.id}
+                  title={`2×2 Cabinet ${i + 1}`}
+                  note={r.position === 1 ? "Includes the grill/sink support framing (added once per job)." : undefined}
+                  row={r}
+                  onChange={(patch) => updateCabinet(r.id, patch)}
+                />
+              ))}
+            </SectionGroup>
+          )}
+          {cabinets23.length > 0 && (
+            <SectionGroup title="2×3 Cabinets">
+              {cabinets23.map((r, i) => (
+                <CabinetCard
+                  key={r.id}
+                  title={`2×3 Cabinet ${i + 1}`}
+                  note={r.position === 1 ? "Includes the grill/sink support framing (added once per job)." : undefined}
+                  row={r}
+                  onChange={(patch) => updateCabinet(r.id, patch)}
+                />
+              ))}
+            </SectionGroup>
+          )}
+          {backwalls.length > 0 && (
+            <SectionGroup title="Backwalls">
+              {backwalls.map((r, i) => (
+                <BackwallCard
+                  key={r.id}
+                  title={`Backwall ${i + 1}`}
+                  row={r}
+                  onChange={(patch) => updateBackwall(r.id, patch)}
+                />
+              ))}
+            </SectionGroup>
+          )}
+          {columns.length > 0 && (
+            <SectionGroup title="Columns">
+              {columns.map((r, i) => (
+                <ColumnCard
+                  key={r.id}
+                  title={`Column ${i + 1}`}
+                  row={r}
+                  onChange={(patch) => updateColumn(r.id, patch)}
+                />
+              ))}
+            </SectionGroup>
+          )}
+          {cabinets.length === 0 && backwalls.length === 0 && columns.length === 0 && (
+            <EmptyHint>No structures configured in Setup. Go back and add some.</EmptyHint>
+          )}
+        </>
+      ) : (
+        <HdpeCard
+          cabCat={cabCat}
+          value={hdpe}
+          onChange={(patch) => setHdpe((h) => ({ ...h, ...patch }))}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ---------- cards ---------- */
+
+function SectionGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-4">
+      <h2 className="font-display font-bold text-[18px] text-[#111]">{title}</h2>
+      <div className="space-y-4">{children}</div>
+    </div>
+  );
+}
+
+function CardShell({
+  title,
+  note,
+  complete,
+  children,
+}: {
+  title: string;
+  note?: string;
+  complete: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-6 shadow-[var(--shadow-card)]">
+      <div className="flex items-center justify-between mb-1">
+        <h3 className="font-display font-bold text-[16px] text-[#111]">{title}</h3>
+        {complete && (
+          <span
+            className="inline-flex items-center gap-1.5 text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[#04bcbc]"
+            aria-label="Card complete"
+          >
+            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            Complete
+          </span>
+        )}
+      </div>
+      {note && <p className="text-[12px] text-[var(--brand-muted)] mb-4">{note}</p>}
+      <div className={note ? "" : "mt-4"}>{children}</div>
+    </section>
+  );
+}
+
+function CabinetCard({
+  title,
+  note,
+  row,
+  onChange,
+}: {
+  title: string;
+  note?: string;
+  row: CabinetRow;
+  onChange: (p: Partial<CabinetRow>) => void;
+}) {
+  const fields: Array<[string, keyof CabinetRow, "decimal" | "integer"]> = [
+    ["Height (in)", "height", "decimal"],
+    ["Depth (in)", "depth", "decimal"],
+    ["Width (in)", "width", "decimal"],
+    ["# Uprights", "uprights", "integer"],
+    ["# Returns", "returns", "integer"],
+    ["# of Width", "width_count", "integer"],
+    ["Linear to be Finished (in)", "linear_to_finish", "decimal"],
+    ["# Corners in Cabinet", "corner_count", "integer"],
+  ];
+  const complete = fields.every(([, k]) => row[k] != null && row[k] !== "");
+  return (
+    <CardShell title={title} note={note} complete={complete}>
+      <FieldGrid>
+        {fields.map(([label, key, kind]) => (
+          <NumberField
+            key={key}
+            label={label}
+            value={row[key] as number | null}
+            integer={kind === "integer"}
+            onChange={(v) => onChange({ [key]: v } as Partial<CabinetRow>)}
+          />
+        ))}
+      </FieldGrid>
+    </CardShell>
+  );
+}
+
+function BackwallCard({
+  title,
+  row,
+  onChange,
+}: {
+  title: string;
+  row: BackwallRow;
+  onChange: (p: Partial<BackwallRow>) => void;
+}) {
+  const fields: Array<[string, keyof BackwallRow, "decimal" | "integer"]> = [
+    ["Height (in)", "height", "decimal"],
+    ["Width (in)", "width", "decimal"],
+    ["# Uprights", "uprights", "integer"],
+    ["Linear to be Finished (in)", "linear_to_finish", "decimal"],
+    ["# Corners", "corner_count", "integer"],
+  ];
+  const complete = fields.every(([, k]) => row[k] != null && row[k] !== "");
+  return (
+    <CardShell title={title} complete={complete}>
+      <FieldGrid>
+        {fields.map(([label, key, kind]) => (
+          <NumberField
+            key={key}
+            label={label}
+            value={row[key] as number | null}
+            integer={kind === "integer"}
+            onChange={(v) => onChange({ [key]: v } as Partial<BackwallRow>)}
+          />
+        ))}
+      </FieldGrid>
+    </CardShell>
+  );
+}
+
+function ColumnCard({
+  title,
+  row,
+  onChange,
+}: {
+  title: string;
+  row: ColumnRow;
+  onChange: (p: Partial<ColumnRow>) => void;
+}) {
+  const fields: Array<[string, keyof ColumnRow, "decimal" | "integer"]> = [
+    ["Height (in)", "height", "decimal"],
+    ["Support Bracket Length (in)", "support_bracket_length", "decimal"],
+    ["# Support Brackets", "support_bracket_count", "integer"],
+  ];
+  const complete = fields.every(([, k]) => row[k] != null && row[k] !== "");
+  return (
+    <CardShell title={title} complete={complete}>
+      <FieldGrid>
+        {fields.map(([label, key, kind]) => (
+          <NumberField
+            key={key}
+            label={label}
+            value={row[key] as number | null}
+            integer={kind === "integer"}
+            onChange={(v) => onChange({ [key]: v } as Partial<ColumnRow>)}
+          />
+        ))}
+      </FieldGrid>
+    </CardShell>
+  );
+}
+
+function HdpeCard({
+  cabCat,
+  value,
+  onChange,
+}: {
+  cabCat: CabCat[];
+  value: HdpeInputs;
+  onChange: (p: Partial<HdpeInputs>) => void;
+}) {
+  const complete = !!value.cabinetry_catalog_id && value.total_linear_feet !== "";
+  return (
+    <CardShell title="Cabinetry" complete={complete}>
+      <div className="space-y-4">
+        <div className="flex flex-col gap-1.5">
+          <Label>Cabinetry Type</Label>
+          <select
+            value={value.cabinetry_catalog_id}
+            onChange={(e) => onChange({ cabinetry_catalog_id: e.target.value })}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          >
+            <option value="">— Select —</option>
+            {cabCat.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.product_name} — ${Number(c.price_per_lf).toFixed(0)}/LF
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1.5 max-w-xs">
+          <Label>Total Linear Feet</Label>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="any"
+            min={0}
+            value={value.total_linear_feet}
+            onChange={(e) => onChange({ total_linear_feet: e.target.value })}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+          />
+        </div>
+      </div>
+    </CardShell>
+  );
+}
+
+/* ---------- primitives ---------- */
+
+function FieldGrid({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">{children}</div>;
+}
+
+function Label({ children }: { children: React.ReactNode }) {
+  return (
+    <label className="font-sans font-semibold uppercase tracking-[0.5px] text-[12px] text-[#5a6060]">
+      {children}
+    </label>
+  );
+}
+
+function NumberField({
+  label,
+  value,
+  integer,
+  onChange,
+}: {
+  label: string;
+  value: number | null;
+  integer: boolean;
+  onChange: (v: number | null) => void;
+}) {
+  const [text, setText] = useState<string>(value == null ? "" : String(value));
+  // Keep local text in sync if parent value changes externally
+  useEffect(() => {
+    setText(value == null ? "" : String(value));
+  }, [value]);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      <input
+        type="number"
+        inputMode={integer ? "numeric" : "decimal"}
+        step={integer ? 1 : "any"}
+        min={0}
+        value={text}
+        onChange={(e) => {
+          const v = e.target.value;
+          setText(v);
+          if (v === "") {
+            onChange(null);
+            return;
+          }
+          const n = integer ? parseInt(v, 10) : parseFloat(v);
+          if (Number.isFinite(n)) onChange(n);
+        }}
+        className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px] tabular-nums"
+      />
+    </div>
+  );
+}
+
+function EmptyHint({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="rounded-[6px] border border-dashed border-[var(--brand-border)] bg-white p-10 text-center">
+      <p className="text-[14px] text-[var(--brand-muted)]">{children}</p>
     </section>
   );
 }
