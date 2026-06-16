@@ -513,11 +513,11 @@ function ReviewStep() {
   const animatedTotal = useCountUp(grandTotal, 750);
 
   const commitEdit = useCallback(
-    async (row: LineRow, field: "quantity" | "unit_cost", next: number | null) => {
+    async (row: LineRow, field: "quantity" | "unit_cost" | "margin_pct", next: number | null) => {
       const v = next == null ? 0 : Number(next);
       const q = field === "quantity" ? v : Number(row.quantity) || 0;
       const uc = field === "unit_cost" ? v : Number(row.unit_cost) || 0;
-      const mp = Number(row.margin_pct) || 0;
+      const mp = field === "margin_pct" ? v : Number(row.margin_pct) || 0;
       const lt = computeLineTotal(q, uc, mp);
       setLines((prev) =>
         prev.map((r) =>
