@@ -3,7 +3,30 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
+import { rankJacketCandidates, type JacketProduct, type JacketRanking } from "@/lib/jacket";
 import { useCreateEstimate } from "./-create-estimate/context";
+
+const JACKET_TRIGGER_CATEGORIES = new Set<string>([
+  "Gas Grill",
+  "Griddle",
+  "Griddle / Flat Top",
+  "Griddle / Teppanyaki",
+]);
+function isJacketTriggerCategory(c: string | null | undefined): boolean {
+  return !!c && JACKET_TRIGGER_CATEGORIES.has(c);
+}
+
+type JacketMetaEntry = {
+  autoMatched: boolean;
+  ranking: JacketRanking;
+  grillRowId: string;
+};
+type JacketSuggestion = {
+  grillRowId: string;
+  grillName: string;
+  brand: string;
+  ranking: JacketRanking;
+};
 
 
 export const Route = createFileRoute("/estimates/create/details")({
