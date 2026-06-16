@@ -1416,6 +1416,11 @@ function DetailsStep() {
               onAddCustom={addCustomAppliance}
               onUpdateQuantity={updateApplianceQuantity}
               onRemove={removeAppliance}
+              jacketMeta={jacketMeta}
+              jacketSuggestion={jacketSuggestion}
+              onPickJacketSuggestion={pickJacketForSuggestion}
+              onDismissJacketSuggestion={dismissJacketSuggestion}
+              onSwapJacket={swapJacket}
             />
           </SectionGroup>
 
