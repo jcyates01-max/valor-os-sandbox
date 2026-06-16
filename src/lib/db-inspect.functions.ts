@@ -55,7 +55,7 @@ export const getTableCounts = createServerFn({ method: "GET" }).handler(async ()
         if (!res.ok) {
           return { name, count: null, error: `HTTP ${res.status}` };
         }
-        const range = res.headers.get("content-range"); // e.g. "0-0/123" or "*/0"
+        const range = res.headers.get("content-range");
         const total = range?.split("/")[1];
         const count = total && total !== "*" ? Number(total) : null;
         return { name, count };
