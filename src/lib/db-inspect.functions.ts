@@ -33,8 +33,6 @@ const TABLES = [
   "materials",
   "stone_catalog",
   "takeoff_results",
-  "tile_catalog",
-  "backsplash_catalog",
 ] as const;
 
 export const getTableCounts = createServerFn({ method: "GET" }).handler(async () => {
@@ -68,49 +66,4 @@ export const getTableCounts = createServerFn({ method: "GET" }).handler(async ()
   );
 
   return { tables, error: null as string | null };
-});
-
-export const inspectSchema = createServerFn({ method: "GET" }).handler(async () => {
-  const url = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const pubKey = process.env.SUPABASE_PUBLISHABLE_KEY;
-  const key = serviceKey || pubKey;
-  if (!url || !key) return { error: "missing env", hasService: !!serviceKey };
-
-  const base = `${url}/rest/v1/`;
-  const headers = { apikey: key, Authorization: `Bearer ${key}` };
-
-  const out: Record<string, { columns?: string[]; sample?: Record<string,unknown> | null; error?: string }> = {};
-  const tables = [
-    "line_items",
-    "materials",
-    "material_prices",
-    "category_markups",
-    "stone_catalog",
-    "tile_catalog",
-    "backsplash_catalog",
-    "customers",
-    "jobs",
-    "job_backsplashes",
-    "hdpe_job_inputs",
-    "cabinetry_catalog",
-  ];
-  for (const t of tables) {
-    try {
-      const res = await fetch(`${base}${t}?select=*&limit=1`, { headers });
-      if (!res.ok) {
-        out[t] = { error: `HTTP ${res.status}: ${await res.text()}` };
-        continue;
-      }
-      const data = (await res.json()) as unknown[];
-      if (Array.isArray(data) && data.length > 0) {
-        out[t] = { columns: Object.keys(data[0] as object), sample: data[0] as Record<string,unknown> };
-      } else {
-        out[t] = { columns: [], sample: null };
-      }
-    } catch (e) {
-      out[t] = { error: e instanceof Error ? e.message : "error" };
-    }
-  }
-  return { hasService: !!serviceKey, out };
 });
