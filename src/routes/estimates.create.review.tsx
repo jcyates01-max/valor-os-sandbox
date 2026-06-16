@@ -41,6 +41,7 @@ type LineRow = {
   computed_quantity: number | null;
   computed_unit_cost: number | null;
   computed_margin_pct: number | null;
+  line_source: "computed" | "manual";
 };
 
 const DISCRETE_UNITS = new Set(["stick", "sheet", "count", "box", "each"]);
