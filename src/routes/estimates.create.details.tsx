@@ -173,6 +173,12 @@ function DetailsStep() {
   const [ctSel, setCtSel] = useState<CountertopSel | null>(null);
   const [manualCt, setManualCt] = useState<ManualCountertop>(EMPTY_MANUAL_CT);
 
+  const [electricTiers, setElectricTiers] = useState<ElectricTier[]>([]);
+  const [gasTiers, setGasTiers] = useState<GasTier[]>([]);
+  const [electric, setElectric] = useState<ElectricState | null>(null);
+  const [gas, setGas] = useState<GasState | null>(null);
+  const [plumbing, setPlumbing] = useState<PlumbingState | null>(null);
+
   useEffect(() => {
     if (!estimateId) {
       setLoaded(true);
