@@ -611,6 +611,30 @@ function DetailsStep() {
           );
         }
 
+        // Labor — 1:1 with version. Hydrate from row if it exists; otherwise
+        // keep the endowed defaults already in state ($1,500 day rate, $0 adj).
+        const { data: lRow, error: lErr } = await supabase
+          .from("job_labor")
+          .select("labor_days, day_rate, difficulty_travel_adjustment")
+          .eq("job_id", jid)
+          .maybeSingle();
+        if (lErr) throw new Error(lErr.message);
+        if (!cancelled && lRow) {
+          setLabor({
+            labor_days: lRow.labor_days == null ? "" : String(lRow.labor_days),
+            day_rate:
+              lRow.day_rate == null
+                ? String(LABOR_DAY_RATE_DEFAULT)
+                : String(lRow.day_rate),
+            difficulty_travel_adjustment:
+              lRow.difficulty_travel_adjustment == null
+                ? String(LABOR_ADJ_DEFAULT)
+                : String(lRow.difficulty_travel_adjustment),
+          });
+        }
+
+
+
 
 
 
