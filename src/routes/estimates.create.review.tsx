@@ -255,6 +255,7 @@ function ReviewStep() {
                 ctRate,
                 ctTypeLabel,
                 ctLevelLabel,
+                markups,
               ),
             );
           }
@@ -461,6 +462,7 @@ function ReviewStep() {
               ctRate,
               ctTypeLabel,
               ctLevelLabel,
+              markups,
             ),
           );
         }
