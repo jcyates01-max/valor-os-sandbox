@@ -11,7 +11,9 @@ import {
   priceSchluter,
   priceCabinetry,
   priceCountertop,
+  priceTrades,
   type PricedLine,
+  type TradeAllowanceInputs,
 } from "@/lib/pricing";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 
@@ -180,7 +182,10 @@ function ReviewStep() {
       if (miCt?.riser_width_in != null) manualCt.riserWidthIn = Number(miCt.riser_width_in);
       if (miCt?.riser_height_in != null) manualCt.riserHeightIn = Number(miCt.riser_height_in);
 
-      const markups = { systemDefaultPct: 0.3 };
+      const markups = {
+        systemDefaultPct: 0.3,
+        categoryMarkups: { trades: 0.3, countertop: 0.1 },
+      };
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
 
