@@ -1853,3 +1853,104 @@ function TradeResetRow({
     </div>
   );
 }
+
+function ElectricAddonsArea({
+  applied,
+  catalog,
+  onAdd,
+  onUpdateAmount,
+  onRemove,
+}: {
+  applied: ElectricAddonRow[];
+  catalog: ElectricAddonCatalog[];
+  onAdd: (catalogId: string) => void;
+  onUpdateAmount: (rowId: string, v: number | null) => void;
+  onRemove: (rowId: string) => void;
+}) {
+  const appliedIds = new Set(applied.map((r) => r.electric_addon_id));
+  const available = catalog.filter((c) => !appliedIds.has(c.id));
+  const disabled = available.length === 0;
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  return (
+    <div className="rounded-[4px] border border-[var(--brand-border)] bg-white p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h5 className="font-sans font-semibold uppercase tracking-[0.5px] text-[12px] text-[#5a6060]">
+          Electric add-ons
+        </h5>
+        <div className="relative">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setPickerOpen((o) => !o)}
+            className="h-8 px-3 rounded-[4px] border border-[var(--brand-border)] bg-white text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            + Add add-on
+          </button>
+          {pickerOpen && !disabled && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-1 z-10 min-w-[260px] rounded-[4px] border border-[var(--brand-border)] bg-white shadow-md"
+            >
+              {available.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setPickerOpen(false);
+                    onAdd(c.id);
+                  }}
+                  className="block w-full text-left px-3 py-2 text-[13px] hover:bg-[var(--brand-bg)]"
+                >
+                  {c.label} — ${Number(c.default_amount).toFixed(0)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      {applied.length === 0 ? (
+        <p className="text-[12px] text-[var(--brand-muted)] italic">
+          No add-ons yet.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {applied.map((r) => (
+            <li
+              key={r.id}
+              className="flex items-end gap-3 rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)]/30 p-3"
+            >
+              <div className="flex-1 min-w-0">
+                <div className="font-sans font-semibold text-[13px] text-[#111] truncate">
+                  {r.label}
+                </div>
+                {r.unit && (
+                  <div className="text-[11px] text-[var(--brand-muted)]">
+                    per {r.unit}
+                  </div>
+                )}
+              </div>
+              <div className="w-[140px]">
+                <FormulaNumberInput
+                  label="Amount"
+                  value={r.amount === "" ? null : Number(r.amount)}
+                  opts={{ min: 0 }}
+                  suffix="$"
+                  onCommit={(v) => onUpdateAmount(r.id, v)}
+                />
+              </div>
+              <button
+                type="button"
+                aria-label={`Remove ${r.label}`}
+                onClick={() => onRemove(r.id)}
+                className="h-9 w-9 shrink-0 rounded-[4px] border border-[var(--brand-border)] bg-white text-[16px] text-[var(--brand-muted)] hover:text-[#d64545]"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
