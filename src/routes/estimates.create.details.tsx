@@ -201,7 +201,15 @@ type JobApplianceRow = {
   quantity: number;
 };
 
+type LaborState = {
+  labor_days: string;
+  day_rate: string;
+  difficulty_travel_adjustment: string;
+};
+
 const PLUMBING_DEFAULT = 400;
+const LABOR_DAY_RATE_DEFAULT = 1500;
+const LABOR_ADJ_DEFAULT = 0;
 
 
 
@@ -254,6 +262,11 @@ function DetailsStep() {
   const [appliances, setAppliances] = useState<JobApplianceRow[]>([]);
   const [jacketMeta, setJacketMeta] = useState<Record<string, JacketMetaEntry>>({});
   const [jacketSuggestion, setJacketSuggestion] = useState<JacketSuggestion | null>(null);
+  const [labor, setLabor] = useState<LaborState>({
+    labor_days: "",
+    day_rate: String(LABOR_DAY_RATE_DEFAULT),
+    difficulty_travel_adjustment: String(LABOR_ADJ_DEFAULT),
+  });
 
 
   useEffect(() => {
@@ -598,6 +611,30 @@ function DetailsStep() {
           );
         }
 
+        // Labor — 1:1 with version. Hydrate from row if it exists; otherwise
+        // keep the endowed defaults already in state ($1,500 day rate, $0 adj).
+        const { data: lRow, error: lErr } = await supabase
+          .from("job_labor")
+          .select("labor_days, day_rate, difficulty_travel_adjustment")
+          .eq("job_id", jid)
+          .maybeSingle();
+        if (lErr) throw new Error(lErr.message);
+        if (!cancelled && lRow) {
+          setLabor({
+            labor_days: lRow.labor_days == null ? "" : String(lRow.labor_days),
+            day_rate:
+              lRow.day_rate == null
+                ? String(LABOR_DAY_RATE_DEFAULT)
+                : String(lRow.day_rate),
+            difficulty_travel_adjustment:
+              lRow.difficulty_travel_adjustment == null
+                ? String(LABOR_ADJ_DEFAULT)
+                : String(lRow.difficulty_travel_adjustment),
+          });
+        }
+
+
+
 
 
 
@@ -891,13 +928,39 @@ function DetailsStep() {
         if (e) throw new Error("job_plumbing update failed: " + e.message);
       }
 
+      // Labor — 1:1 upsert with version
+      {
+        const numOrNull = (s: string) => (s === "" ? null : Number(s));
+        const payload = {
+          job_id: jobId,
+          labor_days: numOrNull(labor.labor_days),
+          day_rate: numOrNull(labor.day_rate),
+          difficulty_travel_adjustment: numOrNull(labor.difficulty_travel_adjustment),
+        };
+        const { data: lExisting } = await supabase
+          .from("job_labor")
+          .select("job_id")
+          .eq("job_id", jobId)
+          .maybeSingle();
+        if (!lExisting) {
+          const { error: e } = await supabase.from("job_labor").insert(payload);
+          if (e) throw new Error("job_labor insert failed: " + e.message);
+        } else {
+          const { error: e } = await supabase
+            .from("job_labor")
+            .update(payload)
+            .eq("job_id", jobId);
+          if (e) throw new Error("job_labor update failed: " + e.message);
+        }
+      }
+
       return true;
     } catch (e) {
       const err = e as { message?: string };
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, labor]);
 
   useEffect(() => {
     registerSaver(save);
@@ -1362,6 +1425,10 @@ function DetailsStep() {
               onSwapJacket={swapJacket}
             />
           </SectionGroup>
+          <SectionGroup title="Labor">
+            <LaborCard value={labor} onChange={(p) => setLabor((l) => ({ ...l, ...p }))} />
+          </SectionGroup>
+
 
         </>
       ) : (
@@ -1423,8 +1490,12 @@ function DetailsStep() {
               onSwapJacket={swapJacket}
             />
           </SectionGroup>
+          <SectionGroup title="Labor">
+            <LaborCard value={labor} onChange={(p) => setLabor((l) => ({ ...l, ...p }))} />
+          </SectionGroup>
 
         </>
+
       )}
     </div>
   );
@@ -2791,3 +2862,63 @@ function JacketRowChip({
   );
 }
 
+
+function LaborCard({
+  value,
+  onChange,
+}: {
+  value: LaborState;
+  onChange: (p: Partial<LaborState>) => void;
+}) {
+  const complete =
+    value.labor_days !== "" &&
+    value.day_rate !== "" &&
+    value.difficulty_travel_adjustment !== "";
+  return (
+    <CardShell title="Labor" complete={complete}>
+      <div className="space-y-4">
+        <div className="max-w-xs">
+          <FormulaNumberInput
+            label="Labor days"
+            value={value.labor_days === "" ? null : Number(value.labor_days)}
+            opts={{ min: 0 }}
+            onCommit={(v) => onChange({ labor_days: v == null ? "" : String(v) })}
+          />
+          <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
+            Manual day count — your judgment.
+          </p>
+        </div>
+        <div className="max-w-xs">
+          <FormulaNumberInput
+            label="Day rate"
+            value={value.day_rate === "" ? null : Number(value.day_rate)}
+            opts={{ min: 0 }}
+            suffix="$"
+            onCommit={(v) => onChange({ day_rate: v == null ? "" : String(v) })}
+          />
+          <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
+            Crew cost per day — default $1,500 (2 lead guys), editable. Markup is applied on top.
+          </p>
+        </div>
+        <div className="max-w-xs">
+          <FormulaNumberInput
+            label="Difficulty / travel adjustment"
+            value={
+              value.difficulty_travel_adjustment === ""
+                ? null
+                : Number(value.difficulty_travel_adjustment)
+            }
+            opts={{}}
+            suffix="$"
+            onCommit={(v) =>
+              onChange({ difficulty_travel_adjustment: v == null ? "" : String(v) })
+            }
+          />
+          <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
+            Manual +/- dollars (difficult access, long travel, etc.). Applied flat — not marked up. Can be negative.
+          </p>
+        </div>
+      </div>
+    </CardShell>
+  );
+}
