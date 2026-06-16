@@ -212,19 +212,72 @@ function DetailsStep() {
         if (bsErr) throw new Error(bsErr.message);
         if (!cancelled) setBacksplash((bs as BacksplashRow | null) ?? null);
 
-        // Schluter (framed only)
-        if (jt === "framed_finished") {
-          const { data: mi, error: miErr } = await supabase
-            .from("job_manual_inputs")
-            .select("schluter_sticks")
-            .eq("job_id", jid)
-            .maybeSingle();
-          if (miErr) throw new Error(miErr.message);
-          if (!cancelled)
+        // Manual inputs row (both job types) — covers schluter + countertop dims
+        const { data: mi, error: miErr } = await supabase
+          .from("job_manual_inputs")
+          .select("schluter_sticks, granite_tops_sf, riser_width_in, riser_height_in")
+          .eq("job_id", jid)
+          .maybeSingle();
+        if (miErr) throw new Error(miErr.message);
+        if (!cancelled) {
+          if (jt === "framed_finished") {
             setSchluterSticks(
               mi?.schluter_sticks != null ? String(mi.schluter_sticks) : "",
             );
+          }
+          setManualCt({
+            granite_tops_sf:
+              mi?.granite_tops_sf != null ? String(mi.granite_tops_sf) : "",
+            riser_width_in:
+              mi?.riser_width_in != null ? String(mi.riser_width_in) : "",
+            riser_height_in:
+              mi?.riser_height_in != null ? String(mi.riser_height_in) : "",
+          });
         }
+
+        // Countertop catalog + selection
+        const [{ data: lvls, error: lvlErr }, { data: ctRow, error: ctErr }] =
+          await Promise.all([
+            supabase
+              .from("countertop_levels")
+              .select(
+                "id, countertop_type, label, sort_order, default_price_per_sf, is_per_job_rate, is_default_selection, is_active",
+              )
+              .eq("is_active", true)
+              .order("countertop_type")
+              .order("sort_order"),
+            supabase
+              .from("job_countertop_selection")
+              .select("countertop_level_id, price_per_sf")
+              .eq("job_id", jid)
+              .maybeSingle(),
+          ]);
+        if (lvlErr) throw new Error(lvlErr.message);
+        if (ctErr) throw new Error(ctErr.message);
+        if (cancelled) return;
+        const levels = (lvls ?? []) as CountertopLevel[];
+        setCtLevels(levels);
+        if (ctRow?.countertop_level_id) {
+          const lvl = levels.find((l) => l.id === ctRow.countertop_level_id);
+          setCtSel({
+            countertop_type: lvl?.countertop_type ?? "Granite",
+            countertop_level_id: ctRow.countertop_level_id as string,
+            price_per_sf:
+              ctRow.price_per_sf != null ? String(ctRow.price_per_sf) : "",
+          });
+        } else {
+          // Endowed-progress default: is_default_selection (Granite L3)
+          const def =
+            levels.find((l) => l.is_default_selection) ?? levels[0] ?? null;
+          if (def) {
+            setCtSel({
+              countertop_type: def.countertop_type,
+              countertop_level_id: def.id,
+              price_per_sf: String(def.default_price_per_sf),
+            });
+          }
+        }
+
 
         if (jt === "framed_finished") {
           const [{ data: cabs }, { data: backs }, { data: cols }] = await Promise.all([
