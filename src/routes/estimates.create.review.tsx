@@ -10,6 +10,7 @@ import {
   priceBacksplash,
   priceSchluter,
   priceCabinetry,
+  priceCountertop,
   type PricedLine,
 } from "@/lib/pricing";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
@@ -141,6 +142,44 @@ function ReviewStep() {
         .eq("job_id", jid)
         .maybeSingle();
 
+      // Common: countertop selection (frozen rate + level + type label)
+      const { data: ctSelRow } = await supabase
+        .from("job_countertop_selection")
+        .select("price_per_sf, countertop_level_id")
+        .eq("job_id", jid)
+        .maybeSingle();
+      let ctRate: number | null = null;
+      let ctTypeLabel = "";
+      let ctLevelLabel = "";
+      if (ctSelRow?.countertop_level_id) {
+        const { data: lvl } = await supabase
+          .from("countertop_levels")
+          .select("countertop_type, label")
+          .eq("id", ctSelRow.countertop_level_id as string)
+          .maybeSingle();
+        if (lvl) {
+          const t = String(lvl.countertop_type ?? "");
+          ctTypeLabel = t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : "";
+          ctLevelLabel = String(lvl.label ?? "");
+        }
+        if (ctSelRow.price_per_sf != null) ctRate = Number(ctSelRow.price_per_sf);
+      }
+
+      // Common: manual countertop dim inputs (granite tops + riser dims)
+      const { data: miCt } = await supabase
+        .from("job_manual_inputs")
+        .select("granite_tops_sf, riser_width_in, riser_height_in")
+        .eq("job_id", jid)
+        .maybeSingle();
+      const manualCt: {
+        graniteTopsSf?: number;
+        riserWidthIn?: number;
+        riserHeightIn?: number;
+      } = {};
+      if (miCt?.granite_tops_sf != null) manualCt.graniteTopsSf = Number(miCt.granite_tops_sf);
+      if (miCt?.riser_width_in != null) manualCt.riserWidthIn = Number(miCt.riser_width_in);
+      if (miCt?.riser_height_in != null) manualCt.riserHeightIn = Number(miCt.riser_height_in);
+
       const markups = { systemDefaultPct: 0.3 };
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
@@ -172,17 +211,21 @@ function ReviewStep() {
           ),
         );
 
-        // Backsplash-only takeoff for HDPE
-        if (bs) {
+        // Non-structural takeoff pass for HDPE: covers backsplash + countertop.
+        // Structure arrays stay empty; manual carries the countertop dims.
+        if (bs || ctRate != null) {
           const bInput: JobInput = {
-            backsplash: {
-              type: bs.type as "A" | "B" | "C" | "D",
-              backsplashHeight: Number(bs.backsplash_height ?? 0),
-              totalWidth: Number(bs.total_width ?? 0),
-              grillWidth: Number(bs.grill_width ?? 0),
-              grillHeight: Number(bs.grill_height ?? 0),
-              ceilingHeight: Number(bs.ceiling_height ?? 0),
-            },
+            backsplash: bs
+              ? {
+                  type: bs.type as "A" | "B" | "C" | "D",
+                  backsplashHeight: Number(bs.backsplash_height ?? 0),
+                  totalWidth: Number(bs.total_width ?? 0),
+                  grillWidth: Number(bs.grill_width ?? 0),
+                  grillHeight: Number(bs.grill_height ?? 0),
+                  ceilingHeight: Number(bs.ceiling_height ?? 0),
+                }
+              : undefined,
+            manual: manualCt,
           };
           const bResult = calculateTakeoff(bInput);
           if (bResult.backsplash) {
@@ -201,6 +244,17 @@ function ReviewStep() {
                   stonePerSf: rate("stone"),
                 },
                 markups,
+              ),
+            );
+          }
+          if (ctRate != null) {
+            // NEVER pass result.totalGraniteSf — backsplash already prices its granite.
+            allLines.push(
+              ...priceCountertop(
+                { graniteTopsSf: bResult.graniteTopsSf, graniteRiserSf: bResult.graniteRiserSf },
+                ctRate,
+                ctTypeLabel,
+                ctLevelLabel,
               ),
             );
           }
@@ -287,9 +341,12 @@ function ReviewStep() {
                 ceilingHeight: bs.ceiling_height == null ? undefined : Number(bs.ceiling_height),
               }
             : undefined,
-          manual: mi?.schluter_sticks != null
-            ? { schluterSticks: Number(mi.schluter_sticks) }
-            : undefined,
+          manual: {
+            ...(mi?.schluter_sticks != null
+              ? { schluterSticks: Number(mi.schluter_sticks) }
+              : {}),
+            ...manualCt,
+          },
         };
 
         const result = calculateTakeoff(input);
@@ -395,6 +452,18 @@ function ReviewStep() {
             ...priceSchluter(result.schluterSticks, prices["Schluter strip"], markups),
           );
         }
+
+        // Countertop — NEVER pass result.totalGraniteSf; backsplash owns that.
+        if (ctRate != null) {
+          allLines.push(
+            ...priceCountertop(
+              { graniteTopsSf: result.graniteTopsSf, graniteRiserSf: result.graniteRiserSf },
+              ctRate,
+              ctTypeLabel,
+              ctLevelLabel,
+            ),
+          );
+        }
       }
 
       // Upsert by calc_reference: match existing computed rows, update them; insert new; delete leftover.
@@ -423,7 +492,8 @@ function ReviewStep() {
 
       for (const line of allLines) {
         const existingRow = existingByRef.get(line.calcReference);
-        const basePayload = {
+        const isCountertop = line.calcReference.startsWith("countertop:");
+        const basePayload: Record<string, unknown> = {
           job_id: jid,
           line_source: "computed",
           section: line.section,
@@ -436,6 +506,7 @@ function ReviewStep() {
           calc_reference: line.calcReference,
           material_id: idByName[line.materialName] ?? null,
         };
+        if (isCountertop) basePayload.show_price = true;
         if (existingRow) {
           const payload = existingRow.is_overridden
             ? basePayload
