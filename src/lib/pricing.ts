@@ -403,30 +403,18 @@ export function priceCabinetry(
 }
 
 // =============================================================================
-// COUNTERTOP (special case #5) — per-SF, all-in SELL rate, NO markup.
+// COUNTERTOP (special case #5) — per-SF, COST × markup.
 // -----------------------------------------------------------------------------
-// The countertop $/SF in countertop_levels is the owner's ALL-IN quote (includes
-// fabrication + installation per schema §countertop_levels), so — like cabinetry —
-// NO markup is applied (marginPct = 0). The effective rate is the frozen
-// job_countertop_selection.price_per_sf (a catalog default for fixed levels, or the
-// owner-entered rate for per-job-rate levels like Exotic); this function is
-// rate-agnostic and just multiplies.
-//
-// TWO LINES, matching the schema's calc_reference convention:
-//   countertop:tops   = graniteTopsSf  × rate
-//   countertop:riser  = graniteRiserSf × rate
-// (Same stone, same $/SF for both faces.) Each present only when its SF > 0.
-//
-// *** GRANITE DOUBLE-COUNT (enforced by construction) ***
-// CountertopTakeoff deliberately exposes ONLY graniteTopsSf + graniteRiserSf — NOT
-// totalGraniteSf — because the engine folds backsplash granite (types A & D) into
-// totalGraniteSf and priceBacksplash already owns those lines. Pricing tops + riser
-// (never the total) is the only correct input, so the type makes the wrong field
-// unpassable. (See the backsplash note above + PROJECT_STATE §9A.)
-//
-// No material_id: countertop is in countertop_levels, not `materials` (line = null),
-// exactly like cabinetry. show_price defaults TRUE for countertop lines — that is an
-// app-layer insert rule (calc_reference like 'countertop:%'), not this function's job.
+// OWNER CORRECTION (2026-06): countertop carries a markup (granite 10%) — it is NOT
+// zero-markup. The countertop_levels $/SF is treated as the COST basis and the markup
+// precedence is applied on top (resolveMarkup, category "countertop"), exactly like
+// stone/tile. *** This supersedes the earlier "all-in / no markup" note in
+// countertop_levels + this file — update schema/PROJECT_STATE at the next checkpoint. ***
+// Still TWO lines (countertop:tops / countertop:riser) at the same rate. Granite
+// double-count still prevented by construction (CountertopTakeoff exposes only tops +
+// riser, never totalGraniteSf). No material_id (countertop is in countertop_levels).
+// show_price defaults TRUE for countertop lines (app-layer insert rule, calc_reference
+// like 'countertop:%').
 // =============================================================================
 
 /** Engine countertop SF outputs. ONLY tops + riser — never totalGraniteSf. */
@@ -435,33 +423,36 @@ export interface CountertopTakeoff {
   graniteRiserSf?: number;   // engine result.graniteRiserSf (computed from riser dims)
 }
 
-/** Price the countertop. Returns 0–2 lines (tops, riser). NO markup (all-in sell). */
+/** Price the countertop. 0–2 lines (tops, riser). COST × markup (category "countertop"). */
 export function priceCountertop(
   takeoff: CountertopTakeoff,
-  pricePerSf: number,        // job_countertop_selection.price_per_sf (frozen all-in rate)
-  typeLabel: string,         // e.g. 'Granite' | 'Quartzite' (countertop_levels.countertop_type)
-  levelLabel: string,        // e.g. 'Level 3' (countertop_levels.label)
+  pricePerSf: number,        // job_countertop_selection.price_per_sf (frozen COST basis)
+  typeLabel: string,         // 'Granite' | 'Quartzite'
+  levelLabel: string,        // e.g. 'Level 3'
+  markups: MarkupConfig,     // markup precedence; category "countertop" (owner: granite 10%)
 ): PricedLine[] {
   const lines: PricedLine[] = [];
 
   const topsSf = takeoff.graniteTopsSf ?? 0;
   if (topsSf > 0) {
+    const marginPct = resolveMarkup(typeLabel, "countertop", markups);
     lines.push({
       calcReference: "countertop:tops",
-      materialName: typeLabel,                                   // label only; no materials row
+      materialName: typeLabel,
       description: `${typeLabel} countertop tops — ${levelLabel}`,
       section: "materials",
       sortOrder: 10,
       unit: "sf",
       quantity: topsSf,
       unitCost: pricePerSf,
-      marginPct: 0,                                              // all-in sell rate — no markup
-      lineTotal: round2(topsSf * pricePerSf),
+      marginPct,
+      lineTotal: round2(topsSf * pricePerSf * (1 + marginPct)),
     });
   }
 
   const riserSf = takeoff.graniteRiserSf ?? 0;
   if (riserSf > 0) {
+    const marginPct = resolveMarkup(typeLabel, "countertop", markups);
     lines.push({
       calcReference: "countertop:riser",
       materialName: typeLabel,
@@ -471,10 +462,81 @@ export function priceCountertop(
       unit: "sf",
       quantity: riserSf,
       unitCost: pricePerSf,
-      marginPct: 0,
-      lineTotal: round2(riserSf * pricePerSf),
+      marginPct,
+      lineTotal: round2(riserSf * pricePerSf * (1 + marginPct)),
     });
   }
+
+  return lines;
+}
+
+// =============================================================================
+// TRADES (special case #6) — owner-picked allowances, COST × markup, AI-LOCKED.
+// -----------------------------------------------------------------------------
+// OWNER CORRECTION (2026-06): trades carry a markup (30%). The tier/allowance amount is
+// the COST basis; the markup precedence is applied on top (resolveMarkup, category
+// "trades"). *** Supersedes the earlier "allowance IS the sell / no markup" note —
+// update schema/PROJECT_STATE at the next checkpoint. *** Otherwise unchanged: no engine
+// dependency (priced from the job trade rows, both job types); *** AI-LOCKED *** (the
+// Claude layer must never predict/touch these amounts); a $0/None tier emits nothing;
+// electric add-ons are SEPARATE lines keyed by the job_electric_addons row id. No
+// material_id. show_price stays FALSE by default (trades hidden on the customer face).
+// =============================================================================
+
+export interface TradeAllowanceInputs {
+  electricAmount?: number | null;   // job_electric.amount   (present iff electric in scope)
+  electricAddons?: { id: string; label: string; amount: number; unit?: string }[]; // job_electric_addons
+  gasAmount?: number | null;        // job_gas.amount        (present iff gas in scope)
+  plumbingAmount?: number | null;   // job_plumbing.amount   (present iff plumbing in scope)
+}
+
+/** Price the trade allowances. One line per positive amount; COST × markup (category "trades"). */
+export function priceTrades(t: TradeAllowanceInputs, markups: MarkupConfig): PricedLine[] {
+  const lines: PricedLine[] = [];
+  let sortOrder = 20; // trades sit after materials
+  const allowance = (calcReference: string, label: string, amount: number, unit = "allowance"): void => {
+    const marginPct = resolveMarkup(label, "trades", markups);
+    lines.push({
+      calcReference,
+      materialName: label,        // label only; no materials row
+      description: label,
+      section: "trades",
+      sortOrder: sortOrder++,
+      unit,
+      quantity: 1,
+      unitCost: amount,           // COST basis
+      marginPct,                  // owner: 30% (category "trades")
+      lineTotal: round2(amount * (1 + marginPct)),
+    });
+  };
+
+  const electric = t.electricAmount ?? 0;
+  if (electric > 0) allowance("trade:electric", "Electric", electric);
+
+  for (const a of t.electricAddons ?? []) {
+    const amt = a.amount ?? 0;
+    if (amt > 0) {
+      const marginPct = resolveMarkup(a.label, "trades", markups);
+      lines.push({
+        calcReference: `trade:electric_addon:${a.id}`,
+        materialName: a.label,
+        description: `Electric — ${a.label}`,
+        section: "trades",
+        sortOrder: sortOrder++,
+        unit: a.unit || "each",
+        quantity: 1,
+        unitCost: amt,
+        marginPct,
+        lineTotal: round2(amt * (1 + marginPct)),
+      });
+    }
+  }
+
+  const gas = t.gasAmount ?? 0;
+  if (gas > 0) allowance("trade:gas", "Gas", gas);
+
+  const plumbing = t.plumbingAmount ?? 0;
+  if (plumbing > 0) allowance("trade:plumbing", "Plumbing", plumbing);
 
   return lines;
 }
