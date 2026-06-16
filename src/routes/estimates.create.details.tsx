@@ -1075,3 +1075,177 @@ function SchluterCard({
 
   );
 }
+
+function CountertopCard({
+  levels,
+  sel,
+  onSelChange,
+  manual,
+  onManualChange,
+}: {
+  levels: CountertopLevel[];
+  sel: CountertopSel | null;
+  onSelChange: (s: CountertopSel | null) => void;
+  manual: ManualCountertop;
+  onManualChange: (p: Partial<ManualCountertop>) => void;
+}) {
+  const types = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const l of levels) {
+      if (!seen.has(l.countertop_type)) {
+        seen.add(l.countertop_type);
+        out.push(l.countertop_type);
+      }
+    }
+    return out;
+  }, [levels]);
+
+  const currentType = sel?.countertop_type ?? types[0] ?? "";
+  const levelsForType = useMemo(
+    () =>
+      levels
+        .filter((l) => l.countertop_type === currentType)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [levels, currentType],
+  );
+  const currentLevel = levels.find((l) => l.id === sel?.countertop_level_id) ?? null;
+  const isPerJob = !!currentLevel?.is_per_job_rate;
+
+  const onTypeChange = (newType: string) => {
+    const first =
+      levels
+        .filter((l) => l.countertop_type === newType)
+        .sort((a, b) => a.sort_order - b.sort_order)[0] ?? null;
+    if (!first) return;
+    onSelChange({
+      countertop_type: newType,
+      countertop_level_id: first.id,
+      price_per_sf: String(first.default_price_per_sf),
+    });
+  };
+
+  const onLevelChange = (newLevelId: string) => {
+    const lvl = levels.find((l) => l.id === newLevelId);
+    if (!lvl || !sel) return;
+    onSelChange({
+      countertop_type: lvl.countertop_type,
+      countertop_level_id: lvl.id,
+      // Freeze in default rate; owner can edit when is_per_job_rate.
+      price_per_sf: String(lvl.default_price_per_sf),
+    });
+  };
+
+  // Completion: type, level, rate (read-only counts as filled when level set),
+  // tops SF, riser width, riser height. 0 counts as filled.
+  const rateFilled = isPerJob
+    ? sel?.price_per_sf !== "" && sel?.price_per_sf != null
+    : !!currentLevel;
+  const filledCount =
+    (sel?.countertop_type ? 1 : 0) +
+    (sel?.countertop_level_id ? 1 : 0) +
+    (rateFilled ? 1 : 0) +
+    (manual.granite_tops_sf !== "" ? 1 : 0) +
+    (manual.riser_width_in !== "" ? 1 : 0) +
+    (manual.riser_height_in !== "" ? 1 : 0);
+  const complete = filledCount === 6;
+
+  const effectiveRate = isPerJob
+    ? sel?.price_per_sf ?? ""
+    : currentLevel
+      ? String(currentLevel.default_price_per_sf)
+      : "";
+
+  return (
+    <CardShell title="Countertop" complete={complete}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label>Countertop Type</Label>
+          <select
+            value={currentType}
+            onChange={(e) => onTypeChange(e.target.value)}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          >
+            {types.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>Countertop Level</Label>
+          <select
+            value={sel?.countertop_level_id ?? ""}
+            onChange={(e) => onLevelChange(e.target.value)}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          >
+            {levelsForType.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {isPerJob ? (
+          <FormulaNumberInput
+            label="$/SF (this job)"
+            value={
+              sel?.price_per_sf === "" || sel?.price_per_sf == null
+                ? null
+                : Number(sel.price_per_sf)
+            }
+            opts={{ min: 0 }}
+            suffix="$"
+            onCommit={(v) =>
+              sel &&
+              onSelChange({
+                ...sel,
+                price_per_sf: v == null ? "" : String(v),
+              })
+            }
+          />
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <Label>$/SF (catalog)</Label>
+            <div className="h-9 flex items-center rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)] px-3 text-[14px] font-mono tabular-nums text-[var(--brand-muted)]">
+              {effectiveRate === "" ? "—" : `$${Number(effectiveRate).toFixed(2)}`}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-5 space-y-3">
+        <FieldGrid>
+          <NumberField
+            label="Tops SF"
+            value={manual.granite_tops_sf === "" ? null : Number(manual.granite_tops_sf)}
+            integer={false}
+            onChange={(v) =>
+              onManualChange({ granite_tops_sf: v == null ? "" : String(v) })
+            }
+          />
+          <NumberField
+            label="Riser width (in)"
+            value={manual.riser_width_in === "" ? null : Number(manual.riser_width_in)}
+            integer={false}
+            onChange={(v) =>
+              onManualChange({ riser_width_in: v == null ? "" : String(v) })
+            }
+          />
+          <NumberField
+            label="Riser height (in)"
+            value={manual.riser_height_in === "" ? null : Number(manual.riser_height_in)}
+            integer={false}
+            onChange={(v) =>
+              onManualChange({ riser_height_in: v == null ? "" : String(v) })
+            }
+          />
+        </FieldGrid>
+        <p className="text-[12px] text-[var(--brand-muted)]">
+          Tops SF — measured SF of countertop tops; judgment call. Riser SF is computed from width × height.
+        </p>
+      </div>
+    </CardShell>
+  );
+}
