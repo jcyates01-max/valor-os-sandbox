@@ -718,6 +718,66 @@ function ReviewStep() {
     if (uErr) setError("Reset failed: " + uErr.message);
   }, []);
 
+  const commitText = useCallback(
+    async (row: LineRow, field: "description" | "unit", value: string) => {
+      setLines((prev) =>
+        prev.map((r) => (r.id === row.id ? { ...r, [field]: value } : r)),
+      );
+      const { error: uErr } = await supabase
+        .from("line_items")
+        .update({ [field]: value })
+        .eq("id", row.id);
+      if (uErr) setError("Save failed: " + uErr.message);
+    },
+    [],
+  );
+
+  const addManualLine = useCallback(
+    async (section: string, sortOrder: number) => {
+      if (!jobId) return;
+      const payload = {
+        job_id: jobId,
+        section,
+        sort_order: sortOrder,
+        line_source: "manual" as const,
+        is_overridden: false,
+        description: "New line",
+        unit: "each",
+        quantity: 1,
+        unit_cost: 0,
+        margin_pct: 0,
+        line_total: 0,
+        calc_reference: null,
+      };
+      const { data, error: iErr } = await supabase
+        .from("line_items")
+        .insert(payload)
+        .select(
+          "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source",
+        )
+        .single();
+      if (iErr) {
+        setError("Add line failed: " + iErr.message);
+        return;
+      }
+      setLines((prev) => [...prev, data as LineRow]);
+    },
+    [jobId],
+  );
+
+  const deleteManualRow = useCallback(async (row: LineRow) => {
+    if (row.line_source !== "manual") return;
+    const prevLines = lines;
+    setLines((prev) => prev.filter((r) => r.id !== row.id));
+    const { error: dErr } = await supabase.from("line_items").delete().eq("id", row.id);
+    if (dErr) {
+      setError("Delete failed: " + dErr.message);
+      setLines(prevLines);
+    }
+  }, [lines]);
+
+
+
 
   if (!estimateId) {
     return (
