@@ -201,7 +201,15 @@ type JobApplianceRow = {
   quantity: number;
 };
 
+type LaborState = {
+  labor_days: string;
+  day_rate: string;
+  difficulty_travel_adjustment: string;
+};
+
 const PLUMBING_DEFAULT = 400;
+const LABOR_DAY_RATE_DEFAULT = 1500;
+const LABOR_ADJ_DEFAULT = 0;
 
 
 
