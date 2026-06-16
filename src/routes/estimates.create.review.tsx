@@ -848,7 +848,7 @@ function ReviewStep() {
                           <td className="px-4 py-2 text-right font-mono tabular-nums w-[140px]">
                             <FormulaNumberInput
                               value={Number(r.quantity)}
-                              opts={isInt ? { integer: true, min: 0 } : { min: 0 }}
+                              opts={qtyOpts}
                               ariaLabel="Quantity"
                               onCommit={(v) => void commitEdit(r, "quantity", v)}
                             />
