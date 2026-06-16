@@ -943,6 +943,128 @@ function DetailsStep() {
     setElectricAddons((prev) => prev.filter((r) => r.id !== rowId));
   }, []);
 
+  // Appliances — immediate persistence (insert/update/delete)
+  const addApplianceFromCatalog = useCallback(
+    async (catalogId: string) => {
+      if (!jobId) return;
+      const c = appliancesCatalog.find((x) => x.id === catalogId);
+      if (!c) return;
+      const payload = {
+        job_id: jobId,
+        appliance_id: c.id,
+        category: c.category,
+        brand: c.brand,
+        item_name: c.item_name,
+        model_number: c.model_number,
+        gas_type: c.gas_type,
+        retail_price_map: c.retail_price_map,
+        needs_plumbing: c.needs_plumbing,
+        quantity: 1,
+      };
+      const { data, error: e } = await supabase
+        .from("job_appliances")
+        .insert(payload)
+        .select(
+          "id, appliance_id, category, brand, item_name, model_number, gas_type, retail_price_map, needs_plumbing, quantity",
+        )
+        .single();
+      if (e) {
+        setError("Add appliance failed: " + e.message);
+        return;
+      }
+      setAppliances((prev) => [
+        ...prev,
+        {
+          id: data.id as string,
+          appliance_id: (data.appliance_id as string | null) ?? null,
+          category: (data.category as string | null) ?? null,
+          brand: (data.brand as string | null) ?? null,
+          item_name: (data.item_name as string) ?? "",
+          model_number: (data.model_number as string | null) ?? null,
+          gas_type: (data.gas_type as string | null) ?? null,
+          retail_price_map: Number(data.retail_price_map ?? 0),
+          needs_plumbing: !!data.needs_plumbing,
+          quantity: Number(data.quantity ?? 1),
+        },
+      ]);
+    },
+    [jobId, appliancesCatalog],
+  );
+
+  const addCustomAppliance = useCallback(
+    async (input: { category: string; item_name: string; retail_price_map: number; quantity: number }) => {
+      if (!jobId) return;
+      const payload = {
+        job_id: jobId,
+        appliance_id: null,
+        category: input.category || null,
+        brand: null,
+        item_name: input.item_name,
+        model_number: null,
+        gas_type: null,
+        retail_price_map: input.retail_price_map,
+        needs_plumbing: false,
+        quantity: Math.max(0, Math.floor(input.quantity || 1)),
+      };
+      const { data, error: e } = await supabase
+        .from("job_appliances")
+        .insert(payload)
+        .select(
+          "id, appliance_id, category, brand, item_name, model_number, gas_type, retail_price_map, needs_plumbing, quantity",
+        )
+        .single();
+      if (e) {
+        setError("Add custom appliance failed: " + e.message);
+        return;
+      }
+      setAppliances((prev) => [
+        ...prev,
+        {
+          id: data.id as string,
+          appliance_id: null,
+          category: (data.category as string | null) ?? null,
+          brand: null,
+          item_name: (data.item_name as string) ?? "",
+          model_number: null,
+          gas_type: null,
+          retail_price_map: Number(data.retail_price_map ?? 0),
+          needs_plumbing: false,
+          quantity: Number(data.quantity ?? 1),
+        },
+      ]);
+    },
+    [jobId],
+  );
+
+  const updateApplianceQuantity = useCallback(
+    async (rowId: string, v: number | null) => {
+      const q = v == null ? 0 : Math.max(0, Math.floor(v));
+      setAppliances((prev) =>
+        prev.map((r) => (r.id === rowId ? { ...r, quantity: q } : r)),
+      );
+      const { error: e } = await supabase
+        .from("job_appliances")
+        .update({ quantity: q })
+        .eq("id", rowId);
+      if (e) setError("Appliance quantity update failed: " + e.message);
+    },
+    [],
+  );
+
+  const removeAppliance = useCallback(async (rowId: string) => {
+    const { error: e } = await supabase
+      .from("job_appliances")
+      .delete()
+      .eq("id", rowId);
+    if (e) {
+      setError("Remove appliance failed: " + e.message);
+      return;
+    }
+    setAppliances((prev) => prev.filter((r) => r.id !== rowId));
+  }, []);
+
+
+
 
 
   if (!loaded) {
