@@ -226,6 +226,11 @@ function DetailsStep() {
   const [electricAddonsCatalog, setElectricAddonsCatalog] = useState<ElectricAddonCatalog[]>([]);
   const [electricAddons, setElectricAddons] = useState<ElectricAddonRow[]>([]);
 
+  const [appliancesCatalog, setAppliancesCatalog] = useState<ApplianceCatalogRow[]>([]);
+  const [brandMarkups, setBrandMarkups] = useState<Record<string, number | null>>({});
+  const [appliances, setAppliances] = useState<JobApplianceRow[]>([]);
+
+
   useEffect(() => {
     if (!estimateId) {
       setLoaded(true);
