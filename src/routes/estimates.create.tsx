@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { CreateEstimateProvider, useCreateEstimate } from "./-create-estimate/context";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
 
@@ -43,6 +44,11 @@ function LayoutInner() {
     try {
       const ok = await runSave();
       if (ok && activeIndex < STEPS.length - 1) goTo(activeIndex + 1);
+      else if (!ok) toast.error("Save failed — see the error banner above.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error("[create-estimate] Continue save failed:", e);
+      toast.error(`Save failed: ${msg}`);
     } finally {
       setBusy(false);
     }
@@ -56,6 +62,11 @@ function LayoutInner() {
     try {
       const ok = await runSave();
       if (ok) navigate({ to: "/estimates" });
+      else toast.error("Save failed — see the error banner above.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error("[create-estimate] Save & exit failed:", e);
+      toast.error(`Save failed: ${msg}`);
     } finally {
       setBusy(false);
     }
