@@ -142,6 +142,44 @@ function ReviewStep() {
         .eq("job_id", jid)
         .maybeSingle();
 
+      // Common: countertop selection (frozen rate + level + type label)
+      const { data: ctSelRow } = await supabase
+        .from("job_countertop_selection")
+        .select("price_per_sf, countertop_level_id")
+        .eq("job_id", jid)
+        .maybeSingle();
+      let ctRate: number | null = null;
+      let ctTypeLabel = "";
+      let ctLevelLabel = "";
+      if (ctSelRow?.countertop_level_id) {
+        const { data: lvl } = await supabase
+          .from("countertop_levels")
+          .select("countertop_type, label")
+          .eq("id", ctSelRow.countertop_level_id as string)
+          .maybeSingle();
+        if (lvl) {
+          const t = String(lvl.countertop_type ?? "");
+          ctTypeLabel = t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : "";
+          ctLevelLabel = String(lvl.label ?? "");
+        }
+        if (ctSelRow.price_per_sf != null) ctRate = Number(ctSelRow.price_per_sf);
+      }
+
+      // Common: manual countertop dim inputs (granite tops + riser dims)
+      const { data: miCt } = await supabase
+        .from("job_manual_inputs")
+        .select("granite_tops_sf, riser_width_in, riser_height_in")
+        .eq("job_id", jid)
+        .maybeSingle();
+      const manualCt: {
+        graniteTopsSf?: number;
+        riserWidthIn?: number;
+        riserHeightIn?: number;
+      } = {};
+      if (miCt?.granite_tops_sf != null) manualCt.graniteTopsSf = Number(miCt.granite_tops_sf);
+      if (miCt?.riser_width_in != null) manualCt.riserWidthIn = Number(miCt.riser_width_in);
+      if (miCt?.riser_height_in != null) manualCt.riserHeightIn = Number(miCt.riser_height_in);
+
       const markups = { systemDefaultPct: 0.3 };
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
