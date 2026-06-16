@@ -646,6 +646,15 @@ function DetailsStep() {
               onChange={setSchluterSticks}
             />
           </SectionGroup>
+          <SectionGroup title="Countertop">
+            <CountertopCard
+              levels={ctLevels}
+              sel={ctSel}
+              onSelChange={setCtSel}
+              manual={manualCt}
+              onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
+            />
+          </SectionGroup>
         </>
       ) : (
         <>
@@ -662,6 +671,15 @@ function DetailsStep() {
               />
             </SectionGroup>
           )}
+          <SectionGroup title="Countertop">
+            <CountertopCard
+              levels={ctLevels}
+              sel={ctSel}
+              onSelChange={setCtSel}
+              manual={manualCt}
+              onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
+            />
+          </SectionGroup>
         </>
       )}
     </div>
