@@ -1706,29 +1706,38 @@ function TradesCard({
     >
       <div className="space-y-6">
         {electric && (
-          <TradeBlock title="Electric">
-            <TradeTierSelect
-              label="Electric tier"
-              options={electricTiers.map((t) => ({
-                id: t.id,
-                label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
-              }))}
-              value={electric.electric_tier_id}
-              onChange={pickElectricTier}
+          <div className="space-y-3">
+            <TradeBlock title="Electric">
+              <TradeTierSelect
+                label="Electric tier"
+                options={electricTiers.map((t) => ({
+                  id: t.id,
+                  label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
+                }))}
+                value={electric.electric_tier_id}
+                onChange={pickElectricTier}
+              />
+              <FormulaNumberInput
+                label="Amount"
+                value={electric.amount === "" ? null : Number(electric.amount)}
+                opts={{ min: 0 }}
+                suffix="$"
+                onCommit={editElectricAmount}
+              />
+              <TradeResetRow
+                show={electric.is_overridden}
+                label="Reset to tier"
+                onClick={resetElectric}
+              />
+            </TradeBlock>
+            <ElectricAddonsArea
+              applied={electricAddons}
+              catalog={electricAddonsCatalog}
+              onAdd={onAddElectricAddon}
+              onUpdateAmount={onUpdateElectricAddonAmount}
+              onRemove={onRemoveElectricAddon}
             />
-            <FormulaNumberInput
-              label="Amount"
-              value={electric.amount === "" ? null : Number(electric.amount)}
-              opts={{ min: 0 }}
-              suffix="$"
-              onCommit={editElectricAmount}
-            />
-            <TradeResetRow
-              show={electric.is_overridden}
-              label="Reset to tier"
-              onClick={resetElectric}
-            />
-          </TradeBlock>
+          </div>
         )}
         {gas && (
           <TradeBlock title="Gas">
