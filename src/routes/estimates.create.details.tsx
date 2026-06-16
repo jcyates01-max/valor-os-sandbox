@@ -193,6 +193,8 @@ function DetailsStep() {
   const [electric, setElectric] = useState<ElectricState | null>(null);
   const [gas, setGas] = useState<GasState | null>(null);
   const [plumbing, setPlumbing] = useState<PlumbingState | null>(null);
+  const [electricAddonsCatalog, setElectricAddonsCatalog] = useState<ElectricAddonCatalog[]>([]);
+  const [electricAddons, setElectricAddons] = useState<ElectricAddonRow[]>([]);
 
   useEffect(() => {
     if (!estimateId) {
