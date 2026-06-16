@@ -3,7 +3,30 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
+import { rankJacketCandidates, type JacketProduct, type JacketRanking } from "@/lib/jacket";
 import { useCreateEstimate } from "./-create-estimate/context";
+
+const JACKET_TRIGGER_CATEGORIES = new Set<string>([
+  "Gas Grill",
+  "Griddle",
+  "Griddle / Flat Top",
+  "Griddle / Teppanyaki",
+]);
+function isJacketTriggerCategory(c: string | null | undefined): boolean {
+  return !!c && JACKET_TRIGGER_CATEGORIES.has(c);
+}
+
+type JacketMetaEntry = {
+  autoMatched: boolean;
+  ranking: JacketRanking;
+  grillRowId: string;
+};
+type JacketSuggestion = {
+  grillRowId: string;
+  grillName: string;
+  brand: string;
+  ranking: JacketRanking;
+};
 
 
 export const Route = createFileRoute("/estimates/create/details")({
@@ -229,6 +252,8 @@ function DetailsStep() {
   const [appliancesCatalog, setAppliancesCatalog] = useState<ApplianceCatalogRow[]>([]);
   const [brandMarkups, setBrandMarkups] = useState<Record<string, number | null>>({});
   const [appliances, setAppliances] = useState<JobApplianceRow[]>([]);
+  const [jacketMeta, setJacketMeta] = useState<Record<string, JacketMetaEntry>>({});
+  const [jacketSuggestion, setJacketSuggestion] = useState<JacketSuggestion | null>(null);
 
 
   useEffect(() => {
@@ -944,11 +969,12 @@ function DetailsStep() {
   }, []);
 
   // Appliances — immediate persistence (insert/update/delete)
-  const addApplianceFromCatalog = useCallback(
-    async (catalogId: string) => {
-      if (!jobId) return;
-      const c = appliancesCatalog.find((x) => x.id === catalogId);
-      if (!c) return;
+  // Low-level insert from a catalog row, used by the normal add flow AND by
+  // the jacket auto-match / picker. Returns the inserted JobApplianceRow.
+  const insertApplianceFromCatalog = useCallback(
+    async (c: ApplianceCatalogRow, quantity: number): Promise<JobApplianceRow | null> => {
+      if (!jobId) return null;
+      const qty = Math.max(1, Math.floor(quantity || 1));
       const payload = {
         job_id: jobId,
         appliance_id: c.id,
@@ -959,7 +985,7 @@ function DetailsStep() {
         gas_type: c.gas_type,
         retail_price_map: c.retail_price_map,
         needs_plumbing: c.needs_plumbing,
-        quantity: 1,
+        quantity: qty,
       };
       const { data, error: e } = await supabase
         .from("job_appliances")
@@ -970,26 +996,75 @@ function DetailsStep() {
         .single();
       if (e) {
         setError("Add appliance failed: " + e.message);
-        return;
+        return null;
       }
-      setAppliances((prev) => [
-        ...prev,
-        {
-          id: data.id as string,
-          appliance_id: (data.appliance_id as string | null) ?? null,
-          category: (data.category as string | null) ?? null,
-          brand: (data.brand as string | null) ?? null,
-          item_name: (data.item_name as string) ?? "",
-          model_number: (data.model_number as string | null) ?? null,
-          gas_type: (data.gas_type as string | null) ?? null,
-          retail_price_map: Number(data.retail_price_map ?? 0),
-          needs_plumbing: !!data.needs_plumbing,
-          quantity: Number(data.quantity ?? 1),
-        },
-      ]);
+      const row: JobApplianceRow = {
+        id: data.id as string,
+        appliance_id: (data.appliance_id as string | null) ?? null,
+        category: (data.category as string | null) ?? null,
+        brand: (data.brand as string | null) ?? null,
+        item_name: (data.item_name as string) ?? "",
+        model_number: (data.model_number as string | null) ?? null,
+        gas_type: (data.gas_type as string | null) ?? null,
+        retail_price_map: Number(data.retail_price_map ?? 0),
+        needs_plumbing: !!data.needs_plumbing,
+        quantity: Number(data.quantity ?? 1),
+      };
+      setAppliances((prev) => [...prev, row]);
+      return row;
     },
-    [jobId, appliancesCatalog],
+    [jobId],
   );
+
+  const addApplianceFromCatalog = useCallback(
+    async (catalogId: string) => {
+      const c = appliancesCatalog.find((x) => x.id === catalogId);
+      if (!c) return;
+      const grillRow = await insertApplianceFromCatalog(c, 1);
+      if (!grillRow) return;
+
+      // Jacket trigger: HDPE only, gas grill/griddle categories with a gas_type.
+      if (jobType !== "hdpe_composite") return;
+      if (!isJacketTriggerCategory(grillRow.category) || !grillRow.gas_type) return;
+
+      const jacketPool: JacketProduct[] = appliancesCatalog
+        .filter((x) => x.category === "Insulating Jacket")
+        .map((x) => ({
+          id: x.id,
+          brand: x.brand,
+          itemName: x.item_name,
+          modelNumber: x.model_number,
+          retailPriceMap: x.retail_price_map,
+        }));
+      const ranking = rankJacketCandidates(
+        { brand: grillRow.brand, itemName: grillRow.item_name, modelNumber: grillRow.model_number },
+        jacketPool,
+      );
+
+      if (ranking.confident && ranking.ranked[0]) {
+        const topId = ranking.ranked[0].jacket.id;
+        const jacketCat = appliancesCatalog.find((x) => x.id === topId);
+        if (jacketCat) {
+          const jacketRow = await insertApplianceFromCatalog(jacketCat, grillRow.quantity);
+          if (jacketRow) {
+            setJacketMeta((m) => ({
+              ...m,
+              [jacketRow.id]: { autoMatched: true, ranking, grillRowId: grillRow.id },
+            }));
+          }
+        }
+      } else {
+        setJacketSuggestion({
+          grillRowId: grillRow.id,
+          grillName: grillRow.item_name,
+          brand: grillRow.brand ?? "",
+          ranking,
+        });
+      }
+    },
+    [appliancesCatalog, insertApplianceFromCatalog, jobType],
+  );
+
 
   const addCustomAppliance = useCallback(
     async (input: { category: string; item_name: string; retail_price_map: number; quantity: number }) => {
@@ -1061,7 +1136,75 @@ function DetailsStep() {
       return;
     }
     setAppliances((prev) => prev.filter((r) => r.id !== rowId));
+    setJacketMeta((m) => {
+      if (!(rowId in m)) return m;
+      const { [rowId]: _drop, ...rest } = m;
+      return rest;
+    });
+    setJacketSuggestion((s) => (s && s.grillRowId === rowId ? null : s));
   }, []);
+
+  // Pick a jacket from the not-confident prompt — add the row, clear the suggestion.
+  const pickJacketForSuggestion = useCallback(
+    async (jacketCatalogId: string) => {
+      if (!jacketSuggestion) return;
+      const jacketCat = appliancesCatalog.find((x) => x.id === jacketCatalogId);
+      if (!jacketCat) return;
+      const grill = appliances.find((r) => r.id === jacketSuggestion.grillRowId);
+      const qty = grill?.quantity ?? 1;
+      const row = await insertApplianceFromCatalog(jacketCat, qty);
+      if (row) {
+        setJacketMeta((m) => ({
+          ...m,
+          [row.id]: {
+            autoMatched: false,
+            ranking: jacketSuggestion.ranking,
+            grillRowId: jacketSuggestion.grillRowId,
+          },
+        }));
+      }
+      setJacketSuggestion(null);
+    },
+    [jacketSuggestion, appliancesCatalog, appliances, insertApplianceFromCatalog],
+  );
+
+  const dismissJacketSuggestion = useCallback(() => setJacketSuggestion(null), []);
+
+  // Swap an auto-matched jacket for another candidate from the same ranking.
+  const swapJacket = useCallback(
+    async (currentRowId: string, newJacketCatalogId: string) => {
+      const meta = jacketMeta[currentRowId];
+      if (!meta) return;
+      const current = appliances.find((r) => r.id === currentRowId);
+      const qty = current?.quantity ?? 1;
+      const newCat = appliancesCatalog.find((x) => x.id === newJacketCatalogId);
+      if (!newCat) return;
+      // Delete the current jacket row, then insert the replacement.
+      const { error: e } = await supabase
+        .from("job_appliances")
+        .delete()
+        .eq("id", currentRowId);
+      if (e) {
+        setError("Swap jacket failed: " + e.message);
+        return;
+      }
+      setAppliances((prev) => prev.filter((r) => r.id !== currentRowId));
+      setJacketMeta((m) => {
+        const { [currentRowId]: _drop, ...rest } = m;
+        return rest;
+      });
+      const row = await insertApplianceFromCatalog(newCat, qty);
+      if (row) {
+        setJacketMeta((m) => ({
+          ...m,
+          [row.id]: { autoMatched: false, ranking: meta.ranking, grillRowId: meta.grillRowId },
+        }));
+      }
+    },
+    [jacketMeta, appliances, appliancesCatalog, insertApplianceFromCatalog],
+  );
+
+
 
 
 
@@ -1212,6 +1355,11 @@ function DetailsStep() {
               onAddCustom={addCustomAppliance}
               onUpdateQuantity={updateApplianceQuantity}
               onRemove={removeAppliance}
+              jacketMeta={jacketMeta}
+              jacketSuggestion={jacketSuggestion}
+              onPickJacketSuggestion={pickJacketForSuggestion}
+              onDismissJacketSuggestion={dismissJacketSuggestion}
+              onSwapJacket={swapJacket}
             />
           </SectionGroup>
 
@@ -1268,6 +1416,11 @@ function DetailsStep() {
               onAddCustom={addCustomAppliance}
               onUpdateQuantity={updateApplianceQuantity}
               onRemove={removeAppliance}
+              jacketMeta={jacketMeta}
+              jacketSuggestion={jacketSuggestion}
+              onPickJacketSuggestion={pickJacketForSuggestion}
+              onDismissJacketSuggestion={dismissJacketSuggestion}
+              onSwapJacket={swapJacket}
             />
           </SectionGroup>
 
@@ -2204,6 +2357,11 @@ function AppliancesCard({
   onAddCustom,
   onUpdateQuantity,
   onRemove,
+  jacketMeta,
+  jacketSuggestion,
+  onPickJacketSuggestion,
+  onDismissJacketSuggestion,
+  onSwapJacket,
 }: {
   catalog: ApplianceCatalogRow[];
   brandMarkups: Record<string, number | null>;
@@ -2212,6 +2370,11 @@ function AppliancesCard({
   onAddCustom: (input: { category: string; item_name: string; retail_price_map: number; quantity: number }) => void;
   onUpdateQuantity: (rowId: string, v: number | null) => void;
   onRemove: (rowId: string) => void;
+  jacketMeta: Record<string, JacketMetaEntry>;
+  jacketSuggestion: JacketSuggestion | null;
+  onPickJacketSuggestion: (jacketCatalogId: string) => void;
+  onDismissJacketSuggestion: () => void;
+  onSwapJacket: (currentRowId: string, newJacketCatalogId: string) => void;
 }) {
   const [category, setCategory] = useState<string>("");
   const [brand, setBrand] = useState<string>("");
@@ -2255,6 +2418,53 @@ function AppliancesCard({
       complete={complete}
     >
       <div className="space-y-4">
+        {/* Jacket suggestion prompt (not-confident) */}
+        {jacketSuggestion && (
+          <div className="rounded-[4px] border border-[#a52a2a]/30 bg-[#a52a2a]/5 p-3 space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="text-[13px] text-[#111]">
+                <span className="font-semibold">This gas grill needs an insulated jacket.</span>{" "}
+                <span className="text-[var(--brand-muted)]">
+                  Pick a match for {jacketSuggestion.grillName}.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onDismissJacketSuggestion}
+                className="text-[11px] uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+              >
+                Skip
+              </button>
+            </div>
+            {jacketSuggestion.ranking.ranked.length === 0 ? (
+              <p className="text-[12px] text-[var(--brand-muted)] italic">
+                No same-brand jackets found. Add one from the catalog below or skip.
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {jacketSuggestion.ranking.ranked.map((entry, idx) => (
+                  <li key={entry.jacket.id} className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onPickJacketSuggestion(entry.jacket.id)}
+                      className={
+                        "flex-1 text-left px-3 py-1.5 rounded-[4px] border text-[13px] " +
+                        (idx === 0
+                          ? "border-[#a52a2a]/50 bg-white font-semibold"
+                          : "border-[var(--brand-border)] bg-white")
+                      }
+                    >
+                      {entry.jacket.itemName}
+                      {entry.jacket.modelNumber ? ` · ${entry.jacket.modelNumber}` : ""}
+                      {idx === 0 ? " · best guess" : ""}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
         {/* Applied list */}
         {applied.length === 0 ? (
           <p className="text-[12px] text-[var(--brand-muted)] italic">
@@ -2295,6 +2505,14 @@ function AppliancesCard({
                         Needs plumbing — revisit the plumbing trade amount.
                       </div>
                     )}
+                    {jacketMeta[r.id] && (
+                      <JacketRowChip
+                        rowId={r.id}
+                        meta={jacketMeta[r.id]}
+                        onSwap={onSwapJacket}
+                      />
+                    )}
+
                   </div>
                   <div className="w-[100px]">
                     <FormulaNumberInput
@@ -2517,6 +2735,58 @@ function CustomApplianceForm({
           Add custom appliance
         </button>
       </div>
+    </div>
+  );
+}
+
+function JacketRowChip({
+  rowId,
+  meta,
+  onSwap,
+}: {
+  rowId: string;
+  meta: JacketMetaEntry;
+  onSwap: (currentRowId: string, newJacketCatalogId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const alternates = meta.ranking.ranked.slice(1);
+  return (
+    <div className="mt-1 flex items-center gap-2 flex-wrap">
+      <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#04bcbc]/10 text-[#04bcbc] text-[10px] font-sans font-semibold uppercase tracking-[0.5px] px-1.5 py-0.5">
+        {meta.autoMatched ? "Auto-matched jacket — confirm" : "Jacket"}
+      </span>
+      {alternates.length > 0 && (
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            className="text-[11px] uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+          >
+            {open ? "Cancel" : "Swap"}
+          </button>
+          {open && (
+            <div
+              role="menu"
+              className="absolute left-0 mt-1 z-10 min-w-[260px] rounded-[4px] border border-[var(--brand-border)] bg-white shadow-md"
+            >
+              {alternates.map((entry) => (
+                <button
+                  key={entry.jacket.id}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onSwap(rowId, entry.jacket.id);
+                  }}
+                  className="block w-full text-left px-3 py-2 text-[12px] hover:bg-[var(--brand-bg)]"
+                >
+                  {entry.jacket.itemName}
+                  {entry.jacket.modelNumber ? ` · ${entry.jacket.modelNumber}` : ""}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
