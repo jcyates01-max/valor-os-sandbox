@@ -11,7 +11,9 @@ import {
   priceSchluter,
   priceCabinetry,
   priceCountertop,
+  priceTrades,
   type PricedLine,
+  type TradeAllowanceInputs,
 } from "@/lib/pricing";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 
@@ -180,7 +182,10 @@ function ReviewStep() {
       if (miCt?.riser_width_in != null) manualCt.riserWidthIn = Number(miCt.riser_width_in);
       if (miCt?.riser_height_in != null) manualCt.riserHeightIn = Number(miCt.riser_height_in);
 
-      const markups = { systemDefaultPct: 0.3 };
+      const markups = {
+        systemDefaultPct: 0.3,
+        categoryMarkups: { trades: 0.3 },
+      };
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
 
@@ -466,6 +471,38 @@ function ReviewStep() {
             ),
           );
         }
+      }
+
+      // Trades — no engine dependency; read trade rows for both job types.
+      {
+        const [
+          { data: eRow, error: eErr },
+          { data: eAdd, error: eAErr },
+          { data: gRow, error: gErr },
+          { data: pRow, error: pErr },
+        ] = await Promise.all([
+          supabase.from("job_electric").select("amount").eq("job_id", jid).maybeSingle(),
+          supabase.from("job_electric_addons").select("id, label, amount, unit").eq("job_id", jid),
+          supabase.from("job_gas").select("amount").eq("job_id", jid).maybeSingle(),
+          supabase.from("job_plumbing").select("amount").eq("job_id", jid).maybeSingle(),
+        ]);
+        if (eErr) throw new Error("job_electric read failed: " + eErr.message);
+        if (eAErr) throw new Error("job_electric_addons read failed: " + eAErr.message);
+        if (gErr) throw new Error("job_gas read failed: " + gErr.message);
+        if (pErr) throw new Error("job_plumbing read failed: " + pErr.message);
+
+        const tradesInput: TradeAllowanceInputs = {
+          electricAmount: eRow ? Number(eRow.amount ?? 0) : undefined,
+          electricAddons: (eAdd ?? []).map((a) => ({
+            id: a.id as string,
+            label: (a.label as string) ?? "Add-on",
+            amount: Number(a.amount ?? 0),
+            unit: (a.unit as string | null) ?? undefined,
+          })),
+          gasAmount: gRow ? Number(gRow.amount ?? 0) : undefined,
+          plumbingAmount: pRow ? Number(pRow.amount ?? 0) : undefined,
+        };
+        allLines.push(...priceTrades(tradesInput, markups));
       }
 
       // Upsert by calc_reference: match existing computed rows, update them; insert new; delete leftover.
