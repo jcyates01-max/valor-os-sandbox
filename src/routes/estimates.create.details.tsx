@@ -82,6 +82,36 @@ const DEFAULT_FINISH: FinishInputs = {
   lf_waste_extra_pieces: "",
 };
 
+type CountertopLevel = {
+  id: string;
+  countertop_type: string;
+  label: string;
+  sort_order: number;
+  default_price_per_sf: number;
+  is_per_job_rate: boolean;
+  is_default_selection: boolean;
+  is_active: boolean;
+};
+
+type CountertopSel = {
+  countertop_type: string;
+  countertop_level_id: string;
+  price_per_sf: string; // editable text when per-job rate
+};
+
+type ManualCountertop = {
+  granite_tops_sf: string;
+  riser_width_in: string;
+  riser_height_in: string;
+};
+
+const EMPTY_MANUAL_CT: ManualCountertop = {
+  granite_tops_sf: "",
+  riser_width_in: "",
+  riser_height_in: "",
+};
+
+
 function DetailsStep() {
   const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
 
