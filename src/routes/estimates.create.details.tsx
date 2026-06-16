@@ -1203,6 +1203,18 @@ function DetailsStep() {
               />
             </SectionGroup>
           )}
+          <SectionGroup title="Appliances">
+            <AppliancesCard
+              catalog={appliancesCatalog}
+              brandMarkups={brandMarkups}
+              applied={appliances}
+              onAddFromCatalog={addApplianceFromCatalog}
+              onAddCustom={addCustomAppliance}
+              onUpdateQuantity={updateApplianceQuantity}
+              onRemove={removeAppliance}
+            />
+          </SectionGroup>
+
         </>
       ) : (
         <>
