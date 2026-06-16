@@ -10,6 +10,7 @@ import {
   priceBacksplash,
   priceSchluter,
   priceCabinetry,
+  priceCountertop,
   type PricedLine,
 } from "@/lib/pricing";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
