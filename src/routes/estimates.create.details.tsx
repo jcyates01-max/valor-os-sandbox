@@ -2418,15 +2418,6 @@ function AppliancesCard({
       complete={complete}
     >
       <div className="space-y-4">
-        {/* Applied list */}
-        {applied.length === 0 ? (
-          <p className="text-[12px] text-[var(--brand-muted)] italic">
-            No appliances added yet.
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {applied.map((r) => {
-      <div className="space-y-4">
         {/* Jacket suggestion prompt (not-confident) */}
         {jacketSuggestion && (
           <div className="rounded-[4px] border border-[#a52a2a]/30 bg-[#a52a2a]/5 p-3 space-y-2">
