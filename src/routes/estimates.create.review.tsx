@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCreateEstimate } from "./-create-estimate/context";
 import { calculateTakeoff, STONE_CORNER_COVERAGE_SF, type JobInput } from "@/lib/takeoff";
