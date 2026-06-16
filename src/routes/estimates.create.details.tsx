@@ -2505,6 +2505,14 @@ function AppliancesCard({
                         Needs plumbing — revisit the plumbing trade amount.
                       </div>
                     )}
+                    {jacketMeta[r.id] && (
+                      <JacketRowChip
+                        rowId={r.id}
+                        meta={jacketMeta[r.id]}
+                        onSwap={onSwapJacket}
+                      />
+                    )}
+
                   </div>
                   <div className="w-[100px]">
                     <FormulaNumberInput
