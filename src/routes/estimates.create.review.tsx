@@ -12,6 +12,7 @@ import {
   priceCabinetry,
   priceCountertop,
   priceTrades,
+  priceAppliances,
   type PricedLine,
   type TradeAllowanceInputs,
 } from "@/lib/pricing";
@@ -504,6 +505,24 @@ function ReviewStep() {
         };
         allLines.push(...priceTrades(tradesInput, markups));
       }
+
+      // Appliances — no engine dependency, no markup; bill at snapshot retail.
+      {
+        const { data: aRows, error: aErr } = await supabase
+          .from("job_appliances")
+          .select("id, item_name, brand, retail_price_map, quantity")
+          .eq("job_id", jid);
+        if (aErr) throw new Error("job_appliances read failed: " + aErr.message);
+        const items = (aRows ?? []).map((r) => ({
+          id: r.id as string,
+          itemName: (r.item_name as string) ?? "Appliance",
+          brand: (r.brand as string | null) ?? null,
+          retailPriceMap: Number(r.retail_price_map ?? 0),
+          quantity: Number(r.quantity ?? 1),
+        }));
+        allLines.push(...priceAppliances(items));
+      }
+
 
       // Upsert by calc_reference: match existing computed rows, update them; insert new; delete leftover.
       // Respect override-lock: if is_overridden, only refresh computed_* columns; leave canonical values.

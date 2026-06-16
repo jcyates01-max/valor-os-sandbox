@@ -540,3 +540,48 @@ export function priceTrades(t: TradeAllowanceInputs, markups: MarkupConfig): Pri
 
   return lines;
 }
+
+// =============================================================================
+// APPLIANCES (special case #7) — sold at RETAIL, NOT marked up.
+// -----------------------------------------------------------------------------
+// OWNER MODEL (confirmed 2026-06): Josh sells appliances at retail (retail_price_map /
+// MAP) and makes his money on the manufacturer DEALER DISCOUNT he receives — he keeps
+// the difference between retail and his dealer cost. So the customer line is simply:
+//   line_total = quantity × retail_price_map      (marginPct = 0; appliances are NOT marked up)
+// The dealer discount (brand_markup) does NOT enter the customer price — it's a
+// procurement fact for Josh's own cost/profit view (profit ≈ retail × dealer_discount),
+// surfaced as an informational hint at selection time, not on the estimate line.
+// *** This supersedes the old "dealer_cost × (1 + customer markup)" note in
+// appliance_catalog — update schema/PROJECT_STATE at the next checkpoint. ***
+// One line per job_appliances row, keyed appliance:<rowId>, section "appliances". No
+// material_id. Jackets (category 'Insulating Jacket') price through here too (retail);
+// their HDPE AUTO-ADD is a selection-time rule, not a pricing concern.
+// =============================================================================
+
+export interface ApplianceLineInput {
+  id: string;                  // job_appliances row id → stable calc_reference
+  itemName: string;            // snapshot item_name
+  brand?: string | null;       // snapshot brand (label only)
+  retailPriceMap: number;      // snapshot retail_price_map — the SELL price (retail)
+  quantity?: number;           // job_appliances.quantity (default 1)
+}
+
+/** Price selected appliances at RETAIL — no markup. One line per row. */
+export function priceAppliances(items: ApplianceLineInput[]): PricedLine[] {
+  return items.map((a, i) => {
+    const qty = a.quantity ?? 1;
+    const retail = a.retailPriceMap ?? 0;
+    return {
+      calcReference: `appliance:${a.id}`,
+      materialName: a.itemName,        // label only; appliances not in `materials`
+      description: a.brand ? `${a.brand} — ${a.itemName}` : a.itemName,
+      section: "appliances",
+      sortOrder: 30 + i,
+      unit: "each",
+      quantity: qty,
+      unitCost: retail,                // sold at retail
+      marginPct: 0,                    // NOT marked up — profit is the dealer discount Josh keeps
+      lineTotal: round2(qty * retail),
+    };
+  });
+}
