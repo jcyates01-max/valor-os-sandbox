@@ -252,6 +252,8 @@ function DetailsStep() {
   const [appliancesCatalog, setAppliancesCatalog] = useState<ApplianceCatalogRow[]>([]);
   const [brandMarkups, setBrandMarkups] = useState<Record<string, number | null>>({});
   const [appliances, setAppliances] = useState<JobApplianceRow[]>([]);
+  const [jacketMeta, setJacketMeta] = useState<Record<string, JacketMetaEntry>>({});
+  const [jacketSuggestion, setJacketSuggestion] = useState<JacketSuggestion | null>(null);
 
 
   useEffect(() => {
