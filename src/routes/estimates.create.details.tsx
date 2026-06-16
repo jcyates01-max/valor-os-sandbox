@@ -82,6 +82,36 @@ const DEFAULT_FINISH: FinishInputs = {
   lf_waste_extra_pieces: "",
 };
 
+type CountertopLevel = {
+  id: string;
+  countertop_type: string;
+  label: string;
+  sort_order: number;
+  default_price_per_sf: number;
+  is_per_job_rate: boolean;
+  is_default_selection: boolean;
+  is_active: boolean;
+};
+
+type CountertopSel = {
+  countertop_type: string;
+  countertop_level_id: string;
+  price_per_sf: string; // editable text when per-job rate
+};
+
+type ManualCountertop = {
+  granite_tops_sf: string;
+  riser_width_in: string;
+  riser_height_in: string;
+};
+
+const EMPTY_MANUAL_CT: ManualCountertop = {
+  granite_tops_sf: "",
+  riser_width_in: "",
+  riser_height_in: "",
+};
+
+
 function DetailsStep() {
   const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
 
@@ -111,6 +141,10 @@ function DetailsStep() {
   const [finish, setFinish] = useState<FinishInputs>(DEFAULT_FINISH);
   const [backsplash, setBacksplash] = useState<BacksplashRow | null>(null);
   const [schluterSticks, setSchluterSticks] = useState<string>("");
+
+  const [ctLevels, setCtLevels] = useState<CountertopLevel[]>([]);
+  const [ctSel, setCtSel] = useState<CountertopSel | null>(null);
+  const [manualCt, setManualCt] = useState<ManualCountertop>(EMPTY_MANUAL_CT);
 
   useEffect(() => {
     if (!estimateId) {
@@ -178,19 +212,72 @@ function DetailsStep() {
         if (bsErr) throw new Error(bsErr.message);
         if (!cancelled) setBacksplash((bs as BacksplashRow | null) ?? null);
 
-        // Schluter (framed only)
-        if (jt === "framed_finished") {
-          const { data: mi, error: miErr } = await supabase
-            .from("job_manual_inputs")
-            .select("schluter_sticks")
-            .eq("job_id", jid)
-            .maybeSingle();
-          if (miErr) throw new Error(miErr.message);
-          if (!cancelled)
+        // Manual inputs row (both job types) — covers schluter + countertop dims
+        const { data: mi, error: miErr } = await supabase
+          .from("job_manual_inputs")
+          .select("schluter_sticks, granite_tops_sf, riser_width_in, riser_height_in")
+          .eq("job_id", jid)
+          .maybeSingle();
+        if (miErr) throw new Error(miErr.message);
+        if (!cancelled) {
+          if (jt === "framed_finished") {
             setSchluterSticks(
               mi?.schluter_sticks != null ? String(mi.schluter_sticks) : "",
             );
+          }
+          setManualCt({
+            granite_tops_sf:
+              mi?.granite_tops_sf != null ? String(mi.granite_tops_sf) : "",
+            riser_width_in:
+              mi?.riser_width_in != null ? String(mi.riser_width_in) : "",
+            riser_height_in:
+              mi?.riser_height_in != null ? String(mi.riser_height_in) : "",
+          });
         }
+
+        // Countertop catalog + selection
+        const [{ data: lvls, error: lvlErr }, { data: ctRow, error: ctErr }] =
+          await Promise.all([
+            supabase
+              .from("countertop_levels")
+              .select(
+                "id, countertop_type, label, sort_order, default_price_per_sf, is_per_job_rate, is_default_selection, is_active",
+              )
+              .eq("is_active", true)
+              .order("countertop_type")
+              .order("sort_order"),
+            supabase
+              .from("job_countertop_selection")
+              .select("countertop_level_id, price_per_sf")
+              .eq("job_id", jid)
+              .maybeSingle(),
+          ]);
+        if (lvlErr) throw new Error(lvlErr.message);
+        if (ctErr) throw new Error(ctErr.message);
+        if (cancelled) return;
+        const levels = (lvls ?? []) as CountertopLevel[];
+        setCtLevels(levels);
+        if (ctRow?.countertop_level_id) {
+          const lvl = levels.find((l) => l.id === ctRow.countertop_level_id);
+          setCtSel({
+            countertop_type: lvl?.countertop_type ?? "Granite",
+            countertop_level_id: ctRow.countertop_level_id as string,
+            price_per_sf:
+              ctRow.price_per_sf != null ? String(ctRow.price_per_sf) : "",
+          });
+        } else {
+          // Endowed-progress default: is_default_selection (Granite L3)
+          const def =
+            levels.find((l) => l.is_default_selection) ?? levels[0] ?? null;
+          if (def) {
+            setCtSel({
+              countertop_type: def.countertop_type,
+              countertop_level_id: def.id,
+              price_per_sf: String(def.default_price_per_sf),
+            });
+          }
+        }
+
 
         if (jt === "framed_finished") {
           const [{ data: cabs }, { data: backs }, { data: cols }] = await Promise.all([
@@ -373,9 +460,20 @@ function DetailsStep() {
         if (bsErr) throw new Error("job_backsplashes update failed: " + bsErr.message);
       }
 
-      // Schluter — framed only; upsert manual inputs row, set only schluter_sticks
-      if (jobType === "framed_finished") {
-        const sticksNum = schluterSticks === "" ? null : parseInt(schluterSticks, 10);
+      // job_manual_inputs (1:1 with version) — upsert schluter + countertop dims
+      // together so we don't clobber sibling columns.
+      {
+        const numOrNull = (s: string) => (s === "" ? null : Number(s));
+        const sticksNum =
+          schluterSticks === "" ? null : parseInt(schluterSticks, 10);
+        const manualPatch: Record<string, number | null> = {
+          granite_tops_sf: numOrNull(manualCt.granite_tops_sf),
+          riser_width_in: numOrNull(manualCt.riser_width_in),
+          riser_height_in: numOrNull(manualCt.riser_height_in),
+        };
+        if (jobType === "framed_finished") {
+          manualPatch.schluter_sticks = sticksNum;
+        }
         const { data: miExisting } = await supabase
           .from("job_manual_inputs")
           .select("job_id")
@@ -384,14 +482,46 @@ function DetailsStep() {
         if (!miExisting) {
           const { error: e } = await supabase
             .from("job_manual_inputs")
-            .insert({ job_id: jobId, schluter_sticks: sticksNum });
+            .insert({ job_id: jobId, ...manualPatch });
           if (e) throw new Error("job_manual_inputs insert failed: " + e.message);
         } else {
           const { error: e } = await supabase
             .from("job_manual_inputs")
-            .update({ schluter_sticks: sticksNum })
+            .update(manualPatch)
             .eq("job_id", jobId);
           if (e) throw new Error("job_manual_inputs update failed: " + e.message);
+        }
+      }
+
+      // Countertop selection — frozen snapshot rate per version
+      if (ctSel && ctSel.countertop_level_id) {
+        const lvl = ctLevels.find((l) => l.id === ctSel.countertop_level_id);
+        const effectiveRate = lvl?.is_per_job_rate
+          ? ctSel.price_per_sf === ""
+            ? null
+            : Number(ctSel.price_per_sf)
+          : (lvl?.default_price_per_sf ?? null);
+        const payload = {
+          job_id: jobId,
+          countertop_level_id: ctSel.countertop_level_id,
+          price_per_sf: effectiveRate,
+        };
+        const { data: ctExisting } = await supabase
+          .from("job_countertop_selection")
+          .select("job_id")
+          .eq("job_id", jobId)
+          .maybeSingle();
+        if (!ctExisting) {
+          const { error: e } = await supabase
+            .from("job_countertop_selection")
+            .insert(payload);
+          if (e) throw new Error("job_countertop_selection insert failed: " + e.message);
+        } else {
+          const { error: e } = await supabase
+            .from("job_countertop_selection")
+            .update(payload)
+            .eq("job_id", jobId);
+          if (e) throw new Error("job_countertop_selection update failed: " + e.message);
         }
       }
 
@@ -401,7 +531,7 @@ function DetailsStep() {
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt]);
 
   useEffect(() => {
     registerSaver(save);
@@ -516,6 +646,15 @@ function DetailsStep() {
               onChange={setSchluterSticks}
             />
           </SectionGroup>
+          <SectionGroup title="Countertop">
+            <CountertopCard
+              levels={ctLevels}
+              sel={ctSel}
+              onSelChange={setCtSel}
+              manual={manualCt}
+              onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
+            />
+          </SectionGroup>
         </>
       ) : (
         <>
@@ -532,6 +671,15 @@ function DetailsStep() {
               />
             </SectionGroup>
           )}
+          <SectionGroup title="Countertop">
+            <CountertopCard
+              levels={ctLevels}
+              sel={ctSel}
+              onSelChange={setCtSel}
+              manual={manualCt}
+              onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
+            />
+          </SectionGroup>
         </>
       )}
     </div>
@@ -925,5 +1073,179 @@ function SchluterCard({
       </div>
     </CardShell>
 
+  );
+}
+
+function CountertopCard({
+  levels,
+  sel,
+  onSelChange,
+  manual,
+  onManualChange,
+}: {
+  levels: CountertopLevel[];
+  sel: CountertopSel | null;
+  onSelChange: (s: CountertopSel | null) => void;
+  manual: ManualCountertop;
+  onManualChange: (p: Partial<ManualCountertop>) => void;
+}) {
+  const types = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const l of levels) {
+      if (!seen.has(l.countertop_type)) {
+        seen.add(l.countertop_type);
+        out.push(l.countertop_type);
+      }
+    }
+    return out;
+  }, [levels]);
+
+  const currentType = sel?.countertop_type ?? types[0] ?? "";
+  const levelsForType = useMemo(
+    () =>
+      levels
+        .filter((l) => l.countertop_type === currentType)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [levels, currentType],
+  );
+  const currentLevel = levels.find((l) => l.id === sel?.countertop_level_id) ?? null;
+  const isPerJob = !!currentLevel?.is_per_job_rate;
+
+  const onTypeChange = (newType: string) => {
+    const first =
+      levels
+        .filter((l) => l.countertop_type === newType)
+        .sort((a, b) => a.sort_order - b.sort_order)[0] ?? null;
+    if (!first) return;
+    onSelChange({
+      countertop_type: newType,
+      countertop_level_id: first.id,
+      price_per_sf: String(first.default_price_per_sf),
+    });
+  };
+
+  const onLevelChange = (newLevelId: string) => {
+    const lvl = levels.find((l) => l.id === newLevelId);
+    if (!lvl || !sel) return;
+    onSelChange({
+      countertop_type: lvl.countertop_type,
+      countertop_level_id: lvl.id,
+      // Freeze in default rate; owner can edit when is_per_job_rate.
+      price_per_sf: String(lvl.default_price_per_sf),
+    });
+  };
+
+  // Completion: type, level, rate (read-only counts as filled when level set),
+  // tops SF, riser width, riser height. 0 counts as filled.
+  const rateFilled = isPerJob
+    ? sel?.price_per_sf !== "" && sel?.price_per_sf != null
+    : !!currentLevel;
+  const filledCount =
+    (sel?.countertop_type ? 1 : 0) +
+    (sel?.countertop_level_id ? 1 : 0) +
+    (rateFilled ? 1 : 0) +
+    (manual.granite_tops_sf !== "" ? 1 : 0) +
+    (manual.riser_width_in !== "" ? 1 : 0) +
+    (manual.riser_height_in !== "" ? 1 : 0);
+  const complete = filledCount === 6;
+
+  const effectiveRate = isPerJob
+    ? sel?.price_per_sf ?? ""
+    : currentLevel
+      ? String(currentLevel.default_price_per_sf)
+      : "";
+
+  return (
+    <CardShell title="Countertop" complete={complete}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label>Countertop Type</Label>
+          <select
+            value={currentType}
+            onChange={(e) => onTypeChange(e.target.value)}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          >
+            {types.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>Countertop Level</Label>
+          <select
+            value={sel?.countertop_level_id ?? ""}
+            onChange={(e) => onLevelChange(e.target.value)}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          >
+            {levelsForType.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {isPerJob ? (
+          <FormulaNumberInput
+            label="$/SF (this job)"
+            value={
+              sel?.price_per_sf === "" || sel?.price_per_sf == null
+                ? null
+                : Number(sel.price_per_sf)
+            }
+            opts={{ min: 0 }}
+            suffix="$"
+            onCommit={(v) =>
+              sel &&
+              onSelChange({
+                ...sel,
+                price_per_sf: v == null ? "" : String(v),
+              })
+            }
+          />
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <Label>$/SF (catalog)</Label>
+            <div className="h-9 flex items-center rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)] px-3 text-[14px] font-mono tabular-nums text-[var(--brand-muted)]">
+              {effectiveRate === "" ? "—" : `$${Number(effectiveRate).toFixed(2)}`}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-5 space-y-3">
+        <FieldGrid>
+          <NumberField
+            label="Tops SF"
+            value={manual.granite_tops_sf === "" ? null : Number(manual.granite_tops_sf)}
+            integer={false}
+            onChange={(v) =>
+              onManualChange({ granite_tops_sf: v == null ? "" : String(v) })
+            }
+          />
+          <NumberField
+            label="Riser width (in)"
+            value={manual.riser_width_in === "" ? null : Number(manual.riser_width_in)}
+            integer={false}
+            onChange={(v) =>
+              onManualChange({ riser_width_in: v == null ? "" : String(v) })
+            }
+          />
+          <NumberField
+            label="Riser height (in)"
+            value={manual.riser_height_in === "" ? null : Number(manual.riser_height_in)}
+            integer={false}
+            onChange={(v) =>
+              onManualChange({ riser_height_in: v == null ? "" : String(v) })
+            }
+          />
+        </FieldGrid>
+        <p className="text-[12px] text-[var(--brand-muted)]">
+          Tops SF — measured SF of countertop tops; judgment call. Riser SF is computed from width × height.
+        </p>
+      </div>
+    </CardShell>
   );
 }
