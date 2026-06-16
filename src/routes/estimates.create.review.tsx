@@ -211,17 +211,21 @@ function ReviewStep() {
           ),
         );
 
-        // Backsplash-only takeoff for HDPE
-        if (bs) {
+        // Non-structural takeoff pass for HDPE: covers backsplash + countertop.
+        // Structure arrays stay empty; manual carries the countertop dims.
+        if (bs || ctRate != null) {
           const bInput: JobInput = {
-            backsplash: {
-              type: bs.type as "A" | "B" | "C" | "D",
-              backsplashHeight: Number(bs.backsplash_height ?? 0),
-              totalWidth: Number(bs.total_width ?? 0),
-              grillWidth: Number(bs.grill_width ?? 0),
-              grillHeight: Number(bs.grill_height ?? 0),
-              ceilingHeight: Number(bs.ceiling_height ?? 0),
-            },
+            backsplash: bs
+              ? {
+                  type: bs.type as "A" | "B" | "C" | "D",
+                  backsplashHeight: Number(bs.backsplash_height ?? 0),
+                  totalWidth: Number(bs.total_width ?? 0),
+                  grillWidth: Number(bs.grill_width ?? 0),
+                  grillHeight: Number(bs.grill_height ?? 0),
+                  ceilingHeight: Number(bs.ceiling_height ?? 0),
+                }
+              : undefined,
+            manual: manualCt,
           };
           const bResult = calculateTakeoff(bInput);
           if (bResult.backsplash) {
@@ -240,6 +244,17 @@ function ReviewStep() {
                   stonePerSf: rate("stone"),
                 },
                 markups,
+              ),
+            );
+          }
+          if (ctRate != null) {
+            // NEVER pass result.totalGraniteSf — backsplash already prices its granite.
+            allLines.push(
+              ...priceCountertop(
+                { graniteTopsSf: bResult.graniteTopsSf, graniteRiserSf: bResult.graniteRiserSf },
+                ctRate,
+                ctTypeLabel,
+                ctLevelLabel,
               ),
             );
           }
