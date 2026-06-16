@@ -2195,3 +2195,329 @@ function ElectricAddonsArea({
     </div>
   );
 }
+
+function AppliancesCard({
+  catalog,
+  brandMarkups,
+  applied,
+  onAddFromCatalog,
+  onAddCustom,
+  onUpdateQuantity,
+  onRemove,
+}: {
+  catalog: ApplianceCatalogRow[];
+  brandMarkups: Record<string, number | null>;
+  applied: JobApplianceRow[];
+  onAddFromCatalog: (catalogId: string) => void;
+  onAddCustom: (input: { category: string; item_name: string; retail_price_map: number; quantity: number }) => void;
+  onUpdateQuantity: (rowId: string, v: number | null) => void;
+  onRemove: (rowId: string) => void;
+}) {
+  const [category, setCategory] = useState<string>("");
+  const [brand, setBrand] = useState<string>("");
+  const [search, setSearch] = useState<string>("");
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+
+  const categories = useMemo(
+    () => Array.from(new Set(catalog.map((c) => c.category))).sort(),
+    [catalog],
+  );
+  const brands = useMemo(
+    () => Array.from(new Set(catalog.map((c) => c.brand))).sort(),
+    [catalog],
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return catalog.filter((c) => {
+      if (category && c.category !== category) return false;
+      if (brand && c.brand !== brand) return false;
+      if (q) {
+        const hay = `${c.item_name} ${c.model_number ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [catalog, category, brand, search]);
+
+  // Completion: optional section — appliances are filled-once-added (quantity
+  // shouldn't drag the bar down). Treat as complete whenever it's rendered.
+  const complete = applied.every((r) => r.quantity != null && !Number.isNaN(r.quantity));
+
+  const fmt$ = (n: number) =>
+    `$${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+
+  return (
+    <CardShell
+      title="Appliances"
+      note="Add appliances from the catalog or enter a one-off line. Quantity, retail price, and brand are snapshotted at add time."
+      complete={complete}
+    >
+      <div className="space-y-4">
+        {/* Applied list */}
+        {applied.length === 0 ? (
+          <p className="text-[12px] text-[var(--brand-muted)] italic">
+            No appliances added yet.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {applied.map((r) => {
+              const disc = r.brand ? brandMarkups[r.brand] : undefined;
+              const profitCaption =
+                r.brand == null
+                  ? null
+                  : disc == null
+                    ? "Dealer discount TBD — profit unknown"
+                    : `Your cost: ${fmt$(r.retail_price_map * (1 - disc))} · profit ${fmt$(r.retail_price_map * disc)}`;
+              return (
+                <li
+                  key={r.id}
+                  className="flex items-end gap-3 rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)]/30 p-3"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="font-sans font-semibold text-[13px] text-[#111] truncate">
+                      {r.item_name}
+                      {r.brand ? ` · ${r.brand}` : " · Custom"}
+                      {r.gas_type ? ` · ${r.gas_type}` : ""}
+                    </div>
+                    <div className="text-[11px] text-[var(--brand-muted)]">
+                      Retail {fmt$(r.retail_price_map)}
+                      {r.category ? ` · ${r.category}` : ""}
+                    </div>
+                    {profitCaption && (
+                      <div className="text-[11px] text-[var(--brand-muted)] italic mt-0.5">
+                        {profitCaption}
+                      </div>
+                    )}
+                    {r.needs_plumbing && (
+                      <div className="text-[11px] text-[#a52a2a] mt-0.5">
+                        Needs plumbing — revisit the plumbing trade amount.
+                      </div>
+                    )}
+                  </div>
+                  <div className="w-[100px]">
+                    <FormulaNumberInput
+                      label="Qty"
+                      value={r.quantity}
+                      opts={{ integer: true, min: 0 }}
+                      onCommit={(v) => onUpdateQuantity(r.id, v)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${r.item_name}`}
+                    onClick={() => onRemove(r.id)}
+                    className="h-9 w-9 shrink-0 rounded-[4px] border border-[var(--brand-border)] bg-white text-[16px] text-[var(--brand-muted)] hover:text-[#d64545]"
+                  >
+                    ×
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {/* Add controls */}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setBrowseOpen((o) => !o);
+              if (!browseOpen) setCustomOpen(false);
+            }}
+            className="h-8 px-3 rounded-[4px] border border-[var(--brand-border)] bg-white text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+          >
+            {browseOpen ? "Hide catalog" : "+ Add from catalog"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCustomOpen((o) => !o);
+              if (!customOpen) setBrowseOpen(false);
+            }}
+            className="h-8 px-3 rounded-[4px] border border-[var(--brand-border)] bg-white text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+          >
+            {customOpen ? "Cancel custom" : "+ Add custom"}
+          </button>
+        </div>
+
+        {/* Catalog browser */}
+        {browseOpen && (
+          <div className="rounded-[4px] border border-[var(--brand-border)] bg-white p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label>Category</Label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+                >
+                  <option value="">All</option>
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Brand</Label>
+                <select
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+                >
+                  <option value="">All</option>
+                  {brands.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Search</Label>
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Name or model #"
+                  className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+                />
+              </div>
+            </div>
+            <div className="max-h-[320px] overflow-y-auto border-t border-[var(--brand-border)] pt-2">
+              {filtered.length === 0 ? (
+                <p className="text-[12px] text-[var(--brand-muted)] italic py-2">
+                  No matches.
+                </p>
+              ) : (
+                <ul className="divide-y divide-[var(--brand-border)]">
+                  {filtered.map((c) => (
+                    <li key={c.id} className="flex items-center gap-3 py-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[13px] text-[#111] truncate">
+                          <span className="font-semibold">{c.item_name}</span>
+                          <span className="text-[var(--brand-muted)]">
+                            {" · "}
+                            {c.brand}
+                            {c.gas_type ? ` · ${c.gas_type}` : ""}
+                            {c.model_number ? ` · ${c.model_number}` : ""}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--brand-muted)]">
+                          {c.category} · Retail {fmt$(c.retail_price_map)}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onAddFromCatalog(c.id)}
+                        className="h-8 px-3 rounded-[4px] border border-[var(--brand-border)] bg-white text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+                      >
+                        Add
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Custom appliance form */}
+        {customOpen && (
+          <CustomApplianceForm
+            categories={categories}
+            onSubmit={(input) => {
+              onAddCustom(input);
+              setCustomOpen(false);
+            }}
+          />
+        )}
+      </div>
+    </CardShell>
+  );
+}
+
+function CustomApplianceForm({
+  categories,
+  onSubmit,
+}: {
+  categories: string[];
+  onSubmit: (input: { category: string; item_name: string; retail_price_map: number; quantity: number }) => void;
+}) {
+  const [category, setCategory] = useState<string>(categories[0] ?? "");
+  const [itemName, setItemName] = useState<string>("");
+  const [retail, setRetail] = useState<number | null>(null);
+  const [qty, setQty] = useState<number | null>(1);
+
+  const canAdd = itemName.trim() !== "" && retail != null && retail >= 0 && qty != null && qty >= 0;
+
+  return (
+    <div className="rounded-[4px] border border-[var(--brand-border)] bg-white p-4 space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+        <div className="flex flex-col gap-1.5">
+          <Label>Category</Label>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          >
+            <option value="">—</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>Item name</Label>
+          <input
+            type="text"
+            value={itemName}
+            onChange={(e) => setItemName(e.target.value)}
+            placeholder="e.g. Custom warming drawer"
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          />
+        </div>
+        <FormulaNumberInput
+          label="Retail price"
+          value={retail}
+          opts={{ min: 0 }}
+          suffix="$"
+          onCommit={setRetail}
+        />
+        <FormulaNumberInput
+          label="Qty"
+          value={qty}
+          opts={{ integer: true, min: 0 }}
+          onCommit={setQty}
+        />
+      </div>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          disabled={!canAdd}
+          onClick={() => {
+            if (!canAdd) return;
+            onSubmit({
+              category,
+              item_name: itemName.trim(),
+              retail_price_map: retail!,
+              quantity: qty!,
+            });
+            setItemName("");
+            setRetail(null);
+            setQty(1);
+          }}
+          className="h-9 px-4 rounded-[4px] border border-[var(--brand-border)] bg-[#111] text-white text-[12px] font-sans font-semibold uppercase tracking-[0.5px] disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Add custom appliance
+        </button>
+      </div>
+    </div>
+  );
+}
+
