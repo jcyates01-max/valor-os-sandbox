@@ -524,6 +524,28 @@ function ReviewStep() {
         allLines.push(...priceAppliances(items));
       }
 
+      // Labor — no engine dependency; read job_labor for both job types.
+      {
+        const { data: lRow, error: lErr } = await supabase
+          .from("job_labor")
+          .select("labor_days, day_rate, difficulty_travel_adjustment")
+          .eq("job_id", jid)
+          .maybeSingle();
+        if (lErr) throw new Error("job_labor read failed: " + lErr.message);
+        allLines.push(
+          ...priceLabor(
+            lRow?.labor_days == null ? 0 : Number(lRow.labor_days),
+            lRow?.day_rate == null ? 0 : Number(lRow.day_rate),
+            lRow?.difficulty_travel_adjustment == null
+              ? 0
+              : Number(lRow.difficulty_travel_adjustment),
+            markups,
+          ),
+        );
+      }
+
+
+
 
       // Upsert by calc_reference: match existing computed rows, update them; insert new; delete leftover.
       // Respect override-lock: if is_overridden, only refresh computed_* columns; leave canonical values.
