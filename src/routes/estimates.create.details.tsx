@@ -674,13 +674,53 @@ function DetailsStep() {
         }
       }
 
+      // Trades — update only (rows are created/deleted in Setup)
+      if (electric) {
+        const amtNum = electric.amount === "" ? null : Number(electric.amount);
+        const { error: e } = await supabase
+          .from("job_electric")
+          .update({
+            electric_tier_id: electric.electric_tier_id,
+            tier_default_amount: electric.tier_default_amount,
+            amount: amtNum,
+            is_overridden: electric.is_overridden,
+          })
+          .eq("job_id", jobId);
+        if (e) throw new Error("job_electric update failed: " + e.message);
+      }
+      if (gas) {
+        const amtNum = gas.amount === "" ? null : Number(gas.amount);
+        const { error: e } = await supabase
+          .from("job_gas")
+          .update({
+            gas_tier_id: gas.gas_tier_id,
+            tier_default_amount: gas.tier_default_amount,
+            tier_trip_count: gas.tier_trip_count,
+            amount: amtNum,
+            is_overridden: gas.is_overridden,
+          })
+          .eq("job_id", jobId);
+        if (e) throw new Error("job_gas update failed: " + e.message);
+      }
+      if (plumbing) {
+        const amtNum = plumbing.amount === "" ? null : Number(plumbing.amount);
+        const { error: e } = await supabase
+          .from("job_plumbing")
+          .update({
+            amount: amtNum,
+            is_overridden: plumbing.is_overridden,
+          })
+          .eq("job_id", jobId);
+        if (e) throw new Error("job_plumbing update failed: " + e.message);
+      }
+
       return true;
     } catch (e) {
       const err = e as { message?: string };
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing]);
 
   useEffect(() => {
     registerSaver(save);
