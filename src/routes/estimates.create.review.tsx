@@ -861,14 +861,16 @@ function ReviewStep() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => {
-                      const isInt = DISCRETE_UNITS.has(r.unit);
-                      const allowNeg = r.calc_reference === "labor:adjustment";
-                      const qtyOpts = allowNeg
-                        ? (isInt ? { integer: true } : {})
-                        : (isInt ? { integer: true, min: 0 } : { min: 0 });
-                      const ucOpts = allowNeg ? {} : { min: 0 };
-                      const overridden = !!r.is_overridden;
+                    {rows.flatMap((r, idx) => {
+                      const isManual = r.line_source === "manual";
+                      const isInt = !isManual && DISCRETE_UNITS.has(r.unit);
+                      const allowNegUc =
+                        isManual || r.calc_reference === "labor:adjustment";
+                      const qtyOpts = isInt
+                        ? { integer: true, min: 0 }
+                        : { min: 0 };
+                      const ucOpts = allowNegUc ? {} : { min: 0 };
+                      const overridden = !isManual && !!r.is_overridden;
                       const computedQtyDiffers =
                         overridden &&
                         r.computed_quantity != null &&
@@ -877,26 +879,58 @@ function ReviewStep() {
                         overridden &&
                         r.computed_unit_cost != null &&
                         Number(r.computed_unit_cost) !== Number(r.unit_cost);
-                      return (
+
+                      const nodes: React.ReactNode[] = [];
+
+                      nodes.push(
                         <tr
                           key={r.id}
                           className="border-t border-[var(--brand-border)] align-top"
                           style={
                             overridden
                               ? { boxShadow: "inset 3px 0 0 0 #04bcbc" }
-                              : undefined
+                              : isManual
+                                ? { boxShadow: "inset 3px 0 0 0 #f4b400" }
+                                : undefined
                           }
                         >
                           <td className="px-4 py-2.5">
-                            <div className="flex items-center gap-2">
-                              <span>{r.description}</span>
-                              {overridden && (
-                                <span className="inline-flex items-center rounded-full border border-[#04bcbc]/40 bg-[rgba(4,188,188,0.10)] px-2 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-[0.5px] text-[#04bcbc]">
-                                  Edited
+                            {isManual ? (
+                              <input
+                                type="text"
+                                defaultValue={r.description}
+                                aria-label="Description"
+                                onBlur={(e) => {
+                                  const v = e.currentTarget.value;
+                                  if (v !== r.description) void commitText(r, "description", v);
+                                }}
+                                className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+                              />
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span>{r.description}</span>
+                                {overridden && (
+                                  <span className="inline-flex items-center rounded-full border border-[#04bcbc]/40 bg-[rgba(4,188,188,0.10)] px-2 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-[0.5px] text-[#04bcbc]">
+                                    Edited
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {isManual && (
+                              <div className="mt-1 flex items-center gap-3">
+                                <span className="inline-flex items-center rounded-full border border-[#f4b400]/40 bg-[rgba(244,180,0,0.10)] px-2 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-[0.5px] text-[#8a6500]">
+                                  Manual
                                 </span>
-                              )}
-                            </div>
-                            {overridden && (
+                                <button
+                                  type="button"
+                                  onClick={() => void deleteManualRow(r)}
+                                  className="text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#d64545] hover:underline"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            )}
+                            {overridden && !isManual && (
                               <button
                                 type="button"
                                 onClick={() => void resetRow(r)}
@@ -919,7 +953,22 @@ function ReviewStep() {
                               </div>
                             )}
                           </td>
-                          <td className="px-4 py-2.5 text-[var(--brand-muted)]">{r.unit}</td>
+                          <td className="px-4 py-2.5 text-[var(--brand-muted)] w-[100px]">
+                            {isManual ? (
+                              <input
+                                type="text"
+                                defaultValue={r.unit}
+                                aria-label="Unit"
+                                onBlur={(e) => {
+                                  const v = e.currentTarget.value;
+                                  if (v !== r.unit) void commitText(r, "unit", v);
+                                }}
+                                className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+                              />
+                            ) : (
+                              r.unit
+                            )}
+                          </td>
                           <td className="px-4 py-2 text-right font-mono tabular-nums w-[160px]">
                             <FormulaNumberInput
                               value={Number(r.unit_cost)}
@@ -958,9 +1007,43 @@ function ReviewStep() {
                           <td className="px-4 py-2.5 text-right font-mono tabular-nums">
                             {fmtMoney(r.line_total)}
                           </td>
-                        </tr>
+                        </tr>,
                       );
+
+                      const next = rows[idx + 1];
+                      if (next) {
+                        const midpoint = (r.sort_order + next.sort_order) / 2;
+                        nodes.push(
+                          <tr key={r.id + "-insert"} className="border-t border-dashed border-[var(--brand-border)]/60">
+                            <td colSpan={6} className="px-4 py-1 text-left">
+                              <button
+                                type="button"
+                                onClick={() => void addManualLine(section, midpoint)}
+                                className="text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)]/70 hover:text-[#04bcbc]"
+                              >
+                                + Insert line here
+                              </button>
+                            </td>
+                          </tr>,
+                        );
+                      }
+                      return nodes;
                     })}
+
+                    <tr className="border-t border-[var(--brand-border)]">
+                      <td colSpan={6} className="px-4 py-2 text-left">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const maxSort = rows.reduce((m, r) => Math.max(m, r.sort_order), 0);
+                            void addManualLine(section, maxSort + 1);
+                          }}
+                          className="text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[#04bcbc] hover:underline"
+                        >
+                          + Add line
+                        </button>
+                      </td>
+                    </tr>
 
                     <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg)]">
                       <td colSpan={5} className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[var(--brand-muted)]">
@@ -971,6 +1054,7 @@ function ReviewStep() {
                       </td>
                     </tr>
                   </tbody>
+
                 </table>
               </section>
             );
