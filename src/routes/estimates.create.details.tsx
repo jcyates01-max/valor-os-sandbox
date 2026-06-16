@@ -515,6 +515,66 @@ function DetailsStep() {
           );
         }
 
+        // Appliances — catalog + brand markups + applied rows for this version
+        const [
+          { data: appCat, error: appCErr },
+          { data: bMark, error: bMErr },
+          { data: appRows, error: appRErr },
+        ] = await Promise.all([
+          supabase
+            .from("appliance_catalog")
+            .select("id, category, brand, item_name, model_number, gas_type, retail_price_map, needs_plumbing, is_active")
+            .eq("is_active", true)
+            .order("category")
+            .order("brand")
+            .order("item_name"),
+          supabase.from("brand_markup").select("brand, dealer_discount_pct"),
+          supabase
+            .from("job_appliances")
+            .select("id, appliance_id, category, brand, item_name, model_number, gas_type, retail_price_map, needs_plumbing, quantity")
+            .eq("job_id", jid)
+            .order("item_name"),
+        ]);
+        if (appCErr) throw new Error(appCErr.message);
+        if (bMErr) throw new Error(bMErr.message);
+        if (appRErr) throw new Error(appRErr.message);
+        if (!cancelled) {
+          setAppliancesCatalog(
+            ((appCat ?? []) as Array<Record<string, unknown>>).map((r) => ({
+              id: r.id as string,
+              category: (r.category as string) ?? "",
+              brand: (r.brand as string) ?? "",
+              item_name: (r.item_name as string) ?? "",
+              model_number: (r.model_number as string | null) ?? null,
+              gas_type: (r.gas_type as string | null) ?? null,
+              retail_price_map: Number(r.retail_price_map ?? 0),
+              needs_plumbing: !!r.needs_plumbing,
+            })),
+          );
+          const bm: Record<string, number | null> = {};
+          for (const r of (bMark ?? []) as Array<Record<string, unknown>>) {
+            bm[r.brand as string] =
+              r.dealer_discount_pct == null ? null : Number(r.dealer_discount_pct);
+          }
+          setBrandMarkups(bm);
+          setAppliances(
+            ((appRows ?? []) as Array<Record<string, unknown>>).map((r) => ({
+              id: r.id as string,
+              appliance_id: (r.appliance_id as string | null) ?? null,
+              category: (r.category as string | null) ?? null,
+              brand: (r.brand as string | null) ?? null,
+              item_name: (r.item_name as string) ?? "",
+              model_number: (r.model_number as string | null) ?? null,
+              gas_type: (r.gas_type as string | null) ?? null,
+              retail_price_map: Number(r.retail_price_map ?? 0),
+              needs_plumbing: !!r.needs_plumbing,
+              quantity: Number(r.quantity ?? 1),
+            })),
+          );
+        }
+
+
+
 
 
 
