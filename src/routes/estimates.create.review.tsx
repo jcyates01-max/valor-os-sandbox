@@ -184,7 +184,7 @@ function ReviewStep() {
 
       const markups = {
         systemDefaultPct: 0.3,
-        categoryMarkups: { trades: 0.3, countertop: 0.1 },
+        categoryMarkups: { trades: 0.3 },
       };
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
