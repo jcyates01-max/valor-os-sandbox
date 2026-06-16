@@ -492,7 +492,8 @@ function ReviewStep() {
 
       for (const line of allLines) {
         const existingRow = existingByRef.get(line.calcReference);
-        const basePayload = {
+        const isCountertop = line.calcReference.startsWith("countertop:");
+        const basePayload: Record<string, unknown> = {
           job_id: jid,
           line_source: "computed",
           section: line.section,
@@ -505,6 +506,7 @@ function ReviewStep() {
           calc_reference: line.calcReference,
           material_id: idByName[line.materialName] ?? null,
         };
+        if (isCountertop) basePayload.show_price = true;
         if (existingRow) {
           const payload = existingRow.is_overridden
             ? basePayload
