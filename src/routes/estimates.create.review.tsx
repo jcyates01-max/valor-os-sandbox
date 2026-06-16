@@ -341,9 +341,12 @@ function ReviewStep() {
                 ceilingHeight: bs.ceiling_height == null ? undefined : Number(bs.ceiling_height),
               }
             : undefined,
-          manual: mi?.schluter_sticks != null
-            ? { schluterSticks: Number(mi.schluter_sticks) }
-            : undefined,
+          manual: {
+            ...(mi?.schluter_sticks != null
+              ? { schluterSticks: Number(mi.schluter_sticks) }
+              : {}),
+            ...manualCt,
+          },
         };
 
         const result = calculateTakeoff(input);
