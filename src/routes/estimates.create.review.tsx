@@ -395,18 +395,19 @@ function ReviewStep() {
         }
       }
 
-      // Upsert by calc_reference: match existing computed rows, update them; insert new; delete leftover
+      // Upsert by calc_reference: match existing computed rows, update them; insert new; delete leftover.
+      // Respect override-lock: if is_overridden, only refresh computed_* columns; leave canonical values.
       const { data: existing, error: exErr } = await supabase
         .from("line_items")
-        .select("id, calc_reference")
+        .select("id, calc_reference, is_overridden")
         .eq("job_id", jid)
         .eq("line_source", "computed");
       if (exErr) throw new Error("line_items read failed: " + exErr.message);
 
-      const existingByRef = new Map<string, string>();
+      const existingByRef = new Map<string, { id: string; is_overridden: boolean }>();
       const orphanIds: string[] = [];
-      for (const r of (existing ?? []) as { id: string; calc_reference: string | null }[]) {
-        if (r.calc_reference) existingByRef.set(r.calc_reference, r.id);
+      for (const r of (existing ?? []) as { id: string; calc_reference: string | null; is_overridden: boolean }[]) {
+        if (r.calc_reference) existingByRef.set(r.calc_reference, { id: r.id, is_overridden: !!r.is_overridden });
         else orphanIds.push(r.id);
       }
 
@@ -415,39 +416,53 @@ function ReviewStep() {
         ...orphanIds,
         ...Array.from(existingByRef.entries())
           .filter(([ref]) => !newRefs.has(ref))
-          .map(([, id]) => id),
+          .map(([, v]) => v.id),
       ];
 
       for (const line of allLines) {
-        const payload = {
+        const existingRow = existingByRef.get(line.calcReference);
+        const basePayload = {
           job_id: jid,
           line_source: "computed",
           section: line.section,
           sort_order: line.sortOrder,
           description: line.description,
           unit: line.unit,
-          quantity: line.quantity,
-          unit_cost: line.unitCost,
-          margin_pct: line.marginPct,
-          line_total: line.lineTotal,
           computed_quantity: line.quantity,
           computed_unit_cost: line.unitCost,
           computed_margin_pct: line.marginPct,
           calc_reference: line.calcReference,
           material_id: idByName[line.materialName] ?? null,
         };
-        const existingId = existingByRef.get(line.calcReference);
-        if (existingId) {
+        if (existingRow) {
+          const payload = existingRow.is_overridden
+            ? basePayload
+            : {
+                ...basePayload,
+                quantity: line.quantity,
+                unit_cost: line.unitCost,
+                margin_pct: line.marginPct,
+                line_total: line.lineTotal,
+              };
           const { error: uErr } = await supabase
             .from("line_items")
             .update(payload)
-            .eq("id", existingId);
+            .eq("id", existingRow.id);
           if (uErr) throw new Error("line_items update failed: " + uErr.message);
         } else {
-          const { error: iErr } = await supabase.from("line_items").insert(payload);
+          const insertPayload = {
+            ...basePayload,
+            quantity: line.quantity,
+            unit_cost: line.unitCost,
+            margin_pct: line.marginPct,
+            line_total: line.lineTotal,
+            is_overridden: false,
+          };
+          const { error: iErr } = await supabase.from("line_items").insert(insertPayload);
           if (iErr) throw new Error("line_items insert failed: " + iErr.message);
         }
       }
+
       if (toDelete.length) {
         const { error: dErr } = await supabase
           .from("line_items")
