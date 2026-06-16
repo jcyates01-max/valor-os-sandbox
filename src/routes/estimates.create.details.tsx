@@ -2357,6 +2357,11 @@ function AppliancesCard({
   onAddCustom,
   onUpdateQuantity,
   onRemove,
+  jacketMeta,
+  jacketSuggestion,
+  onPickJacketSuggestion,
+  onDismissJacketSuggestion,
+  onSwapJacket,
 }: {
   catalog: ApplianceCatalogRow[];
   brandMarkups: Record<string, number | null>;
@@ -2365,6 +2370,11 @@ function AppliancesCard({
   onAddCustom: (input: { category: string; item_name: string; retail_price_map: number; quantity: number }) => void;
   onUpdateQuantity: (rowId: string, v: number | null) => void;
   onRemove: (rowId: string) => void;
+  jacketMeta: Record<string, JacketMetaEntry>;
+  jacketSuggestion: JacketSuggestion | null;
+  onPickJacketSuggestion: (jacketCatalogId: string) => void;
+  onDismissJacketSuggestion: () => void;
+  onSwapJacket: (currentRowId: string, newJacketCatalogId: string) => void;
 }) {
   const [category, setCategory] = useState<string>("");
   const [brand, setBrand] = useState<string>("");
