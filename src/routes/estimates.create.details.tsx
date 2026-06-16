@@ -1136,7 +1136,75 @@ function DetailsStep() {
       return;
     }
     setAppliances((prev) => prev.filter((r) => r.id !== rowId));
+    setJacketMeta((m) => {
+      if (!(rowId in m)) return m;
+      const { [rowId]: _drop, ...rest } = m;
+      return rest;
+    });
+    setJacketSuggestion((s) => (s && s.grillRowId === rowId ? null : s));
   }, []);
+
+  // Pick a jacket from the not-confident prompt — add the row, clear the suggestion.
+  const pickJacketForSuggestion = useCallback(
+    async (jacketCatalogId: string) => {
+      if (!jacketSuggestion) return;
+      const jacketCat = appliancesCatalog.find((x) => x.id === jacketCatalogId);
+      if (!jacketCat) return;
+      const grill = appliances.find((r) => r.id === jacketSuggestion.grillRowId);
+      const qty = grill?.quantity ?? 1;
+      const row = await insertApplianceFromCatalog(jacketCat, qty);
+      if (row) {
+        setJacketMeta((m) => ({
+          ...m,
+          [row.id]: {
+            autoMatched: false,
+            ranking: jacketSuggestion.ranking,
+            grillRowId: jacketSuggestion.grillRowId,
+          },
+        }));
+      }
+      setJacketSuggestion(null);
+    },
+    [jacketSuggestion, appliancesCatalog, appliances, insertApplianceFromCatalog],
+  );
+
+  const dismissJacketSuggestion = useCallback(() => setJacketSuggestion(null), []);
+
+  // Swap an auto-matched jacket for another candidate from the same ranking.
+  const swapJacket = useCallback(
+    async (currentRowId: string, newJacketCatalogId: string) => {
+      const meta = jacketMeta[currentRowId];
+      if (!meta) return;
+      const current = appliances.find((r) => r.id === currentRowId);
+      const qty = current?.quantity ?? 1;
+      const newCat = appliancesCatalog.find((x) => x.id === newJacketCatalogId);
+      if (!newCat) return;
+      // Delete the current jacket row, then insert the replacement.
+      const { error: e } = await supabase
+        .from("job_appliances")
+        .delete()
+        .eq("id", currentRowId);
+      if (e) {
+        setError("Swap jacket failed: " + e.message);
+        return;
+      }
+      setAppliances((prev) => prev.filter((r) => r.id !== currentRowId));
+      setJacketMeta((m) => {
+        const { [currentRowId]: _drop, ...rest } = m;
+        return rest;
+      });
+      const row = await insertApplianceFromCatalog(newCat, qty);
+      if (row) {
+        setJacketMeta((m) => ({
+          ...m,
+          [row.id]: { autoMatched: false, ranking: meta.ranking, grillRowId: meta.grillRowId },
+        }));
+      }
+    },
+    [jacketMeta, appliances, appliancesCatalog, insertApplianceFromCatalog],
+  );
+
+
 
 
 
