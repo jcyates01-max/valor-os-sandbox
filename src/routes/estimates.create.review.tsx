@@ -452,6 +452,18 @@ function ReviewStep() {
             ...priceSchluter(result.schluterSticks, prices["Schluter strip"], markups),
           );
         }
+
+        // Countertop — NEVER pass result.totalGraniteSf; backsplash owns that.
+        if (ctRate != null) {
+          allLines.push(
+            ...priceCountertop(
+              { graniteTopsSf: result.graniteTopsSf, graniteRiserSf: result.graniteRiserSf },
+              ctRate,
+              ctTypeLabel,
+              ctLevelLabel,
+            ),
+          );
+        }
       }
 
       // Upsert by calc_reference: match existing computed rows, update them; insert new; delete leftover.
