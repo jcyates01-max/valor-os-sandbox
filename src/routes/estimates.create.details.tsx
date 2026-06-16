@@ -311,6 +311,122 @@ function DetailsStep() {
           }
         }
 
+        // Trades — tier catalogs (always) + per-version rows (presence = in scope)
+        const [
+          { data: eTiers, error: eTErr },
+          { data: gTiers, error: gTErr },
+          { data: eRow, error: eErr },
+          { data: gRow, error: gErr },
+          { data: pRow, error: pErr },
+        ] = await Promise.all([
+          supabase
+            .from("electric_tiers")
+            .select("id, label, sort_order, default_amount")
+            .order("sort_order"),
+          supabase.from("gas_tiers").select("*").order("sort_order"),
+          supabase
+            .from("job_electric")
+            .select("electric_tier_id, tier_default_amount, amount, is_overridden")
+            .eq("job_id", jid)
+            .maybeSingle(),
+          supabase
+            .from("job_gas")
+            .select("gas_tier_id, tier_default_amount, tier_trip_count, amount, is_overridden")
+            .eq("job_id", jid)
+            .maybeSingle(),
+          supabase
+            .from("job_plumbing")
+            .select("amount, is_overridden")
+            .eq("job_id", jid)
+            .maybeSingle(),
+        ]);
+        if (eTErr) throw new Error(eTErr.message);
+        if (gTErr) throw new Error(gTErr.message);
+        if (eErr) throw new Error(eErr.message);
+        if (gErr) throw new Error(gErr.message);
+        if (pErr) throw new Error(pErr.message);
+        if (cancelled) return;
+
+        const eTiersList = (eTiers ?? []) as ElectricTier[];
+        const gTiersList: GasTier[] = ((gTiers ?? []) as Array<Record<string, unknown>>).map((r) => ({
+          id: r.id as string,
+          label: r.label as string,
+          sort_order: Number(r.sort_order ?? 0),
+          default_amount: Number(r.default_amount ?? 0),
+          trip_count:
+            r.trip_count != null
+              ? Number(r.trip_count)
+              : r.default_trip_count != null
+                ? Number(r.default_trip_count)
+                : null,
+        }));
+        setElectricTiers(eTiersList);
+        setGasTiers(gTiersList);
+
+        if (eRow) {
+          let etid = (eRow.electric_tier_id as string | null) ?? null;
+          let tda = (eRow.tier_default_amount as number | null) ?? null;
+          let amt = (eRow.amount as number | null) ?? null;
+          let ovr = !!eRow.is_overridden;
+          if (!etid) {
+            const def =
+              eTiersList.find((t) => /^basic$/i.test(t.label)) ??
+              eTiersList.find((t) => /basic/i.test(t.label)) ??
+              eTiersList[0] ?? null;
+            if (def) {
+              etid = def.id;
+              tda = Number(def.default_amount);
+              amt = Number(def.default_amount);
+              ovr = false;
+            }
+          }
+          setElectric({
+            electric_tier_id: etid,
+            tier_default_amount: tda,
+            amount: amt == null ? "" : String(amt),
+            is_overridden: ovr,
+          });
+        }
+
+        if (gRow) {
+          let gtid = (gRow.gas_tier_id as string | null) ?? null;
+          let tda = (gRow.tier_default_amount as number | null) ?? null;
+          let tcc = (gRow.tier_trip_count as number | null) ?? null;
+          let amt = (gRow.amount as number | null) ?? null;
+          let ovr = !!gRow.is_overridden;
+          if (!gtid) {
+            const def =
+              gTiersList.find((t) => /single cooking/i.test(t.label)) ??
+              gTiersList[0] ?? null;
+            if (def) {
+              gtid = def.id;
+              tda = Number(def.default_amount);
+              tcc = def.trip_count;
+              amt = Number(def.default_amount);
+              ovr = false;
+            }
+          }
+          setGas({
+            gas_tier_id: gtid,
+            tier_default_amount: tda,
+            tier_trip_count: tcc,
+            amount: amt == null ? "" : String(amt),
+            is_overridden: ovr,
+          });
+        }
+
+        if (pRow) {
+          const amt = (pRow.amount as number | null) ?? null;
+          const ovr = !!pRow.is_overridden;
+          const seeded = !ovr && (amt == null || amt === 0);
+          setPlumbing({
+            amount: seeded ? String(PLUMBING_DEFAULT) : amt == null ? "" : String(amt),
+            is_overridden: ovr,
+          });
+        }
+
+
+
 
         if (jt === "framed_finished") {
           const [{ data: cabs }, { data: backs }, { data: cols }] = await Promise.all([
