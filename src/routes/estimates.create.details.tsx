@@ -928,13 +928,39 @@ function DetailsStep() {
         if (e) throw new Error("job_plumbing update failed: " + e.message);
       }
 
+      // Labor — 1:1 upsert with version
+      {
+        const numOrNull = (s: string) => (s === "" ? null : Number(s));
+        const payload = {
+          job_id: jobId,
+          labor_days: numOrNull(labor.labor_days),
+          day_rate: numOrNull(labor.day_rate),
+          difficulty_travel_adjustment: numOrNull(labor.difficulty_travel_adjustment),
+        };
+        const { data: lExisting } = await supabase
+          .from("job_labor")
+          .select("job_id")
+          .eq("job_id", jobId)
+          .maybeSingle();
+        if (!lExisting) {
+          const { error: e } = await supabase.from("job_labor").insert(payload);
+          if (e) throw new Error("job_labor insert failed: " + e.message);
+        } else {
+          const { error: e } = await supabase
+            .from("job_labor")
+            .update(payload)
+            .eq("job_id", jobId);
+          if (e) throw new Error("job_labor update failed: " + e.message);
+        }
+      }
+
       return true;
     } catch (e) {
       const err = e as { message?: string };
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, labor]);
 
   useEffect(() => {
     registerSaver(save);
