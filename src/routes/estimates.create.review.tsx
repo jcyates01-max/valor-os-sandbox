@@ -880,7 +880,7 @@ function ReviewStep() {
                         r.computed_unit_cost != null &&
                         Number(r.computed_unit_cost) !== Number(r.unit_cost);
 
-                      const nodes: React.ReactNode[] = [];
+                      const nodes: JSX.Element[] = [];
 
                       nodes.push(
                         <tr
