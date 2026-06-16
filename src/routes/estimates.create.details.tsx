@@ -1022,6 +1022,11 @@ function DetailsStep() {
                 onElectricChange={setElectric}
                 onGasChange={setGas}
                 onPlumbingChange={setPlumbing}
+                electricAddons={electricAddons}
+                electricAddonsCatalog={electricAddonsCatalog}
+                onAddElectricAddon={addElectricAddon}
+                onUpdateElectricAddonAmount={updateElectricAddonAmount}
+                onRemoveElectricAddon={removeElectricAddon}
               />
             </SectionGroup>
           )}
