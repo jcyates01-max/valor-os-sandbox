@@ -30,7 +30,21 @@ type LineRow = {
   margin_pct: number;
   line_total: number;
   calc_reference: string | null;
+  is_overridden: boolean;
+  computed_quantity: number | null;
+  computed_unit_cost: number | null;
+  computed_margin_pct: number | null;
 };
+
+const DISCRETE_UNITS = new Set(["stick", "sheet", "count", "box", "each"]);
+
+function round2(n: number) {
+  return Math.round(n * 100) / 100;
+}
+function computeLineTotal(q: number, uc: number, mp: number) {
+  return round2(q * uc * (1 + mp));
+}
+
 
 const CLEAN_CORE_NAMES = [
   "Aluminum 2x2 stick",
