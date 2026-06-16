@@ -585,3 +585,62 @@ export function priceAppliances(items: ApplianceLineInput[]): PricedLine[] {
     };
   });
 }
+
+// =============================================================================
+// LABOR (special case #8) — day-rate, COST × markup.
+// -----------------------------------------------------------------------------
+// OWNER CORRECTION (2026-06): labor IS marked up. The day_rate is Josh's crew COST
+// ($1,500 default = 2 lead guys); the markup converts it to the billed amount
+// (resolveMarkup, category "labor"). Emitted as TWO lines:
+//   'labor'            = labor_days × day_rate × (1 + markup)   (qty = days, unit 'day')
+//   'labor:adjustment' = the manual +/- adjustment, FLAT (no markup; may be < 0)
+// The adjustment stays flat because it's a deliberate +/- dollar lever — the owner sets
+// the exact dollar impact, so marking it up would distort it. (Flag if Josh wants the
+// adjustment marked up too.) section "labor". Universal (both job types). No material_id.
+// =============================================================================
+
+/** Price labor. 0–2 lines (base labor = cost × markup; +/- adjustment flat). */
+export function priceLabor(
+  laborDays: number | null | undefined,
+  dayRate: number | null | undefined,
+  difficultyTravelAdjustment: number | null | undefined,
+  markups: MarkupConfig,
+): PricedLine[] {
+  const lines: PricedLine[] = [];
+
+  const days = laborDays ?? 0;
+  const rate = dayRate ?? 0;
+  if (days > 0 && rate !== 0) {
+    const marginPct = resolveMarkup("Labor", "labor", markups);
+    lines.push({
+      calcReference: "labor",
+      materialName: "Labor",
+      description: "Labor",
+      section: "labor",
+      sortOrder: 40,
+      unit: "day",
+      quantity: days,
+      unitCost: rate,                  // crew COST per day
+      marginPct,                       // owner: category "labor" markup
+      lineTotal: round2(days * rate * (1 + marginPct)),
+    });
+  }
+
+  const adj = difficultyTravelAdjustment ?? 0;
+  if (adj !== 0) {                     // may be negative (a reduction); FLAT, no markup
+    lines.push({
+      calcReference: "labor:adjustment",
+      materialName: "Difficulty / travel adjustment",
+      description: "Difficulty / travel adjustment",
+      section: "labor",
+      sortOrder: 41,
+      unit: "allowance",
+      quantity: 1,
+      unitCost: adj,
+      marginPct: 0,
+      lineTotal: round2(adj),
+    });
+  }
+
+  return lines;
+}
