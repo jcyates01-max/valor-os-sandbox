@@ -142,6 +142,10 @@ function DetailsStep() {
   const [backsplash, setBacksplash] = useState<BacksplashRow | null>(null);
   const [schluterSticks, setSchluterSticks] = useState<string>("");
 
+  const [ctLevels, setCtLevels] = useState<CountertopLevel[]>([]);
+  const [ctSel, setCtSel] = useState<CountertopSel | null>(null);
+  const [manualCt, setManualCt] = useState<ManualCountertop>(EMPTY_MANUAL_CT);
+
   useEffect(() => {
     if (!estimateId) {
       setLoaded(true);
