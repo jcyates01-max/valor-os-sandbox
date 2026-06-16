@@ -80,7 +80,7 @@ export const inspectSchema = createServerFn({ method: "GET" }).handler(async () 
   const base = `${url}/rest/v1/`;
   const headers = { apikey: key, Authorization: `Bearer ${key}` };
 
-  const out: Record<string, { columns?: string[]; sample?: unknown; error?: string }> = {};
+  const out: Record<string, { columns?: string[]; sample?: Record<string,unknown> | null; error?: string }> = {};
   const tables = [
     "line_items",
     "materials",
@@ -104,7 +104,7 @@ export const inspectSchema = createServerFn({ method: "GET" }).handler(async () 
       }
       const data = (await res.json()) as unknown[];
       if (Array.isArray(data) && data.length > 0) {
-        out[t] = { columns: Object.keys(data[0] as object), sample: data[0] };
+        out[t] = { columns: Object.keys(data[0] as object), sample: data[0] as Record<string,unknown> };
       } else {
         out[t] = { columns: [], sample: null };
       }
