@@ -2739,3 +2739,55 @@ function CustomApplianceForm({
   );
 }
 
+function JacketRowChip({
+  rowId,
+  meta,
+  onSwap,
+}: {
+  rowId: string;
+  meta: JacketMetaEntry;
+  onSwap: (currentRowId: string, newJacketCatalogId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const alternates = meta.ranking.ranked.slice(1);
+  return (
+    <div className="mt-1 flex items-center gap-2 flex-wrap">
+      <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#04bcbc]/10 text-[#04bcbc] text-[10px] font-sans font-semibold uppercase tracking-[0.5px] px-1.5 py-0.5">
+        {meta.autoMatched ? "Auto-matched jacket — confirm" : "Jacket"}
+      </span>
+      {alternates.length > 0 && (
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            className="text-[11px] uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+          >
+            {open ? "Cancel" : "Swap"}
+          </button>
+          {open && (
+            <div
+              role="menu"
+              className="absolute left-0 mt-1 z-10 min-w-[260px] rounded-[4px] border border-[var(--brand-border)] bg-white shadow-md"
+            >
+              {alternates.map((entry) => (
+                <button
+                  key={entry.jacket.id}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onSwap(rowId, entry.jacket.id);
+                  }}
+                  className="block w-full text-left px-3 py-2 text-[12px] hover:bg-[var(--brand-bg)]"
+                >
+                  {entry.jacket.itemName}
+                  {entry.jacket.modelNumber ? ` · ${entry.jacket.modelNumber}` : ""}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
