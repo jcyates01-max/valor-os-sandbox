@@ -844,6 +844,20 @@ function DetailsStep() {
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
           </SectionGroup>
+          {(electric || gas || plumbing) && (
+            <SectionGroup title="Trades">
+              <TradesCard
+                electric={electric}
+                gas={gas}
+                plumbing={plumbing}
+                electricTiers={electricTiers}
+                gasTiers={gasTiers}
+                onElectricChange={setElectric}
+                onGasChange={setGas}
+                onPlumbingChange={setPlumbing}
+              />
+            </SectionGroup>
+          )}
         </>
       ) : (
         <>
@@ -869,6 +883,20 @@ function DetailsStep() {
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
           </SectionGroup>
+          {(electric || gas || plumbing) && (
+            <SectionGroup title="Trades">
+              <TradesCard
+                electric={electric}
+                gas={gas}
+                plumbing={plumbing}
+                electricTiers={electricTiers}
+                gasTiers={gasTiers}
+                onElectricChange={setElectric}
+                onGasChange={setGas}
+                onPlumbingChange={setPlumbing}
+              />
+            </SectionGroup>
+          )}
         </>
       )}
     </div>
