@@ -149,7 +149,37 @@ type ElectricAddonRow = {
   unit: string | null;
 };
 
+type ApplianceCatalogRow = {
+  id: string;
+  category: string;
+  brand: string;
+  item_name: string;
+  model_number: string | null;
+  gas_type: string | null;
+  retail_price_map: number;
+  needs_plumbing: boolean;
+};
+
+type BrandMarkup = {
+  brand: string;
+  dealer_discount_pct: number | null;
+};
+
+type JobApplianceRow = {
+  id: string;
+  appliance_id: string | null;
+  category: string | null;
+  brand: string | null;
+  item_name: string;
+  model_number: string | null;
+  gas_type: string | null;
+  retail_price_map: number;
+  needs_plumbing: boolean;
+  quantity: number;
+};
+
 const PLUMBING_DEFAULT = 400;
+
 
 
 
