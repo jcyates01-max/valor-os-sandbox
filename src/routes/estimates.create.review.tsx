@@ -648,24 +648,83 @@ function ReviewStep() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.id} className="border-t border-[var(--brand-border)]">
-                        <td className="px-4 py-2.5">{r.description}</td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                          {r.quantity}
-                        </td>
-                        <td className="px-4 py-2.5 text-[var(--brand-muted)]">{r.unit}</td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                          {fmtMoney(r.unit_cost)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                          {fmtPct(r.margin_pct)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                          {fmtMoney(r.line_total)}
-                        </td>
-                      </tr>
-                    ))}
+                    {rows.map((r) => {
+                      const isInt = DISCRETE_UNITS.has(r.unit);
+                      const overridden = !!r.is_overridden;
+                      const computedQtyDiffers =
+                        overridden &&
+                        r.computed_quantity != null &&
+                        Number(r.computed_quantity) !== Number(r.quantity);
+                      const computedUcDiffers =
+                        overridden &&
+                        r.computed_unit_cost != null &&
+                        Number(r.computed_unit_cost) !== Number(r.unit_cost);
+                      return (
+                        <tr
+                          key={r.id}
+                          className="border-t border-[var(--brand-border)] align-top"
+                          style={
+                            overridden
+                              ? { boxShadow: "inset 3px 0 0 0 #04bcbc" }
+                              : undefined
+                          }
+                        >
+                          <td className="px-4 py-2.5">
+                            <div className="flex items-center gap-2">
+                              <span>{r.description}</span>
+                              {overridden && (
+                                <span className="inline-flex items-center rounded-full border border-[#04bcbc]/40 bg-[rgba(4,188,188,0.10)] px-2 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-[0.5px] text-[#04bcbc]">
+                                  Edited
+                                </span>
+                              )}
+                            </div>
+                            {overridden && (
+                              <button
+                                type="button"
+                                onClick={() => void resetRow(r)}
+                                className="mt-1 text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#04bcbc] hover:underline"
+                              >
+                                Reset to computed
+                              </button>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-right font-mono tabular-nums w-[140px]">
+                            <FormulaNumberInput
+                              value={Number(r.quantity)}
+                              opts={isInt ? { integer: true, min: 0 } : { min: 0 }}
+                              ariaLabel="Quantity"
+                              onCommit={(v) => void commitEdit(r, "quantity", v)}
+                            />
+                            {computedQtyDiffers && (
+                              <div className="mt-1 text-[11px] text-[var(--brand-muted)] text-right">
+                                calc: {r.computed_quantity}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-[var(--brand-muted)]">{r.unit}</td>
+                          <td className="px-4 py-2 text-right font-mono tabular-nums w-[160px]">
+                            <FormulaNumberInput
+                              value={Number(r.unit_cost)}
+                              opts={{ min: 0 }}
+                              ariaLabel="Unit cost"
+                              onCommit={(v) => void commitEdit(r, "unit_cost", v)}
+                            />
+                            {computedUcDiffers && (
+                              <div className="mt-1 text-[11px] text-[var(--brand-muted)] text-right">
+                                calc: {fmtMoney(Number(r.computed_unit_cost))}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                            {fmtPct(r.margin_pct)}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                            {fmtMoney(r.line_total)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+
                     <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg)]">
                       <td colSpan={5} className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[var(--brand-muted)]">
                         Section subtotal
