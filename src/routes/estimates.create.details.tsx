@@ -111,6 +111,33 @@ const EMPTY_MANUAL_CT: ManualCountertop = {
   riser_height_in: "",
 };
 
+type ElectricTier = { id: string; label: string; sort_order: number; default_amount: number };
+type GasTier = {
+  id: string;
+  label: string;
+  sort_order: number;
+  default_amount: number;
+  trip_count: number | null;
+};
+type ElectricState = {
+  electric_tier_id: string | null;
+  tier_default_amount: number | null;
+  amount: string;
+  is_overridden: boolean;
+};
+type GasState = {
+  gas_tier_id: string | null;
+  tier_default_amount: number | null;
+  tier_trip_count: number | null;
+  amount: string;
+  is_overridden: boolean;
+};
+type PlumbingState = { amount: string; is_overridden: boolean };
+
+const PLUMBING_DEFAULT = 400;
+
+
+
 
 function DetailsStep() {
   const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
@@ -145,6 +172,12 @@ function DetailsStep() {
   const [ctLevels, setCtLevels] = useState<CountertopLevel[]>([]);
   const [ctSel, setCtSel] = useState<CountertopSel | null>(null);
   const [manualCt, setManualCt] = useState<ManualCountertop>(EMPTY_MANUAL_CT);
+
+  const [electricTiers, setElectricTiers] = useState<ElectricTier[]>([]);
+  const [gasTiers, setGasTiers] = useState<GasTier[]>([]);
+  const [electric, setElectric] = useState<ElectricState | null>(null);
+  const [gas, setGas] = useState<GasState | null>(null);
+  const [plumbing, setPlumbing] = useState<PlumbingState | null>(null);
 
   useEffect(() => {
     if (!estimateId) {
@@ -277,6 +310,122 @@ function DetailsStep() {
             });
           }
         }
+
+        // Trades — tier catalogs (always) + per-version rows (presence = in scope)
+        const [
+          { data: eTiers, error: eTErr },
+          { data: gTiers, error: gTErr },
+          { data: eRow, error: eErr },
+          { data: gRow, error: gErr },
+          { data: pRow, error: pErr },
+        ] = await Promise.all([
+          supabase
+            .from("electric_tiers")
+            .select("id, label, sort_order, default_amount")
+            .order("sort_order"),
+          supabase.from("gas_tiers").select("*").order("sort_order"),
+          supabase
+            .from("job_electric")
+            .select("electric_tier_id, tier_default_amount, amount, is_overridden")
+            .eq("job_id", jid)
+            .maybeSingle(),
+          supabase
+            .from("job_gas")
+            .select("gas_tier_id, tier_default_amount, tier_trip_count, amount, is_overridden")
+            .eq("job_id", jid)
+            .maybeSingle(),
+          supabase
+            .from("job_plumbing")
+            .select("amount, is_overridden")
+            .eq("job_id", jid)
+            .maybeSingle(),
+        ]);
+        if (eTErr) throw new Error(eTErr.message);
+        if (gTErr) throw new Error(gTErr.message);
+        if (eErr) throw new Error(eErr.message);
+        if (gErr) throw new Error(gErr.message);
+        if (pErr) throw new Error(pErr.message);
+        if (cancelled) return;
+
+        const eTiersList = (eTiers ?? []) as ElectricTier[];
+        const gTiersList: GasTier[] = ((gTiers ?? []) as Array<Record<string, unknown>>).map((r) => ({
+          id: r.id as string,
+          label: r.label as string,
+          sort_order: Number(r.sort_order ?? 0),
+          default_amount: Number(r.default_amount ?? 0),
+          trip_count:
+            r.trip_count != null
+              ? Number(r.trip_count)
+              : r.default_trip_count != null
+                ? Number(r.default_trip_count)
+                : null,
+        }));
+        setElectricTiers(eTiersList);
+        setGasTiers(gTiersList);
+
+        if (eRow) {
+          let etid = (eRow.electric_tier_id as string | null) ?? null;
+          let tda = (eRow.tier_default_amount as number | null) ?? null;
+          let amt = (eRow.amount as number | null) ?? null;
+          let ovr = !!eRow.is_overridden;
+          if (!etid) {
+            const def =
+              eTiersList.find((t) => /^basic$/i.test(t.label)) ??
+              eTiersList.find((t) => /basic/i.test(t.label)) ??
+              eTiersList[0] ?? null;
+            if (def) {
+              etid = def.id;
+              tda = Number(def.default_amount);
+              amt = Number(def.default_amount);
+              ovr = false;
+            }
+          }
+          setElectric({
+            electric_tier_id: etid,
+            tier_default_amount: tda,
+            amount: amt == null ? "" : String(amt),
+            is_overridden: ovr,
+          });
+        }
+
+        if (gRow) {
+          let gtid = (gRow.gas_tier_id as string | null) ?? null;
+          let tda = (gRow.tier_default_amount as number | null) ?? null;
+          let tcc = (gRow.tier_trip_count as number | null) ?? null;
+          let amt = (gRow.amount as number | null) ?? null;
+          let ovr = !!gRow.is_overridden;
+          if (!gtid) {
+            const def =
+              gTiersList.find((t) => /single cooking/i.test(t.label)) ??
+              gTiersList[0] ?? null;
+            if (def) {
+              gtid = def.id;
+              tda = Number(def.default_amount);
+              tcc = def.trip_count;
+              amt = Number(def.default_amount);
+              ovr = false;
+            }
+          }
+          setGas({
+            gas_tier_id: gtid,
+            tier_default_amount: tda,
+            tier_trip_count: tcc,
+            amount: amt == null ? "" : String(amt),
+            is_overridden: ovr,
+          });
+        }
+
+        if (pRow) {
+          const amt = (pRow.amount as number | null) ?? null;
+          const ovr = !!pRow.is_overridden;
+          const seeded = !ovr && (amt == null || amt === 0);
+          setPlumbing({
+            amount: seeded ? String(PLUMBING_DEFAULT) : amt == null ? "" : String(amt),
+            is_overridden: ovr,
+          });
+        }
+
+
 
 
         if (jt === "framed_finished") {
@@ -525,13 +674,53 @@ function DetailsStep() {
         }
       }
 
+      // Trades — update only (rows are created/deleted in Setup)
+      if (electric) {
+        const amtNum = electric.amount === "" ? null : Number(electric.amount);
+        const { error: e } = await supabase
+          .from("job_electric")
+          .update({
+            electric_tier_id: electric.electric_tier_id,
+            tier_default_amount: electric.tier_default_amount,
+            amount: amtNum,
+            is_overridden: electric.is_overridden,
+          })
+          .eq("job_id", jobId);
+        if (e) throw new Error("job_electric update failed: " + e.message);
+      }
+      if (gas) {
+        const amtNum = gas.amount === "" ? null : Number(gas.amount);
+        const { error: e } = await supabase
+          .from("job_gas")
+          .update({
+            gas_tier_id: gas.gas_tier_id,
+            tier_default_amount: gas.tier_default_amount,
+            tier_trip_count: gas.tier_trip_count,
+            amount: amtNum,
+            is_overridden: gas.is_overridden,
+          })
+          .eq("job_id", jobId);
+        if (e) throw new Error("job_gas update failed: " + e.message);
+      }
+      if (plumbing) {
+        const amtNum = plumbing.amount === "" ? null : Number(plumbing.amount);
+        const { error: e } = await supabase
+          .from("job_plumbing")
+          .update({
+            amount: amtNum,
+            is_overridden: plumbing.is_overridden,
+          })
+          .eq("job_id", jobId);
+        if (e) throw new Error("job_plumbing update failed: " + e.message);
+      }
+
       return true;
     } catch (e) {
       const err = e as { message?: string };
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing]);
 
   useEffect(() => {
     registerSaver(save);
@@ -655,6 +844,20 @@ function DetailsStep() {
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
           </SectionGroup>
+          {(electric || gas || plumbing) && (
+            <SectionGroup title="Trades">
+              <TradesCard
+                electric={electric}
+                gas={gas}
+                plumbing={plumbing}
+                electricTiers={electricTiers}
+                gasTiers={gasTiers}
+                onElectricChange={setElectric}
+                onGasChange={setGas}
+                onPlumbingChange={setPlumbing}
+              />
+            </SectionGroup>
+          )}
         </>
       ) : (
         <>
@@ -680,6 +883,20 @@ function DetailsStep() {
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
           </SectionGroup>
+          {(electric || gas || plumbing) && (
+            <SectionGroup title="Trades">
+              <TradesCard
+                electric={electric}
+                gas={gas}
+                plumbing={plumbing}
+                electricTiers={electricTiers}
+                gasTiers={gasTiers}
+                onElectricChange={setElectric}
+                onGasChange={setGas}
+                onPlumbingChange={setPlumbing}
+              />
+            </SectionGroup>
+          )}
         </>
       )}
     </div>
@@ -1247,5 +1464,240 @@ function CountertopCard({
         </p>
       </div>
     </CardShell>
+  );
+}
+
+function TradesCard({
+  electric,
+  gas,
+  plumbing,
+  electricTiers,
+  gasTiers,
+  onElectricChange,
+  onGasChange,
+  onPlumbingChange,
+}: {
+  electric: ElectricState | null;
+  gas: GasState | null;
+  plumbing: PlumbingState | null;
+  electricTiers: ElectricTier[];
+  gasTiers: GasTier[];
+  onElectricChange: (s: ElectricState | null) => void;
+  onGasChange: (s: GasState | null) => void;
+  onPlumbingChange: (s: PlumbingState | null) => void;
+}) {
+  const filledFlags: boolean[] = [];
+  if (electric) filledFlags.push(electric.amount !== "");
+  if (gas) filledFlags.push(gas.amount !== "");
+  if (plumbing) filledFlags.push(plumbing.amount !== "");
+  const complete = filledFlags.length > 0 && filledFlags.every(Boolean);
+
+  const pickElectricTier = (tid: string) => {
+    if (!electric) return;
+    const t = electricTiers.find((x) => x.id === tid);
+    if (!t) return;
+    onElectricChange({
+      electric_tier_id: t.id,
+      tier_default_amount: Number(t.default_amount),
+      amount: String(Number(t.default_amount)),
+      is_overridden: false,
+    });
+  };
+  const editElectricAmount = (v: number | null) => {
+    if (!electric) return;
+    onElectricChange({
+      ...electric,
+      amount: v == null ? "" : String(v),
+      is_overridden: true,
+    });
+  };
+  const resetElectric = () => {
+    if (!electric) return;
+    const def = electric.tier_default_amount ?? 0;
+    onElectricChange({ ...electric, amount: String(def), is_overridden: false });
+  };
+
+  const pickGasTier = (tid: string) => {
+    if (!gas) return;
+    const t = gasTiers.find((x) => x.id === tid);
+    if (!t) return;
+    onGasChange({
+      gas_tier_id: t.id,
+      tier_default_amount: Number(t.default_amount),
+      tier_trip_count: t.trip_count,
+      amount: String(Number(t.default_amount)),
+      is_overridden: false,
+    });
+  };
+  const editGasAmount = (v: number | null) => {
+    if (!gas) return;
+    onGasChange({
+      ...gas,
+      amount: v == null ? "" : String(v),
+      is_overridden: true,
+    });
+  };
+  const resetGas = () => {
+    if (!gas) return;
+    const def = gas.tier_default_amount ?? 0;
+    onGasChange({ ...gas, amount: String(def), is_overridden: false });
+  };
+
+  const editPlumbingAmount = (v: number | null) => {
+    if (!plumbing) return;
+    onPlumbingChange({
+      amount: v == null ? "" : String(v),
+      is_overridden: true,
+    });
+  };
+  const resetPlumbing = () => {
+    if (!plumbing) return;
+    onPlumbingChange({ amount: String(PLUMBING_DEFAULT), is_overridden: false });
+  };
+
+  return (
+    <CardShell
+      title="Trades"
+      note="To add or remove a trade, toggle it in Setup."
+      complete={complete}
+    >
+      <div className="space-y-6">
+        {electric && (
+          <TradeBlock title="Electric">
+            <TradeTierSelect
+              label="Electric tier"
+              options={electricTiers.map((t) => ({
+                id: t.id,
+                label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
+              }))}
+              value={electric.electric_tier_id}
+              onChange={pickElectricTier}
+            />
+            <FormulaNumberInput
+              label="Amount"
+              value={electric.amount === "" ? null : Number(electric.amount)}
+              opts={{ min: 0 }}
+              suffix="$"
+              onCommit={editElectricAmount}
+            />
+            <TradeResetRow
+              show={electric.is_overridden}
+              label="Reset to tier"
+              onClick={resetElectric}
+            />
+          </TradeBlock>
+        )}
+        {gas && (
+          <TradeBlock title="Gas">
+            <TradeTierSelect
+              label="Gas tier"
+              options={gasTiers.map((t) => ({
+                id: t.id,
+                label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
+              }))}
+              value={gas.gas_tier_id}
+              onChange={pickGasTier}
+            />
+            <FormulaNumberInput
+              label="Amount"
+              value={gas.amount === "" ? null : Number(gas.amount)}
+              opts={{ min: 0 }}
+              suffix="$"
+              onCommit={editGasAmount}
+            />
+            <div className="flex flex-col gap-1.5">
+              <Label>Trips (from tier)</Label>
+              <div className="h-9 flex items-center rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)] px-3 text-[14px] font-mono tabular-nums text-[var(--brand-muted)]">
+                {gas.tier_trip_count == null ? "—" : gas.tier_trip_count}
+              </div>
+            </div>
+            <TradeResetRow
+              show={gas.is_overridden}
+              label="Reset to tier"
+              onClick={resetGas}
+            />
+          </TradeBlock>
+        )}
+        {plumbing && (
+          <TradeBlock title="Plumbing">
+            <FormulaNumberInput
+              label="Amount"
+              value={plumbing.amount === "" ? null : Number(plumbing.amount)}
+              opts={{ min: 0 }}
+              suffix="$"
+              onCommit={editPlumbingAmount}
+            />
+            <TradeResetRow
+              show={plumbing.is_overridden || Number(plumbing.amount) !== PLUMBING_DEFAULT}
+              label={`Reset to $${PLUMBING_DEFAULT}`}
+              onClick={resetPlumbing}
+            />
+          </TradeBlock>
+        )}
+      </div>
+    </CardShell>
+  );
+}
+
+function TradeBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)]/30 p-4">
+      <h4 className="font-display font-bold text-[14px] text-[#111] mb-3">{title}</h4>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function TradeTierSelect({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { id: string; label: string }[];
+  value: string | null;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      <select
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+      >
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function TradeResetRow({
+  show,
+  label,
+  onClick,
+}: {
+  show: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  if (!show) return <div />;
+  return (
+    <div className="flex items-end">
+      <button
+        type="button"
+        onClick={onClick}
+        className="h-9 px-3 rounded-[4px] border border-[var(--brand-border)] bg-white text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+      >
+        {label}
+      </button>
+    </div>
   );
 }
