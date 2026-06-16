@@ -1,16 +1,641 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useCreateEstimate } from "./-create-estimate/context";
+import { calculateTakeoff, STONE_CORNER_COVERAGE_SF, type JobInput } from "@/lib/takeoff";
+import {
+  priceLineItems,
+  priceStone,
+  priceTile,
+  priceBacksplash,
+  priceSchluter,
+  priceCabinetry,
+  type PricedLine,
+} from "@/lib/pricing";
 
 export const Route = createFileRoute("/estimates/create/review")({
   component: ReviewStep,
 });
 
+type JobType = "framed_finished" | "hdpe_composite";
+
+type LineRow = {
+  id: string;
+  section: string;
+  sort_order: number;
+  description: string;
+  quantity: number;
+  unit: string;
+  unit_cost: number;
+  margin_pct: number;
+  line_total: number;
+  calc_reference: string | null;
+};
+
+const CLEAN_CORE_NAMES = [
+  "Aluminum 2x2 stick",
+  "Aluminum 2x3 stick",
+  "Durock backer sheet",
+  "Schluter strip",
+];
+
+function fmtMoney(n: number | null | undefined) {
+  if (n == null || Number.isNaN(n)) return "—";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
+function fmtPct(n: number | null | undefined) {
+  if (n == null) return "—";
+  return `${Math.round(n * 100)}%`;
+}
+
 function ReviewStep() {
-  return (
-    <section className="mx-auto max-w-2xl rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">
-      <h1 className="font-display font-bold text-[28px] text-[#111]">Review</h1>
-      <p className="mt-3 text-[14px] text-[var(--brand-muted)]">
-        Review — coming soon.
-      </p>
-    </section>
+  const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
+
+  useEffect(() => {
+    if (estimateId) return;
+    if (typeof window === "undefined") return;
+    const id = new URL(window.location.href).searchParams.get("id");
+    if (id) setEstimateId(id);
+  }, [estimateId, setEstimateId]);
+
+  const [loaded, setLoaded] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [jobType, setJobType] = useState<JobType>("framed_finished");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lines, setLines] = useState<LineRow[]>([]);
+
+  // Saver: no-op true so Save & exit just navigates back
+  useEffect(() => {
+    registerSaver(async () => true);
+    return () => registerSaver(null);
+  }, [registerSaver]);
+
+  const loadLines = useCallback(async (jid: string) => {
+    const { data, error: e } = await supabase
+      .from("line_items")
+      .select("id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference")
+      .eq("job_id", jid)
+      .order("section")
+      .order("sort_order");
+    if (e) throw new Error("line_items read failed: " + e.message);
+    setLines((data ?? []) as LineRow[]);
+  }, []);
+
+  const compute = useCallback(async () => {
+    if (!estimateId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { data: est, error: estErr } = await supabase
+        .from("estimates")
+        .select("job_type, name")
+        .eq("id", estimateId)
+        .maybeSingle();
+      if (estErr) throw new Error(estErr.message);
+      const jt = ((est?.job_type as JobType) ?? "framed_finished");
+      setJobType(jt);
+
+      const { data: job, error: jErr } = await supabase
+        .from("jobs")
+        .select(
+          "id, takeoff_name, finish_stone, finish_normal_tile, finish_large_format_tile, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces",
+        )
+        .eq("estimate_id", estimateId)
+        .eq("is_current_version", true)
+        .maybeSingle();
+      if (jErr) throw new Error(jErr.message);
+      if (!job) throw new Error("No current job version found. Finish Setup first.");
+      const jid = job.id as string;
+      setJobId(jid);
+
+      // Common: backsplash row
+      const { data: bs } = await supabase
+        .from("job_backsplashes")
+        .select("type, backsplash_height, total_width, grill_width, grill_height, ceiling_height")
+        .eq("job_id", jid)
+        .maybeSingle();
+
+      const markups = { systemDefaultPct: 0.3 };
+      const allLines: PricedLine[] = [];
+      const idByName: Record<string, string> = {};
+
+      if (jt === "hdpe_composite") {
+        const { data: hi, error: hErr } = await supabase
+          .from("hdpe_job_inputs")
+          .select("total_linear_feet, price_per_lf_snapshot, cabinetry_catalog_id")
+          .eq("job_id", jid)
+          .maybeSingle();
+        if (hErr) throw new Error(hErr.message);
+        if (!hi || !hi.total_linear_feet || !hi.price_per_lf_snapshot) {
+          throw new Error("HDPE cabinetry inputs missing — fill Details first.");
+        }
+        let productName = "Cabinetry";
+        if (hi.cabinetry_catalog_id) {
+          const { data: cc } = await supabase
+            .from("cabinetry_catalog")
+            .select("product_name")
+            .eq("id", hi.cabinetry_catalog_id as string)
+            .maybeSingle();
+          if (cc?.product_name) productName = cc.product_name as string;
+        }
+        allLines.push(
+          ...priceCabinetry(
+            Number(hi.total_linear_feet),
+            Number(hi.price_per_lf_snapshot),
+            productName,
+          ),
+        );
+
+        // Backsplash-only takeoff for HDPE
+        if (bs) {
+          const bInput: JobInput = {
+            backsplash: {
+              type: bs.type as "A" | "B" | "C" | "D",
+              backsplashHeight: Number(bs.backsplash_height ?? 0),
+              totalWidth: Number(bs.total_width ?? 0),
+              grillWidth: Number(bs.grill_width ?? 0),
+              grillHeight: Number(bs.grill_height ?? 0),
+              ceilingHeight: Number(bs.ceiling_height ?? 0),
+            },
+          };
+          const bResult = calculateTakeoff(bInput);
+          if (bResult.backsplash) {
+            const { data: bsCat, error: bsErr } = await supabase
+              .from("backsplash_catalog")
+              .select("material, price_per_sf");
+            if (bsErr) throw new Error("backsplash_catalog read failed: " + bsErr.message);
+            const rate = (m: string) =>
+              Number((bsCat ?? []).find((r) => r.material === m)?.price_per_sf);
+            allLines.push(
+              ...priceBacksplash(
+                bResult.backsplash,
+                {
+                  tilePerSf: rate("tile"),
+                  granitePerSf: rate("granite"),
+                  stonePerSf: rate("stone"),
+                },
+                markups,
+              ),
+            );
+          }
+        }
+      } else {
+        // Framed: load all structure rows
+        const [{ data: cabs }, { data: backs }, { data: cols }, { data: mi }] = await Promise.all([
+          supabase
+            .from("job_cabinets")
+            .select("kind, height, depth, width, uprights, returns, width_count, linear_to_finish, corner_count")
+            .eq("job_id", jid)
+            .order("position"),
+          supabase
+            .from("job_backwalls")
+            .select("height, width, uprights, linear_to_finish, corner_count")
+            .eq("job_id", jid)
+            .order("position"),
+          supabase
+            .from("job_columns")
+            .select("height, support_bracket_length, support_bracket_count")
+            .eq("job_id", jid)
+            .order("position"),
+          supabase
+            .from("job_manual_inputs")
+            .select("schluter_sticks")
+            .eq("job_id", jid)
+            .maybeSingle(),
+        ]);
+
+        const input: JobInput = {
+          takeoffName: (job.takeoff_name as string) ?? est?.name ?? "Takeoff",
+          cabinets: ((cabs ?? []) as Array<Record<string, unknown>>).map((r) => ({
+            kind: r.kind as "2x2" | "2x3",
+            height: r.height == null ? undefined : Number(r.height),
+            depth: r.depth == null ? undefined : Number(r.depth),
+            width: r.width == null ? undefined : Number(r.width),
+            uprights: r.uprights == null ? undefined : Number(r.uprights),
+            returns: r.returns == null ? undefined : Number(r.returns),
+            widthCount: r.width_count == null ? undefined : Number(r.width_count),
+            linearToFinish: r.linear_to_finish == null ? undefined : Number(r.linear_to_finish),
+            cornerCount: r.corner_count == null ? undefined : Number(r.corner_count),
+          })),
+          backwalls: ((backs ?? []) as Array<Record<string, unknown>>).map((r) => ({
+            height: r.height == null ? undefined : Number(r.height),
+            width: r.width == null ? undefined : Number(r.width),
+            uprights: r.uprights == null ? undefined : Number(r.uprights),
+            linearToFinish: r.linear_to_finish == null ? undefined : Number(r.linear_to_finish),
+            cornerCount: r.corner_count == null ? undefined : Number(r.corner_count),
+          })),
+          columns: ((cols ?? []) as Array<Record<string, unknown>>).map((r) => ({
+            height: r.height == null ? undefined : Number(r.height),
+            supportBracketLength:
+              r.support_bracket_length == null ? undefined : Number(r.support_bracket_length),
+            supportBracketCount:
+              r.support_bracket_count == null ? undefined : Number(r.support_bracket_count),
+          })),
+          finishes: {
+            stone: !!job.finish_stone,
+            normalTile: !!job.finish_normal_tile,
+            largeFormatTile: !!job.finish_large_format_tile,
+          },
+          tileWastePct: job.tile_waste_pct == null ? undefined : Number(job.tile_waste_pct),
+          largeFormat: job.finish_large_format_tile
+            ? {
+                groutWidthIn:
+                  job.lf_grout_width_in == null ? undefined : Number(job.lf_grout_width_in),
+                tileWidthIn:
+                  job.lf_tile_width_in == null ? undefined : Number(job.lf_tile_width_in),
+                tileHeightIn:
+                  job.lf_tile_height_in == null ? undefined : Number(job.lf_tile_height_in),
+                wasteExtraPieces:
+                  job.lf_waste_extra_pieces == null
+                    ? undefined
+                    : Number(job.lf_waste_extra_pieces),
+              }
+            : undefined,
+          backsplash: bs
+            ? {
+                type: bs.type as "A" | "B" | "C" | "D",
+                backsplashHeight: bs.backsplash_height == null ? undefined : Number(bs.backsplash_height),
+                totalWidth: bs.total_width == null ? undefined : Number(bs.total_width),
+                grillWidth: bs.grill_width == null ? undefined : Number(bs.grill_width),
+                grillHeight: bs.grill_height == null ? undefined : Number(bs.grill_height),
+                ceilingHeight: bs.ceiling_height == null ? undefined : Number(bs.ceiling_height),
+              }
+            : undefined,
+          manual: mi?.schluter_sticks != null
+            ? { schluterSticks: Number(mi.schluter_sticks) }
+            : undefined,
+        };
+
+        const result = calculateTakeoff(input);
+
+        // Clean-core pricing
+        const { data: mats, error: matsErr } = await supabase
+          .from("materials")
+          .select("id, name")
+          .in("name", CLEAN_CORE_NAMES);
+        if (matsErr) throw new Error("materials read failed: " + matsErr.message);
+        if (!mats || mats.length === 0) throw new Error("No clean-core materials found.");
+
+        const matIds = mats.map((m) => m.id as string);
+        const { data: prc, error: prcErr } = await supabase
+          .from("material_prices")
+          .select("material_id, unit_cost")
+          .eq("is_current", true)
+          .in("material_id", matIds);
+        if (prcErr) throw prcErr;
+
+        const priceByMat = new Map<string, number>(
+          (prc ?? []).map((p) => [p.material_id as string, Number(p.unit_cost)]),
+        );
+        const prices: Record<string, number> = {};
+        for (const m of mats) {
+          idByName[m.name as string] = m.id as string;
+          const p = priceByMat.get(m.id as string);
+          if (p != null) prices[m.name as string] = p;
+        }
+        allLines.push(...priceLineItems(result, { prices, markups }).lines);
+
+        // Stone
+        if (result.stoneFlatsSf != null || result.stoneCorners != null) {
+          const { data: stoneCat, error: sErr } = await supabase
+            .from("stone_catalog")
+            .select("kind, price_per_sf, material_id");
+          if (sErr) throw sErr;
+          const flats = (stoneCat ?? []).find((s) => s.kind === "flats");
+          const corners = (stoneCat ?? []).find((s) => s.kind === "corners");
+          if (flats && corners) {
+            allLines.push(
+              ...priceStone(
+                result,
+                {
+                  flatsPricePerSf: Number(flats.price_per_sf),
+                  cornerPricePerSf: Number(corners.price_per_sf),
+                  cornerCoverageSf: STONE_CORNER_COVERAGE_SF,
+                },
+                markups,
+              ),
+            );
+            if (flats.material_id) idByName["Stone flats"] = flats.material_id as string;
+            if (corners.material_id) idByName["Stone corners"] = corners.material_id as string;
+          }
+        }
+
+        // Tile (finish)
+        if (result.normalTileSf != null || result.largeFormatTileSf != null) {
+          const { data: tileCat, error: tErr } = await supabase
+            .from("tile_catalog")
+            .select("tile_type, price_per_sf");
+          if (tErr) throw new Error("tile_catalog read failed: " + tErr.message);
+          const nt = tileCat?.find((t) => t.tile_type === "normal");
+          const lft = tileCat?.find((t) => t.tile_type === "large_format");
+          if (nt && lft) {
+            allLines.push(
+              ...priceTile(
+                result,
+                {
+                  normalPricePerSf: Number(nt.price_per_sf),
+                  largeFormatPricePerSf: Number(lft.price_per_sf),
+                },
+                markups,
+              ),
+            );
+          }
+        }
+
+        // Backsplash
+        if (result.backsplash) {
+          const { data: bsCat, error: bcErr } = await supabase
+            .from("backsplash_catalog")
+            .select("material, price_per_sf");
+          if (bcErr) throw new Error("backsplash_catalog read failed: " + bcErr.message);
+          const rate = (m: string) =>
+            Number((bsCat ?? []).find((r) => r.material === m)?.price_per_sf);
+          allLines.push(
+            ...priceBacksplash(
+              result.backsplash,
+              {
+                tilePerSf: rate("tile"),
+                granitePerSf: rate("granite"),
+                stonePerSf: rate("stone"),
+              },
+              markups,
+            ),
+          );
+        }
+
+        // Schluter
+        if (result.schluterSticks && prices["Schluter strip"] != null) {
+          allLines.push(
+            ...priceSchluter(result.schluterSticks, prices["Schluter strip"], markups),
+          );
+        }
+      }
+
+      // Upsert by calc_reference: match existing computed rows, update them; insert new; delete leftover
+      const { data: existing, error: exErr } = await supabase
+        .from("line_items")
+        .select("id, calc_reference")
+        .eq("job_id", jid)
+        .eq("line_source", "computed");
+      if (exErr) throw new Error("line_items read failed: " + exErr.message);
+
+      const existingByRef = new Map<string, string>();
+      const orphanIds: string[] = [];
+      for (const r of (existing ?? []) as { id: string; calc_reference: string | null }[]) {
+        if (r.calc_reference) existingByRef.set(r.calc_reference, r.id);
+        else orphanIds.push(r.id);
+      }
+
+      const newRefs = new Set(allLines.map((l) => l.calcReference));
+      const toDelete = [
+        ...orphanIds,
+        ...Array.from(existingByRef.entries())
+          .filter(([ref]) => !newRefs.has(ref))
+          .map(([, id]) => id),
+      ];
+
+      for (const line of allLines) {
+        const payload = {
+          job_id: jid,
+          line_source: "computed",
+          section: line.section,
+          sort_order: line.sortOrder,
+          description: line.description,
+          unit: line.unit,
+          quantity: line.quantity,
+          unit_cost: line.unitCost,
+          margin_pct: line.marginPct,
+          line_total: line.lineTotal,
+          computed_quantity: line.quantity,
+          computed_unit_cost: line.unitCost,
+          computed_margin_pct: line.marginPct,
+          calc_reference: line.calcReference,
+          material_id: idByName[line.materialName] ?? null,
+        };
+        const existingId = existingByRef.get(line.calcReference);
+        if (existingId) {
+          const { error: uErr } = await supabase
+            .from("line_items")
+            .update(payload)
+            .eq("id", existingId);
+          if (uErr) throw new Error("line_items update failed: " + uErr.message);
+        } else {
+          const { error: iErr } = await supabase.from("line_items").insert(payload);
+          if (iErr) throw new Error("line_items insert failed: " + iErr.message);
+        }
+      }
+      if (toDelete.length) {
+        const { error: dErr } = await supabase
+          .from("line_items")
+          .delete()
+          .in("id", toDelete);
+        if (dErr) throw new Error("line_items delete failed: " + dErr.message);
+      }
+
+      await loadLines(jid);
+    } catch (e) {
+      const err = e as { message?: string };
+      setError(err.message ?? "Compute failed");
+    } finally {
+      setBusy(false);
+      setLoaded(true);
+    }
+  }, [estimateId, loadLines]);
+
+  // Auto-compute on arrival
+  const didAutoRef = useRef(false);
+  useEffect(() => {
+    if (!estimateId) {
+      setLoaded(true);
+      return;
+    }
+    if (didAutoRef.current) return;
+    didAutoRef.current = true;
+    void compute();
+  }, [estimateId, compute]);
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, LineRow[]>();
+    for (const r of lines) {
+      const k = r.section || "other";
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(r);
+    }
+    for (const arr of map.values()) arr.sort((a, b) => a.sort_order - b.sort_order);
+    return Array.from(map.entries());
+  }, [lines]);
+
+  const grandTotal = useMemo(
+    () => lines.reduce((s, r) => s + (Number(r.line_total) || 0), 0),
+    [lines],
   );
+  const animatedTotal = useCountUp(grandTotal, 750);
+
+  if (!estimateId) {
+    return (
+      <section className="mx-auto max-w-2xl rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">
+        <h1 className="font-display font-bold text-[28px] text-[#111]">Review</h1>
+        <p className="mt-3 text-[14px] text-[var(--brand-muted)]">
+          Finish Setup first to review pricing.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header className="flex items-center justify-between">
+        <div className="space-y-1">
+          <h1 className="font-display font-bold text-[28px] text-[#111]">Review</h1>
+          <p className="text-[14px] text-[var(--brand-muted)]">
+            {jobType === "hdpe_composite"
+              ? "HDPE cabinetry — flat per-LF pricing, plus backsplash if configured."
+              : "Computed materials from Details inputs. Recompute after any change."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={compute}
+          disabled={busy}
+          className="inline-flex items-center gap-2 rounded-[4px] border-[1.5px] border-[#04bcbc] bg-transparent px-[20px] py-[11px] text-[13px] font-sans font-semibold uppercase tracking-[0.5px] text-[#111] hover:bg-[rgba(4,188,188,0.10)] disabled:opacity-50"
+        >
+          {busy ? "Computing…" : "Recompute"}
+        </button>
+      </header>
+
+      {error && (
+        <div className="rounded-[4px] border border-[#d64545]/40 bg-[#d64545]/10 px-4 py-3 text-[13px] text-[#a52a2a]">
+          {error}
+        </div>
+      )}
+
+      {!loaded ? (
+        <div className="text-center text-[var(--brand-muted)] py-10">Loading…</div>
+      ) : lines.length === 0 ? (
+        <div className="rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">
+          <p className="text-[14px] text-[var(--brand-muted)]">
+            No line items computed yet. Click Recompute.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {grouped.map(([section, rows]) => {
+            const subtotal = rows.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
+            return (
+              <section
+                key={section}
+                className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden"
+              >
+                <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
+                  {section}
+                </h2>
+                <table className="w-full text-[13px]">
+                  <thead>
+                    <tr className="bg-black text-white">
+                      <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Description
+                      </th>
+                      <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Qty
+                      </th>
+                      <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Unit
+                      </th>
+                      <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Unit cost
+                      </th>
+                      <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Margin
+                      </th>
+                      <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Line total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.id} className="border-t border-[var(--brand-border)]">
+                        <td className="px-4 py-2.5">{r.description}</td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                          {r.quantity}
+                        </td>
+                        <td className="px-4 py-2.5 text-[var(--brand-muted)]">{r.unit}</td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                          {fmtMoney(r.unit_cost)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                          {fmtPct(r.margin_pct)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                          {fmtMoney(r.line_total)}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg)]">
+                      <td colSpan={5} className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[var(--brand-muted)]">
+                        Section subtotal
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                        {fmtMoney(subtotal)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+            );
+          })}
+
+          {/* Grand total — the moment of impact */}
+          <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-8 shadow-[var(--shadow-card)] flex items-baseline justify-between">
+            <span className="font-sans font-semibold uppercase tracking-[0.08em] text-[13px] text-[var(--brand-muted)]">
+              Grand total
+            </span>
+            <span
+              className="font-display font-bold tabular-nums text-[#04bcbc]"
+              style={{ fontSize: "44px", lineHeight: 1 }}
+            >
+              {fmtMoney(animatedTotal)}
+            </span>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- count-up hook ----------
+function useCountUp(target: number, durationMs: number): number {
+  const [value, setValue] = useState(0);
+  const fromRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
+  useEffect(() => {
+    const from = fromRef.current;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      // easeOutCubic
+      const eased = 1 - Math.pow(1 - t, 3);
+      const v = from + (target - from) * eased;
+      setValue(v);
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        fromRef.current = target;
+        rafRef.current = null;
+      }
+    };
+    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    };
+  }, [target, durationMs]);
+  return value;
 }
