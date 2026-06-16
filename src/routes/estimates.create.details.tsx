@@ -1609,6 +1609,11 @@ function TradesCard({
   onElectricChange,
   onGasChange,
   onPlumbingChange,
+  electricAddons,
+  electricAddonsCatalog,
+  onAddElectricAddon,
+  onUpdateElectricAddonAmount,
+  onRemoveElectricAddon,
 }: {
   electric: ElectricState | null;
   gas: GasState | null;
@@ -1618,6 +1623,11 @@ function TradesCard({
   onElectricChange: (s: ElectricState | null) => void;
   onGasChange: (s: GasState | null) => void;
   onPlumbingChange: (s: PlumbingState | null) => void;
+  electricAddons: ElectricAddonRow[];
+  electricAddonsCatalog: ElectricAddonCatalog[];
+  onAddElectricAddon: (catalogId: string) => void;
+  onUpdateElectricAddonAmount: (rowId: string, v: number | null) => void;
+  onRemoveElectricAddon: (rowId: string) => void;
 }) {
   const filledFlags: boolean[] = [];
   if (electric) filledFlags.push(electric.amount !== "");
