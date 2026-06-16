@@ -134,6 +134,21 @@ type GasState = {
 };
 type PlumbingState = { amount: string; is_overridden: boolean };
 
+type ElectricAddonCatalog = {
+  id: string;
+  label: string;
+  default_amount: number;
+  unit: string | null;
+  is_active: boolean;
+};
+type ElectricAddonRow = {
+  id: string;
+  electric_addon_id: string;
+  label: string;
+  amount: string;
+  unit: string | null;
+};
+
 const PLUMBING_DEFAULT = 400;
 
 
@@ -178,6 +193,8 @@ function DetailsStep() {
   const [electric, setElectric] = useState<ElectricState | null>(null);
   const [gas, setGas] = useState<GasState | null>(null);
   const [plumbing, setPlumbing] = useState<PlumbingState | null>(null);
+  const [electricAddonsCatalog, setElectricAddonsCatalog] = useState<ElectricAddonCatalog[]>([]);
+  const [electricAddons, setElectricAddons] = useState<ElectricAddonRow[]>([]);
 
   useEffect(() => {
     if (!estimateId) {
@@ -424,6 +441,46 @@ function DetailsStep() {
             is_overridden: ovr,
           });
         }
+
+        // Electric add-ons — catalog + applied rows (only meaningful if electric in scope,
+        // but catalog load is cheap and harmless either way).
+        const [{ data: eAddCat, error: eACErr }, { data: eAddRows, error: eARErr }] =
+          await Promise.all([
+            supabase
+              .from("electric_addons")
+              .select("id, label, default_amount, unit, is_active")
+              .eq("is_active", true)
+              .order("label"),
+            supabase
+              .from("job_electric_addons")
+              .select("id, electric_addon_id, label, amount, unit")
+              .eq("job_id", jid)
+              .order("label"),
+          ]);
+        if (eACErr) throw new Error(eACErr.message);
+        if (eARErr) throw new Error(eARErr.message);
+        if (!cancelled) {
+          setElectricAddonsCatalog(
+            ((eAddCat ?? []) as Array<Record<string, unknown>>).map((r) => ({
+              id: r.id as string,
+              label: r.label as string,
+              default_amount: Number(r.default_amount ?? 0),
+              unit: (r.unit as string | null) ?? null,
+              is_active: !!r.is_active,
+            })),
+          );
+          setElectricAddons(
+            ((eAddRows ?? []) as Array<Record<string, unknown>>).map((r) => ({
+              id: r.id as string,
+              electric_addon_id: r.electric_addon_id as string,
+              label: r.label as string,
+              amount: r.amount == null ? "" : String(r.amount),
+              unit: (r.unit as string | null) ?? null,
+            })),
+          );
+        }
+
+
 
 
 
@@ -727,6 +784,72 @@ function DetailsStep() {
     return () => registerSaver(null);
   }, [registerSaver, save]);
 
+  // Electric add-ons — immediate persistence (insert/update/delete)
+  const addElectricAddon = useCallback(
+    async (catalogId: string) => {
+      if (!jobId) return;
+      const cat = electricAddonsCatalog.find((c) => c.id === catalogId);
+      if (!cat) return;
+      const payload = {
+        job_id: jobId,
+        electric_addon_id: cat.id,
+        label: cat.label,
+        amount: Number(cat.default_amount),
+        unit: cat.unit,
+      };
+      const { data, error: e } = await supabase
+        .from("job_electric_addons")
+        .insert(payload)
+        .select("id, electric_addon_id, label, amount, unit")
+        .single();
+      if (e) {
+        setError("Add add-on failed: " + e.message);
+        return;
+      }
+      setElectricAddons((prev) => [
+        ...prev,
+        {
+          id: data.id as string,
+          electric_addon_id: data.electric_addon_id as string,
+          label: data.label as string,
+          amount: data.amount == null ? "" : String(data.amount),
+          unit: (data.unit as string | null) ?? null,
+        },
+      ]);
+    },
+    [jobId, electricAddonsCatalog],
+  );
+
+  const updateElectricAddonAmount = useCallback(
+    async (rowId: string, v: number | null) => {
+      setElectricAddons((prev) =>
+        prev.map((r) =>
+          r.id === rowId ? { ...r, amount: v == null ? "" : String(v) } : r,
+        ),
+      );
+      const { error: e } = await supabase
+        .from("job_electric_addons")
+        .update({ amount: v })
+        .eq("id", rowId);
+      if (e) setError("Add-on amount update failed: " + e.message);
+    },
+    [],
+  );
+
+  const removeElectricAddon = useCallback(async (rowId: string) => {
+    const { error: e } = await supabase
+      .from("job_electric_addons")
+      .delete()
+      .eq("id", rowId);
+    if (e) {
+      setError("Remove add-on failed: " + e.message);
+      return;
+    }
+    setElectricAddons((prev) => prev.filter((r) => r.id !== rowId));
+  }, []);
+
+
+
   if (!loaded) {
     return <div className="text-center text-[var(--brand-muted)] py-10">Loading…</div>;
   }
@@ -855,6 +978,11 @@ function DetailsStep() {
                 onElectricChange={setElectric}
                 onGasChange={setGas}
                 onPlumbingChange={setPlumbing}
+                electricAddons={electricAddons}
+                electricAddonsCatalog={electricAddonsCatalog}
+                onAddElectricAddon={addElectricAddon}
+                onUpdateElectricAddonAmount={updateElectricAddonAmount}
+                onRemoveElectricAddon={removeElectricAddon}
               />
             </SectionGroup>
           )}
@@ -894,6 +1022,11 @@ function DetailsStep() {
                 onElectricChange={setElectric}
                 onGasChange={setGas}
                 onPlumbingChange={setPlumbing}
+                electricAddons={electricAddons}
+                electricAddonsCatalog={electricAddonsCatalog}
+                onAddElectricAddon={addElectricAddon}
+                onUpdateElectricAddonAmount={updateElectricAddonAmount}
+                onRemoveElectricAddon={removeElectricAddon}
               />
             </SectionGroup>
           )}
@@ -1476,6 +1609,11 @@ function TradesCard({
   onElectricChange,
   onGasChange,
   onPlumbingChange,
+  electricAddons,
+  electricAddonsCatalog,
+  onAddElectricAddon,
+  onUpdateElectricAddonAmount,
+  onRemoveElectricAddon,
 }: {
   electric: ElectricState | null;
   gas: GasState | null;
@@ -1485,6 +1623,11 @@ function TradesCard({
   onElectricChange: (s: ElectricState | null) => void;
   onGasChange: (s: GasState | null) => void;
   onPlumbingChange: (s: PlumbingState | null) => void;
+  electricAddons: ElectricAddonRow[];
+  electricAddonsCatalog: ElectricAddonCatalog[];
+  onAddElectricAddon: (catalogId: string) => void;
+  onUpdateElectricAddonAmount: (rowId: string, v: number | null) => void;
+  onRemoveElectricAddon: (rowId: string) => void;
 }) {
   const filledFlags: boolean[] = [];
   if (electric) filledFlags.push(electric.amount !== "");
@@ -1563,29 +1706,38 @@ function TradesCard({
     >
       <div className="space-y-6">
         {electric && (
-          <TradeBlock title="Electric">
-            <TradeTierSelect
-              label="Electric tier"
-              options={electricTiers.map((t) => ({
-                id: t.id,
-                label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
-              }))}
-              value={electric.electric_tier_id}
-              onChange={pickElectricTier}
+          <div className="space-y-3">
+            <TradeBlock title="Electric">
+              <TradeTierSelect
+                label="Electric tier"
+                options={electricTiers.map((t) => ({
+                  id: t.id,
+                  label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
+                }))}
+                value={electric.electric_tier_id}
+                onChange={pickElectricTier}
+              />
+              <FormulaNumberInput
+                label="Amount"
+                value={electric.amount === "" ? null : Number(electric.amount)}
+                opts={{ min: 0 }}
+                suffix="$"
+                onCommit={editElectricAmount}
+              />
+              <TradeResetRow
+                show={electric.is_overridden}
+                label="Reset to tier"
+                onClick={resetElectric}
+              />
+            </TradeBlock>
+            <ElectricAddonsArea
+              applied={electricAddons}
+              catalog={electricAddonsCatalog}
+              onAdd={onAddElectricAddon}
+              onUpdateAmount={onUpdateElectricAddonAmount}
+              onRemove={onRemoveElectricAddon}
             />
-            <FormulaNumberInput
-              label="Amount"
-              value={electric.amount === "" ? null : Number(electric.amount)}
-              opts={{ min: 0 }}
-              suffix="$"
-              onCommit={editElectricAmount}
-            />
-            <TradeResetRow
-              show={electric.is_overridden}
-              label="Reset to tier"
-              onClick={resetElectric}
-            />
-          </TradeBlock>
+          </div>
         )}
         {gas && (
           <TradeBlock title="Gas">
@@ -1698,6 +1850,107 @@ function TradeResetRow({
       >
         {label}
       </button>
+    </div>
+  );
+}
+
+function ElectricAddonsArea({
+  applied,
+  catalog,
+  onAdd,
+  onUpdateAmount,
+  onRemove,
+}: {
+  applied: ElectricAddonRow[];
+  catalog: ElectricAddonCatalog[];
+  onAdd: (catalogId: string) => void;
+  onUpdateAmount: (rowId: string, v: number | null) => void;
+  onRemove: (rowId: string) => void;
+}) {
+  const appliedIds = new Set(applied.map((r) => r.electric_addon_id));
+  const available = catalog.filter((c) => !appliedIds.has(c.id));
+  const disabled = available.length === 0;
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  return (
+    <div className="rounded-[4px] border border-[var(--brand-border)] bg-white p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h5 className="font-sans font-semibold uppercase tracking-[0.5px] text-[12px] text-[#5a6060]">
+          Electric add-ons
+        </h5>
+        <div className="relative">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setPickerOpen((o) => !o)}
+            className="h-8 px-3 rounded-[4px] border border-[var(--brand-border)] bg-white text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            + Add add-on
+          </button>
+          {pickerOpen && !disabled && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-1 z-10 min-w-[260px] rounded-[4px] border border-[var(--brand-border)] bg-white shadow-md"
+            >
+              {available.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setPickerOpen(false);
+                    onAdd(c.id);
+                  }}
+                  className="block w-full text-left px-3 py-2 text-[13px] hover:bg-[var(--brand-bg)]"
+                >
+                  {c.label} — ${Number(c.default_amount).toFixed(0)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      {applied.length === 0 ? (
+        <p className="text-[12px] text-[var(--brand-muted)] italic">
+          No add-ons yet.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {applied.map((r) => (
+            <li
+              key={r.id}
+              className="flex items-end gap-3 rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)]/30 p-3"
+            >
+              <div className="flex-1 min-w-0">
+                <div className="font-sans font-semibold text-[13px] text-[#111] truncate">
+                  {r.label}
+                </div>
+                {r.unit && (
+                  <div className="text-[11px] text-[var(--brand-muted)]">
+                    per {r.unit}
+                  </div>
+                )}
+              </div>
+              <div className="w-[140px]">
+                <FormulaNumberInput
+                  label="Amount"
+                  value={r.amount === "" ? null : Number(r.amount)}
+                  opts={{ min: 0 }}
+                  suffix="$"
+                  onCommit={(v) => onUpdateAmount(r.id, v)}
+                />
+              </div>
+              <button
+                type="button"
+                aria-label={`Remove ${r.label}`}
+                onClick={() => onRemove(r.id)}
+                className="h-9 w-9 shrink-0 rounded-[4px] border border-[var(--brand-border)] bg-white text-[16px] text-[var(--brand-muted)] hover:text-[#d64545]"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
