@@ -2862,3 +2862,63 @@ function JacketRowChip({
   );
 }
 
+
+function LaborCard({
+  value,
+  onChange,
+}: {
+  value: LaborState;
+  onChange: (p: Partial<LaborState>) => void;
+}) {
+  const complete =
+    value.labor_days !== "" &&
+    value.day_rate !== "" &&
+    value.difficulty_travel_adjustment !== "";
+  return (
+    <CardShell title="Labor" complete={complete}>
+      <div className="space-y-4">
+        <div className="max-w-xs">
+          <FormulaNumberInput
+            label="Labor days"
+            value={value.labor_days === "" ? null : Number(value.labor_days)}
+            opts={{ min: 0 }}
+            onCommit={(v) => onChange({ labor_days: v == null ? "" : String(v) })}
+          />
+          <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
+            Manual day count — your judgment.
+          </p>
+        </div>
+        <div className="max-w-xs">
+          <FormulaNumberInput
+            label="Day rate"
+            value={value.day_rate === "" ? null : Number(value.day_rate)}
+            opts={{ min: 0 }}
+            suffix="$"
+            onCommit={(v) => onChange({ day_rate: v == null ? "" : String(v) })}
+          />
+          <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
+            Crew cost per day — default $1,500 (2 lead guys), editable. Markup is applied on top.
+          </p>
+        </div>
+        <div className="max-w-xs">
+          <FormulaNumberInput
+            label="Difficulty / travel adjustment"
+            value={
+              value.difficulty_travel_adjustment === ""
+                ? null
+                : Number(value.difficulty_travel_adjustment)
+            }
+            opts={{}}
+            suffix="$"
+            onCommit={(v) =>
+              onChange({ difficulty_travel_adjustment: v == null ? "" : String(v) })
+            }
+          />
+          <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
+            Manual +/- dollars (difficult access, long travel, etc.). Applied flat — not marked up. Can be negative.
+          </p>
+        </div>
+      </div>
+    </CardShell>
+  );
+}
