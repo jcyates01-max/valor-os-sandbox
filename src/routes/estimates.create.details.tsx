@@ -944,11 +944,12 @@ function DetailsStep() {
   }, []);
 
   // Appliances — immediate persistence (insert/update/delete)
-  const addApplianceFromCatalog = useCallback(
-    async (catalogId: string) => {
-      if (!jobId) return;
-      const c = appliancesCatalog.find((x) => x.id === catalogId);
-      if (!c) return;
+  // Low-level insert from a catalog row, used by the normal add flow AND by
+  // the jacket auto-match / picker. Returns the inserted JobApplianceRow.
+  const insertApplianceFromCatalog = useCallback(
+    async (c: ApplianceCatalogRow, quantity: number): Promise<JobApplianceRow | null> => {
+      if (!jobId) return null;
+      const qty = Math.max(1, Math.floor(quantity || 1));
       const payload = {
         job_id: jobId,
         appliance_id: c.id,
@@ -959,7 +960,7 @@ function DetailsStep() {
         gas_type: c.gas_type,
         retail_price_map: c.retail_price_map,
         needs_plumbing: c.needs_plumbing,
-        quantity: 1,
+        quantity: qty,
       };
       const { data, error: e } = await supabase
         .from("job_appliances")
@@ -970,26 +971,75 @@ function DetailsStep() {
         .single();
       if (e) {
         setError("Add appliance failed: " + e.message);
-        return;
+        return null;
       }
-      setAppliances((prev) => [
-        ...prev,
-        {
-          id: data.id as string,
-          appliance_id: (data.appliance_id as string | null) ?? null,
-          category: (data.category as string | null) ?? null,
-          brand: (data.brand as string | null) ?? null,
-          item_name: (data.item_name as string) ?? "",
-          model_number: (data.model_number as string | null) ?? null,
-          gas_type: (data.gas_type as string | null) ?? null,
-          retail_price_map: Number(data.retail_price_map ?? 0),
-          needs_plumbing: !!data.needs_plumbing,
-          quantity: Number(data.quantity ?? 1),
-        },
-      ]);
+      const row: JobApplianceRow = {
+        id: data.id as string,
+        appliance_id: (data.appliance_id as string | null) ?? null,
+        category: (data.category as string | null) ?? null,
+        brand: (data.brand as string | null) ?? null,
+        item_name: (data.item_name as string) ?? "",
+        model_number: (data.model_number as string | null) ?? null,
+        gas_type: (data.gas_type as string | null) ?? null,
+        retail_price_map: Number(data.retail_price_map ?? 0),
+        needs_plumbing: !!data.needs_plumbing,
+        quantity: Number(data.quantity ?? 1),
+      };
+      setAppliances((prev) => [...prev, row]);
+      return row;
     },
-    [jobId, appliancesCatalog],
+    [jobId],
   );
+
+  const addApplianceFromCatalog = useCallback(
+    async (catalogId: string) => {
+      const c = appliancesCatalog.find((x) => x.id === catalogId);
+      if (!c) return;
+      const grillRow = await insertApplianceFromCatalog(c, 1);
+      if (!grillRow) return;
+
+      // Jacket trigger: HDPE only, gas grill/griddle categories with a gas_type.
+      if (jobType !== "hdpe_composite") return;
+      if (!isJacketTriggerCategory(grillRow.category) || !grillRow.gas_type) return;
+
+      const jacketPool: JacketProduct[] = appliancesCatalog
+        .filter((x) => x.category === "Insulating Jacket")
+        .map((x) => ({
+          id: x.id,
+          brand: x.brand,
+          itemName: x.item_name,
+          modelNumber: x.model_number,
+          retailPriceMap: x.retail_price_map,
+        }));
+      const ranking = rankJacketCandidates(
+        { brand: grillRow.brand, itemName: grillRow.item_name, modelNumber: grillRow.model_number },
+        jacketPool,
+      );
+
+      if (ranking.confident && ranking.ranked[0]) {
+        const topId = ranking.ranked[0].jacket.id;
+        const jacketCat = appliancesCatalog.find((x) => x.id === topId);
+        if (jacketCat) {
+          const jacketRow = await insertApplianceFromCatalog(jacketCat, grillRow.quantity);
+          if (jacketRow) {
+            setJacketMeta((m) => ({
+              ...m,
+              [jacketRow.id]: { autoMatched: true, ranking, grillRowId: grillRow.id },
+            }));
+          }
+        }
+      } else {
+        setJacketSuggestion({
+          grillRowId: grillRow.id,
+          grillName: grillRow.item_name,
+          brand: grillRow.brand ?? "",
+          ranking,
+        });
+      }
+    },
+    [appliancesCatalog, insertApplianceFromCatalog, jobType],
+  );
+
 
   const addCustomAppliance = useCallback(
     async (input: { category: string; item_name: string; retail_price_map: number; quantity: number }) => {
