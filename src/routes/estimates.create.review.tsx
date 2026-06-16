@@ -13,6 +13,7 @@ import {
   priceCountertop,
   priceTrades,
   priceAppliances,
+  priceLabor,
   type PricedLine,
   type TradeAllowanceInputs,
 } from "@/lib/pricing";
