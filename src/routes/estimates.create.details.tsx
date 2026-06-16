@@ -460,9 +460,20 @@ function DetailsStep() {
         if (bsErr) throw new Error("job_backsplashes update failed: " + bsErr.message);
       }
 
-      // Schluter — framed only; upsert manual inputs row, set only schluter_sticks
-      if (jobType === "framed_finished") {
-        const sticksNum = schluterSticks === "" ? null : parseInt(schluterSticks, 10);
+      // job_manual_inputs (1:1 with version) — upsert schluter + countertop dims
+      // together so we don't clobber sibling columns.
+      {
+        const numOrNull = (s: string) => (s === "" ? null : Number(s));
+        const sticksNum =
+          schluterSticks === "" ? null : parseInt(schluterSticks, 10);
+        const manualPatch: Record<string, number | null> = {
+          granite_tops_sf: numOrNull(manualCt.granite_tops_sf),
+          riser_width_in: numOrNull(manualCt.riser_width_in),
+          riser_height_in: numOrNull(manualCt.riser_height_in),
+        };
+        if (jobType === "framed_finished") {
+          manualPatch.schluter_sticks = sticksNum;
+        }
         const { data: miExisting } = await supabase
           .from("job_manual_inputs")
           .select("job_id")
@@ -471,14 +482,46 @@ function DetailsStep() {
         if (!miExisting) {
           const { error: e } = await supabase
             .from("job_manual_inputs")
-            .insert({ job_id: jobId, schluter_sticks: sticksNum });
+            .insert({ job_id: jobId, ...manualPatch });
           if (e) throw new Error("job_manual_inputs insert failed: " + e.message);
         } else {
           const { error: e } = await supabase
             .from("job_manual_inputs")
-            .update({ schluter_sticks: sticksNum })
+            .update(manualPatch)
             .eq("job_id", jobId);
           if (e) throw new Error("job_manual_inputs update failed: " + e.message);
+        }
+      }
+
+      // Countertop selection — frozen snapshot rate per version
+      if (ctSel && ctSel.countertop_level_id) {
+        const lvl = ctLevels.find((l) => l.id === ctSel.countertop_level_id);
+        const effectiveRate = lvl?.is_per_job_rate
+          ? ctSel.price_per_sf === ""
+            ? null
+            : Number(ctSel.price_per_sf)
+          : (lvl?.default_price_per_sf ?? null);
+        const payload = {
+          job_id: jobId,
+          countertop_level_id: ctSel.countertop_level_id,
+          price_per_sf: effectiveRate,
+        };
+        const { data: ctExisting } = await supabase
+          .from("job_countertop_selection")
+          .select("job_id")
+          .eq("job_id", jobId)
+          .maybeSingle();
+        if (!ctExisting) {
+          const { error: e } = await supabase
+            .from("job_countertop_selection")
+            .insert(payload);
+          if (e) throw new Error("job_countertop_selection insert failed: " + e.message);
+        } else {
+          const { error: e } = await supabase
+            .from("job_countertop_selection")
+            .update(payload)
+            .eq("job_id", jobId);
+          if (e) throw new Error("job_countertop_selection update failed: " + e.message);
         }
       }
 
@@ -488,7 +531,7 @@ function DetailsStep() {
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt]);
 
   useEffect(() => {
     registerSaver(save);
