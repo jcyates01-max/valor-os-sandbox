@@ -134,6 +134,21 @@ type GasState = {
 };
 type PlumbingState = { amount: string; is_overridden: boolean };
 
+type ElectricAddonCatalog = {
+  id: string;
+  label: string;
+  default_amount: number;
+  unit: string | null;
+  is_active: boolean;
+};
+type ElectricAddonRow = {
+  id: string;
+  electric_addon_id: string;
+  label: string;
+  amount: string;
+  unit: string | null;
+};
+
 const PLUMBING_DEFAULT = 400;
 
 
