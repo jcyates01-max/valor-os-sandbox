@@ -2426,6 +2426,62 @@ function AppliancesCard({
         ) : (
           <ul className="space-y-2">
             {applied.map((r) => {
+      <div className="space-y-4">
+        {/* Jacket suggestion prompt (not-confident) */}
+        {jacketSuggestion && (
+          <div className="rounded-[4px] border border-[#a52a2a]/30 bg-[#a52a2a]/5 p-3 space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="text-[13px] text-[#111]">
+                <span className="font-semibold">This gas grill needs an insulated jacket.</span>{" "}
+                <span className="text-[var(--brand-muted)]">
+                  Pick a match for {jacketSuggestion.grillName}.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onDismissJacketSuggestion}
+                className="text-[11px] uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+              >
+                Skip
+              </button>
+            </div>
+            {jacketSuggestion.ranking.ranked.length === 0 ? (
+              <p className="text-[12px] text-[var(--brand-muted)] italic">
+                No same-brand jackets found. Add one from the catalog below or skip.
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {jacketSuggestion.ranking.ranked.map((entry, idx) => (
+                  <li key={entry.jacket.id} className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onPickJacketSuggestion(entry.jacket.id)}
+                      className={
+                        "flex-1 text-left px-3 py-1.5 rounded-[4px] border text-[13px] " +
+                        (idx === 0
+                          ? "border-[#a52a2a]/50 bg-white font-semibold"
+                          : "border-[var(--brand-border)] bg-white")
+                      }
+                    >
+                      {entry.jacket.itemName}
+                      {entry.jacket.modelNumber ? ` · ${entry.jacket.modelNumber}` : ""}
+                      {idx === 0 ? " · best guess" : ""}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {/* Applied list */}
+        {applied.length === 0 ? (
+          <p className="text-[12px] text-[var(--brand-muted)] italic">
+            No appliances added yet.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {applied.map((r) => {
               const disc = r.brand ? brandMarkups[r.brand] : undefined;
               const profitCaption =
                 r.brand == null
