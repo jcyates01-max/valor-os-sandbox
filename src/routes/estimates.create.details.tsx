@@ -442,6 +442,46 @@ function DetailsStep() {
           });
         }
 
+        // Electric add-ons — catalog + applied rows (only meaningful if electric in scope,
+        // but catalog load is cheap and harmless either way).
+        const [{ data: eAddCat, error: eACErr }, { data: eAddRows, error: eARErr }] =
+          await Promise.all([
+            supabase
+              .from("electric_addons")
+              .select("id, label, default_amount, unit, is_active")
+              .eq("is_active", true)
+              .order("label"),
+            supabase
+              .from("job_electric_addons")
+              .select("id, electric_addon_id, label, amount, unit")
+              .eq("job_id", jid)
+              .order("label"),
+          ]);
+        if (eACErr) throw new Error(eACErr.message);
+        if (eARErr) throw new Error(eARErr.message);
+        if (!cancelled) {
+          setElectricAddonsCatalog(
+            ((eAddCat ?? []) as Array<Record<string, unknown>>).map((r) => ({
+              id: r.id as string,
+              label: r.label as string,
+              default_amount: Number(r.default_amount ?? 0),
+              unit: (r.unit as string | null) ?? null,
+              is_active: !!r.is_active,
+            })),
+          );
+          setElectricAddons(
+            ((eAddRows ?? []) as Array<Record<string, unknown>>).map((r) => ({
+              id: r.id as string,
+              electric_addon_id: r.electric_addon_id as string,
+              label: r.label as string,
+              amount: r.amount == null ? "" : String(r.amount),
+              unit: (r.unit as string | null) ?? null,
+            })),
+          );
+        }
+
+
+
 
 
 
