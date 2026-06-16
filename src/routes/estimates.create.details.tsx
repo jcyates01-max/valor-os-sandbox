@@ -1425,6 +1425,10 @@ function DetailsStep() {
               onSwapJacket={swapJacket}
             />
           </SectionGroup>
+          <SectionGroup title="Labor">
+            <LaborCard value={labor} onChange={(p) => setLabor((l) => ({ ...l, ...p }))} />
+          </SectionGroup>
+
 
         </>
       ) : (
