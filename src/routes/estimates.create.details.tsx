@@ -784,6 +784,72 @@ function DetailsStep() {
     return () => registerSaver(null);
   }, [registerSaver, save]);
 
+  // Electric add-ons — immediate persistence (insert/update/delete)
+  const addElectricAddon = useCallback(
+    async (catalogId: string) => {
+      if (!jobId) return;
+      const cat = electricAddonsCatalog.find((c) => c.id === catalogId);
+      if (!cat) return;
+      const payload = {
+        job_id: jobId,
+        electric_addon_id: cat.id,
+        label: cat.label,
+        amount: Number(cat.default_amount),
+        unit: cat.unit,
+      };
+      const { data, error: e } = await supabase
+        .from("job_electric_addons")
+        .insert(payload)
+        .select("id, electric_addon_id, label, amount, unit")
+        .single();
+      if (e) {
+        setError("Add add-on failed: " + e.message);
+        return;
+      }
+      setElectricAddons((prev) => [
+        ...prev,
+        {
+          id: data.id as string,
+          electric_addon_id: data.electric_addon_id as string,
+          label: data.label as string,
+          amount: data.amount == null ? "" : String(data.amount),
+          unit: (data.unit as string | null) ?? null,
+        },
+      ]);
+    },
+    [jobId, electricAddonsCatalog],
+  );
+
+  const updateElectricAddonAmount = useCallback(
+    async (rowId: string, v: number | null) => {
+      setElectricAddons((prev) =>
+        prev.map((r) =>
+          r.id === rowId ? { ...r, amount: v == null ? "" : String(v) } : r,
+        ),
+      );
+      const { error: e } = await supabase
+        .from("job_electric_addons")
+        .update({ amount: v })
+        .eq("id", rowId);
+      if (e) setError("Add-on amount update failed: " + e.message);
+    },
+    [],
+  );
+
+  const removeElectricAddon = useCallback(async (rowId: string) => {
+    const { error: e } = await supabase
+      .from("job_electric_addons")
+      .delete()
+      .eq("id", rowId);
+    if (e) {
+      setError("Remove add-on failed: " + e.message);
+      return;
+    }
+    setElectricAddons((prev) => prev.filter((r) => r.id !== rowId));
+  }, []);
+
+
+
   if (!loaded) {
     return <div className="text-center text-[var(--brand-muted)] py-10">Loading…</div>;
   }
