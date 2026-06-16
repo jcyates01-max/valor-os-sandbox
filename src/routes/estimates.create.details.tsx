@@ -111,6 +111,33 @@ const EMPTY_MANUAL_CT: ManualCountertop = {
   riser_height_in: "",
 };
 
+type ElectricTier = { id: string; label: string; sort_order: number; default_amount: number };
+type GasTier = {
+  id: string;
+  label: string;
+  sort_order: number;
+  default_amount: number;
+  trip_count: number | null;
+};
+type ElectricState = {
+  electric_tier_id: string | null;
+  tier_default_amount: number | null;
+  amount: string;
+  is_overridden: boolean;
+};
+type GasState = {
+  gas_tier_id: string | null;
+  tier_default_amount: number | null;
+  tier_trip_count: number | null;
+  amount: string;
+  is_overridden: boolean;
+};
+type PlumbingState = { amount: string; is_overridden: boolean };
+
+const PLUMBING_DEFAULT = 400;
+
+
+
 
 function DetailsStep() {
   const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
