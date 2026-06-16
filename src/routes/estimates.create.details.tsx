@@ -1466,3 +1466,238 @@ function CountertopCard({
     </CardShell>
   );
 }
+
+function TradesCard({
+  electric,
+  gas,
+  plumbing,
+  electricTiers,
+  gasTiers,
+  onElectricChange,
+  onGasChange,
+  onPlumbingChange,
+}: {
+  electric: ElectricState | null;
+  gas: GasState | null;
+  plumbing: PlumbingState | null;
+  electricTiers: ElectricTier[];
+  gasTiers: GasTier[];
+  onElectricChange: (s: ElectricState | null) => void;
+  onGasChange: (s: GasState | null) => void;
+  onPlumbingChange: (s: PlumbingState | null) => void;
+}) {
+  const filledFlags: boolean[] = [];
+  if (electric) filledFlags.push(electric.amount !== "");
+  if (gas) filledFlags.push(gas.amount !== "");
+  if (plumbing) filledFlags.push(plumbing.amount !== "");
+  const complete = filledFlags.length > 0 && filledFlags.every(Boolean);
+
+  const pickElectricTier = (tid: string) => {
+    if (!electric) return;
+    const t = electricTiers.find((x) => x.id === tid);
+    if (!t) return;
+    onElectricChange({
+      electric_tier_id: t.id,
+      tier_default_amount: Number(t.default_amount),
+      amount: String(Number(t.default_amount)),
+      is_overridden: false,
+    });
+  };
+  const editElectricAmount = (v: number | null) => {
+    if (!electric) return;
+    onElectricChange({
+      ...electric,
+      amount: v == null ? "" : String(v),
+      is_overridden: true,
+    });
+  };
+  const resetElectric = () => {
+    if (!electric) return;
+    const def = electric.tier_default_amount ?? 0;
+    onElectricChange({ ...electric, amount: String(def), is_overridden: false });
+  };
+
+  const pickGasTier = (tid: string) => {
+    if (!gas) return;
+    const t = gasTiers.find((x) => x.id === tid);
+    if (!t) return;
+    onGasChange({
+      gas_tier_id: t.id,
+      tier_default_amount: Number(t.default_amount),
+      tier_trip_count: t.trip_count,
+      amount: String(Number(t.default_amount)),
+      is_overridden: false,
+    });
+  };
+  const editGasAmount = (v: number | null) => {
+    if (!gas) return;
+    onGasChange({
+      ...gas,
+      amount: v == null ? "" : String(v),
+      is_overridden: true,
+    });
+  };
+  const resetGas = () => {
+    if (!gas) return;
+    const def = gas.tier_default_amount ?? 0;
+    onGasChange({ ...gas, amount: String(def), is_overridden: false });
+  };
+
+  const editPlumbingAmount = (v: number | null) => {
+    if (!plumbing) return;
+    onPlumbingChange({
+      amount: v == null ? "" : String(v),
+      is_overridden: true,
+    });
+  };
+  const resetPlumbing = () => {
+    if (!plumbing) return;
+    onPlumbingChange({ amount: String(PLUMBING_DEFAULT), is_overridden: false });
+  };
+
+  return (
+    <CardShell
+      title="Trades"
+      note="To add or remove a trade, toggle it in Setup."
+      complete={complete}
+    >
+      <div className="space-y-6">
+        {electric && (
+          <TradeBlock title="Electric">
+            <TradeTierSelect
+              label="Electric tier"
+              options={electricTiers.map((t) => ({
+                id: t.id,
+                label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
+              }))}
+              value={electric.electric_tier_id}
+              onChange={pickElectricTier}
+            />
+            <FormulaNumberInput
+              label="Amount"
+              value={electric.amount === "" ? null : Number(electric.amount)}
+              opts={{ min: 0 }}
+              suffix="$"
+              onCommit={editElectricAmount}
+            />
+            <TradeResetRow
+              show={electric.is_overridden}
+              label="Reset to tier"
+              onClick={resetElectric}
+            />
+          </TradeBlock>
+        )}
+        {gas && (
+          <TradeBlock title="Gas">
+            <TradeTierSelect
+              label="Gas tier"
+              options={gasTiers.map((t) => ({
+                id: t.id,
+                label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
+              }))}
+              value={gas.gas_tier_id}
+              onChange={pickGasTier}
+            />
+            <FormulaNumberInput
+              label="Amount"
+              value={gas.amount === "" ? null : Number(gas.amount)}
+              opts={{ min: 0 }}
+              suffix="$"
+              onCommit={editGasAmount}
+            />
+            <div className="flex flex-col gap-1.5">
+              <Label>Trips (from tier)</Label>
+              <div className="h-9 flex items-center rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)] px-3 text-[14px] font-mono tabular-nums text-[var(--brand-muted)]">
+                {gas.tier_trip_count == null ? "—" : gas.tier_trip_count}
+              </div>
+            </div>
+            <TradeResetRow
+              show={gas.is_overridden}
+              label="Reset to tier"
+              onClick={resetGas}
+            />
+          </TradeBlock>
+        )}
+        {plumbing && (
+          <TradeBlock title="Plumbing">
+            <FormulaNumberInput
+              label="Amount"
+              value={plumbing.amount === "" ? null : Number(plumbing.amount)}
+              opts={{ min: 0 }}
+              suffix="$"
+              onCommit={editPlumbingAmount}
+            />
+            <TradeResetRow
+              show={plumbing.is_overridden || Number(plumbing.amount) !== PLUMBING_DEFAULT}
+              label={`Reset to $${PLUMBING_DEFAULT}`}
+              onClick={resetPlumbing}
+            />
+          </TradeBlock>
+        )}
+      </div>
+    </CardShell>
+  );
+}
+
+function TradeBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)]/30 p-4">
+      <h4 className="font-display font-bold text-[14px] text-[#111] mb-3">{title}</h4>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function TradeTierSelect({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { id: string; label: string }[];
+  value: string | null;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      <select
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+      >
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function TradeResetRow({
+  show,
+  label,
+  onClick,
+}: {
+  show: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  if (!show) return <div />;
+  return (
+    <div className="flex items-end">
+      <button
+        type="button"
+        onClick={onClick}
+        className="h-9 px-3 rounded-[4px] border border-[var(--brand-border)] bg-white text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+      >
+        {label}
+      </button>
+    </div>
+  );
+}
