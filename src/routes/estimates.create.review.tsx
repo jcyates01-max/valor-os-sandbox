@@ -512,6 +512,60 @@ function ReviewStep() {
   );
   const animatedTotal = useCountUp(grandTotal, 750);
 
+  const commitEdit = useCallback(
+    async (row: LineRow, field: "quantity" | "unit_cost", next: number | null) => {
+      const v = next == null ? 0 : Number(next);
+      const q = field === "quantity" ? v : Number(row.quantity) || 0;
+      const uc = field === "unit_cost" ? v : Number(row.unit_cost) || 0;
+      const mp = Number(row.margin_pct) || 0;
+      const lt = computeLineTotal(q, uc, mp);
+      setLines((prev) =>
+        prev.map((r) =>
+          r.id === row.id
+            ? { ...r, [field]: v, line_total: lt, is_overridden: true }
+            : r,
+        ),
+      );
+      const patch: Record<string, number | boolean> = {
+        [field]: v,
+        line_total: lt,
+        is_overridden: true,
+      };
+      const { error: uErr } = await supabase
+        .from("line_items")
+        .update(patch)
+        .eq("id", row.id);
+      if (uErr) setError("Save failed: " + uErr.message);
+    },
+    [],
+  );
+
+  const resetRow = useCallback(async (row: LineRow) => {
+    const q = Number(row.computed_quantity ?? row.quantity) || 0;
+    const uc = Number(row.computed_unit_cost ?? row.unit_cost) || 0;
+    const mp = Number(row.computed_margin_pct ?? row.margin_pct) || 0;
+    const lt = computeLineTotal(q, uc, mp);
+    setLines((prev) =>
+      prev.map((r) =>
+        r.id === row.id
+          ? { ...r, quantity: q, unit_cost: uc, margin_pct: mp, line_total: lt, is_overridden: false }
+          : r,
+      ),
+    );
+    const { error: uErr } = await supabase
+      .from("line_items")
+      .update({
+        quantity: q,
+        unit_cost: uc,
+        margin_pct: mp,
+        line_total: lt,
+        is_overridden: false,
+      })
+      .eq("id", row.id);
+    if (uErr) setError("Reset failed: " + uErr.message);
+  }, []);
+
+
   if (!estimateId) {
     return (
       <section className="mx-auto max-w-2xl rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">
