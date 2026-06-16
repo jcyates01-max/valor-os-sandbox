@@ -242,11 +242,14 @@ function SetupStep() {
 
       // 3) Structure rows — framed only; on HDPE, purge
       if (jobType === "hdpe_composite") {
-        await Promise.all([
+        const results = await Promise.all([
           supabase.from("job_cabinets").delete().eq("job_id", jobId),
           supabase.from("job_backwalls").delete().eq("job_id", jobId),
           supabase.from("job_columns").delete().eq("job_id", jobId),
         ]);
+        for (const r of results) {
+          if (r.error) throw new Error("HDPE purge failed: " + r.error.message);
+        }
       } else {
         await reconcileCabinets(jobId, c22, c23);
         await reconcileSimple("job_backwalls", jobId, bw);
@@ -261,7 +264,11 @@ function SetupStep() {
         .maybeSingle();
       if (backsplashType === "none") {
         if (existingBs) {
-          await supabase.from("job_backsplashes").delete().eq("job_id", jobId);
+          const { error: bDelErr } = await supabase
+            .from("job_backsplashes")
+            .delete()
+            .eq("job_id", jobId);
+          if (bDelErr) throw new Error("job_backsplashes delete failed: " + bDelErr.message);
         }
       } else {
         if (!existingBs) {
@@ -286,8 +293,11 @@ function SetupStep() {
       return true;
     } catch (e) {
       const err = e as { message?: string };
-      setError(err?.message ?? "Save failed");
-      return false;
+      const msg = err?.message ?? "Save failed";
+      setError(msg);
+      // Re-throw so the layout's catch surfaces the real error as a toast
+      // and navigation cannot proceed past a failed save.
+      throw e instanceof Error ? e : new Error(msg);
     }
   }, [
     appliancesText, backsplashType, bw, c22, c23, cols, customerId, electric,
