@@ -802,6 +802,11 @@ function ReviewStep() {
                   <tbody>
                     {rows.map((r) => {
                       const isInt = DISCRETE_UNITS.has(r.unit);
+                      const allowNeg = r.calc_reference === "labor:adjustment";
+                      const qtyOpts = allowNeg
+                        ? (isInt ? { integer: true } : {})
+                        : (isInt ? { integer: true, min: 0 } : { min: 0 });
+                      const ucOpts = allowNeg ? {} : { min: 0 };
                       const overridden = !!r.is_overridden;
                       const computedQtyDiffers =
                         overridden &&
