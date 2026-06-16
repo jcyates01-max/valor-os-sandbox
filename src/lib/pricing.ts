@@ -401,3 +401,80 @@ export function priceCabinetry(
     lineTotal: round2(lf * pricePerLf),
   }];
 }
+
+// =============================================================================
+// COUNTERTOP (special case #5) — per-SF, all-in SELL rate, NO markup.
+// -----------------------------------------------------------------------------
+// The countertop $/SF in countertop_levels is the owner's ALL-IN quote (includes
+// fabrication + installation per schema §countertop_levels), so — like cabinetry —
+// NO markup is applied (marginPct = 0). The effective rate is the frozen
+// job_countertop_selection.price_per_sf (a catalog default for fixed levels, or the
+// owner-entered rate for per-job-rate levels like Exotic); this function is
+// rate-agnostic and just multiplies.
+//
+// TWO LINES, matching the schema's calc_reference convention:
+//   countertop:tops   = graniteTopsSf  × rate
+//   countertop:riser  = graniteRiserSf × rate
+// (Same stone, same $/SF for both faces.) Each present only when its SF > 0.
+//
+// *** GRANITE DOUBLE-COUNT (enforced by construction) ***
+// CountertopTakeoff deliberately exposes ONLY graniteTopsSf + graniteRiserSf — NOT
+// totalGraniteSf — because the engine folds backsplash granite (types A & D) into
+// totalGraniteSf and priceBacksplash already owns those lines. Pricing tops + riser
+// (never the total) is the only correct input, so the type makes the wrong field
+// unpassable. (See the backsplash note above + PROJECT_STATE §9A.)
+//
+// No material_id: countertop is in countertop_levels, not `materials` (line = null),
+// exactly like cabinetry. show_price defaults TRUE for countertop lines — that is an
+// app-layer insert rule (calc_reference like 'countertop:%'), not this function's job.
+// =============================================================================
+
+/** Engine countertop SF outputs. ONLY tops + riser — never totalGraniteSf. */
+export interface CountertopTakeoff {
+  graniteTopsSf?: number;    // engine result.graniteTopsSf (manual SF of tops)
+  graniteRiserSf?: number;   // engine result.graniteRiserSf (computed from riser dims)
+}
+
+/** Price the countertop. Returns 0–2 lines (tops, riser). NO markup (all-in sell). */
+export function priceCountertop(
+  takeoff: CountertopTakeoff,
+  pricePerSf: number,        // job_countertop_selection.price_per_sf (frozen all-in rate)
+  typeLabel: string,         // e.g. 'Granite' | 'Quartzite' (countertop_levels.countertop_type)
+  levelLabel: string,        // e.g. 'Level 3' (countertop_levels.label)
+): PricedLine[] {
+  const lines: PricedLine[] = [];
+
+  const topsSf = takeoff.graniteTopsSf ?? 0;
+  if (topsSf > 0) {
+    lines.push({
+      calcReference: "countertop:tops",
+      materialName: typeLabel,                                   // label only; no materials row
+      description: `${typeLabel} countertop tops — ${levelLabel}`,
+      section: "materials",
+      sortOrder: 10,
+      unit: "sf",
+      quantity: topsSf,
+      unitCost: pricePerSf,
+      marginPct: 0,                                              // all-in sell rate — no markup
+      lineTotal: round2(topsSf * pricePerSf),
+    });
+  }
+
+  const riserSf = takeoff.graniteRiserSf ?? 0;
+  if (riserSf > 0) {
+    lines.push({
+      calcReference: "countertop:riser",
+      materialName: typeLabel,
+      description: `${typeLabel} countertop riser — ${levelLabel}`,
+      section: "materials",
+      sortOrder: 11,
+      unit: "sf",
+      quantity: riserSf,
+      unitCost: pricePerSf,
+      marginPct: 0,
+      lineTotal: round2(riserSf * pricePerSf),
+    });
+  }
+
+  return lines;
+}
