@@ -103,7 +103,7 @@ function ReviewStep() {
     const { data, error: e } = await supabase
       .from("line_items")
       .select(
-        "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct",
+        "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source",
       )
       .eq("job_id", jid)
       .order("section")
