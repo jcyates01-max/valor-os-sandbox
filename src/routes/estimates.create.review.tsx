@@ -12,6 +12,8 @@ import {
   priceCabinetry,
   type PricedLine,
 } from "@/lib/pricing";
+import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
+
 
 export const Route = createFileRoute("/estimates/create/review")({
   component: ReviewStep,
