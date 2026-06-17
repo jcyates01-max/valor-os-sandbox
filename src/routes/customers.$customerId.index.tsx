@@ -182,7 +182,24 @@ function CustomerOverview() {
         </dl>
       </section>
 
+      <section className="mt-6 space-y-3 rounded-md border border-dashed border-border bg-muted/30 p-5">
+        <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
+          Customer Story
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          A summary of this customer's emails and notes will appear here once the Email Engine is connected.
+        </p>
+        <Link
+          to="/customers/$customerId/notes"
+          params={{ customerId }}
+          className="inline-block text-sm font-medium text-primary hover:underline"
+        >
+          View notes & activity →
+        </Link>
+      </section>
+
       <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
+
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
             Estimates
