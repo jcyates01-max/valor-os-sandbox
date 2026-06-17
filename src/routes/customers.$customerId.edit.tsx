@@ -23,7 +23,6 @@ type Customer = {
   city: string | null;
   state: string | null;
   postal_code: string | null;
-  notes: string | null;
 };
 
 const emptyForm = {
@@ -36,7 +35,6 @@ const emptyForm = {
   city: "",
   state: "",
   postal_code: "",
-  notes: "",
 };
 
 function EditCustomer() {
