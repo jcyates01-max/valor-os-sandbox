@@ -43,7 +43,7 @@ function CustomerOverview() {
       const { data, error } = await supabase
         .from("customers")
         .select(
-          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code",
+          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code, estimates(status)",
         )
         .eq("id", customerId)
         .maybeSingle();
