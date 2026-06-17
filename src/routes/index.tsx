@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
+import { deriveCustomerStage } from "@/lib/customer-stage";
+import { StagePill } from "@/components/valor/StagePill";
 
 export const Route = createFileRoute("/")({
   head: () => ({
