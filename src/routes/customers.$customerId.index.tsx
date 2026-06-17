@@ -176,6 +176,58 @@ function CustomerOverview() {
           />
         </dl>
       </section>
+
+      <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
+            Estimates
+          </h2>
+          <Link
+            to="/estimates/create/setup"
+            search={{ customerId } as never}
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New estimate for this customer
+          </Link>
+        </div>
+
+        {!sortedEstimates || sortedEstimates.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            No estimates yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {sortedEstimates.map((e) => {
+              const total = estimateGrandTotal(e);
+              const jobTypeLabel = e.job_type
+                ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
+                : "—";
+              return (
+                <li key={e.id} className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto]">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-foreground">
+                      {e.name ?? "Untitled estimate"}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span>{jobTypeLabel}</span>
+                      <span>•</span>
+                      <span>{estimateStatusLabel(e.status)}</span>
+                      <span>•</span>
+                      <span>Created {fmtDate(e.created_at)}</span>
+                      <span>•</span>
+                      <span>Updated {fmtDate(e.updated_at)}</span>
+                    </div>
+                  </div>
+                  <div className="text-right text-sm font-semibold tabular-nums text-foreground sm:self-center">
+                    {total == null ? "—" : usd.format(total)}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }
