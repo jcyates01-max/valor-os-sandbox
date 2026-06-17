@@ -4,7 +4,7 @@ import { Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 
-export const Route = createFileRoute("/customers/$customerId")({
+export const Route = createFileRoute("/customers/$customerId/")({
   head: () => ({ meta: [{ title: "Customer — Valor Estimator" }] }),
   component: () => (
     <AuthGate>
