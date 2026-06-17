@@ -75,6 +75,7 @@ function SetupStep() {
   const [c23, setC23] = useState(0);
   const [bw, setBw] = useState(0);
   const [cols, setCols] = useState(0);
+  const [marginOverridePct, setMarginOverridePct] = useState<string>("");
 
   // Load customers + (if resuming) the estimate snapshot
   useEffect(() => {
@@ -107,12 +108,14 @@ function SetupStep() {
           // current job
           const { data: job } = await supabase
             .from("jobs")
-            .select("id")
+            .select("id, markup_override_pct")
             .eq("estimate_id", estimateId)
             .eq("is_current_version", true)
             .maybeSingle();
           if (job?.id) {
             const jobId = job.id as string;
+            const mo = (job as { markup_override_pct: number | null }).markup_override_pct;
+            setMarginOverridePct(mo == null ? "" : String(Math.round(Number(mo) * 10000) / 100));
             const [{ data: cabs }, { data: backs }, { data: clmns }, { data: bsRow }, { data: gasRow }, { data: elecRow }, { data: plumbRow }] =
               await Promise.all([
                 supabase.from("job_cabinets").select("kind").eq("job_id", jobId),
@@ -220,6 +223,17 @@ function SetupStep() {
         .maybeSingle();
       if (jobReadErr) throw new Error("jobs read failed: " + jobReadErr.message);
 
+      // Parse margin override: percent input → decimal fraction, blank → null
+      let markupOverride: number | null = null;
+      const moTrim = marginOverridePct.trim();
+      if (moTrim !== "") {
+        const n = Number(moTrim);
+        if (!Number.isFinite(n)) {
+          throw new Error("Margin override must be a number (percent, e.g. 25).");
+        }
+        markupOverride = n / 100;
+      }
+
       let jobId: string;
       if (!existingJob) {
         const { data: j, error: jErr } = await supabase
@@ -229,6 +243,7 @@ function SetupStep() {
             version_number: 1,
             is_current_version: true,
             takeoff_name: trimmedName,
+            markup_override_pct: markupOverride,
           })
           .select("id")
           .single();
@@ -238,7 +253,7 @@ function SetupStep() {
         jobId = existingJob.id as string;
         const { error: jUErr } = await supabase
           .from("jobs")
-          .update({ takeoff_name: trimmedName })
+          .update({ takeoff_name: trimmedName, markup_override_pct: markupOverride })
           .eq("id", jobId);
         if (jUErr) throw new Error("jobs update failed: " + jUErr.message);
       }
@@ -304,7 +319,7 @@ function SetupStep() {
     }
   }, [
     appliancesText, backsplashType, bw, c22, c23, cols, customerId, electric,
-    estimateId, gas, homeModel, jobType, name, plumbing, setEstimateId,
+    estimateId, gas, homeModel, jobType, marginOverridePct, name, plumbing, setEstimateId,
   ]);
 
   // Register saver with layout footer
@@ -370,6 +385,8 @@ function SetupStep() {
           </select>
         </FieldRow>
 
+
+
         <FieldRow>
           <FieldLabel required>Estimate name</FieldLabel>
           <input
@@ -380,6 +397,22 @@ function SetupStep() {
           />
         </FieldRow>
 
+        <FieldRow>
+          <FieldLabel>Margin override</FieldLabel>
+          <div className="relative">
+            <input
+              inputMode="decimal"
+              value={marginOverridePct}
+              onChange={(e) => setMarginOverridePct(e.target.value)}
+              placeholder=""
+              className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 pr-8 text-[14px]"
+            />
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--brand-muted)]">%</span>
+          </div>
+          <Helper>
+            Optional. Leave blank to use standard per-category margins. Enter a percent to override the margin on every line of this estimate (e.g. 25 = 25%). Carries forward to new versions.
+          </Helper>
+        </FieldRow>
 
         <FieldRow>
           <FieldLabel>Home model</FieldLabel>

@@ -130,7 +130,7 @@ function ReviewStep() {
       const { data: job, error: jErr } = await supabase
         .from("jobs")
         .select(
-          "id, takeoff_name, finish_stone, finish_normal_tile, finish_large_format_tile, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces",
+          "id, takeoff_name, finish_stone, finish_normal_tile, finish_large_format_tile, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces, markup_override_pct",
         )
         .eq("estimate_id", estimateId)
         .eq("is_current_version", true)
@@ -139,6 +139,7 @@ function ReviewStep() {
       if (!job) throw new Error("No current job version found. Finish Setup first.");
       const jid = job.id as string;
       setJobId(jid);
+      const jobMarkupOverride = (job as { markup_override_pct: number | null }).markup_override_pct;
 
       // Common: backsplash row
       const { data: bs } = await supabase
@@ -188,6 +189,7 @@ function ReviewStep() {
       const markups = {
         systemDefaultPct: 0.3,
         categoryMarkups: { trades: 0.3 },
+        customerOverridePct: jobMarkupOverride == null ? null : Number(jobMarkupOverride),
       };
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
