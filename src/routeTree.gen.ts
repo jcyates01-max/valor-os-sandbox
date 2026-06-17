@@ -17,6 +17,7 @@ import { Route as EstimatesCreateRouteImport } from './routes/estimates.create'
 import { Route as CustomersNewRouteImport } from './routes/customers.new'
 import { Route as CustomersCustomerIdRouteImport } from './routes/customers.$customerId'
 import { Route as EstimatesCreateIndexRouteImport } from './routes/estimates.create.index'
+import { Route as CustomersCustomerIdIndexRouteImport } from './routes/customers.$customerId.index'
 import { Route as EstimatesCreateSetupRouteImport } from './routes/estimates.create.setup'
 import { Route as EstimatesCreateReviewRouteImport } from './routes/estimates.create.review'
 import { Route as EstimatesCreateDetailsRouteImport } from './routes/estimates.create.details'
@@ -62,6 +63,12 @@ const EstimatesCreateIndexRoute = EstimatesCreateIndexRouteImport.update({
   path: '/',
   getParentRoute: () => EstimatesCreateRoute,
 } as any)
+const CustomersCustomerIdIndexRoute =
+  CustomersCustomerIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => CustomersCustomerIdRoute,
+  } as any)
 const EstimatesCreateSetupRoute = EstimatesCreateSetupRouteImport.update({
   id: '/setup',
   path: '/setup',
@@ -95,12 +102,12 @@ export interface FileRoutesByFullPath {
   '/estimates/create/details': typeof EstimatesCreateDetailsRoute
   '/estimates/create/review': typeof EstimatesCreateReviewRoute
   '/estimates/create/setup': typeof EstimatesCreateSetupRoute
+  '/customers/$customerId/': typeof CustomersCustomerIdIndexRoute
   '/estimates/create/': typeof EstimatesCreateIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/takeoff-test': typeof TakeoffTestRoute
-  '/customers/$customerId': typeof CustomersCustomerIdRouteWithChildren
   '/customers/new': typeof CustomersNewRoute
   '/estimates/new': typeof EstimatesNewRoute
   '/estimates': typeof EstimatesIndexRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/estimates/create/details': typeof EstimatesCreateDetailsRoute
   '/estimates/create/review': typeof EstimatesCreateReviewRoute
   '/estimates/create/setup': typeof EstimatesCreateSetupRoute
+  '/customers/$customerId': typeof CustomersCustomerIdIndexRoute
   '/estimates/create': typeof EstimatesCreateIndexRoute
 }
 export interface FileRoutesById {
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/estimates/create/details': typeof EstimatesCreateDetailsRoute
   '/estimates/create/review': typeof EstimatesCreateReviewRoute
   '/estimates/create/setup': typeof EstimatesCreateSetupRoute
+  '/customers/$customerId/': typeof CustomersCustomerIdIndexRoute
   '/estimates/create/': typeof EstimatesCreateIndexRoute
 }
 export interface FileRouteTypes {
@@ -139,12 +148,12 @@ export interface FileRouteTypes {
     | '/estimates/create/details'
     | '/estimates/create/review'
     | '/estimates/create/setup'
+    | '/customers/$customerId/'
     | '/estimates/create/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/takeoff-test'
-    | '/customers/$customerId'
     | '/customers/new'
     | '/estimates/new'
     | '/estimates'
@@ -152,6 +161,7 @@ export interface FileRouteTypes {
     | '/estimates/create/details'
     | '/estimates/create/review'
     | '/estimates/create/setup'
+    | '/customers/$customerId'
     | '/estimates/create'
   id:
     | '__root__'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/estimates/create/details'
     | '/estimates/create/review'
     | '/estimates/create/setup'
+    | '/customers/$customerId/'
     | '/estimates/create/'
   fileRoutesById: FileRoutesById
 }
@@ -237,6 +248,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EstimatesCreateIndexRouteImport
       parentRoute: typeof EstimatesCreateRoute
     }
+    '/customers/$customerId/': {
+      id: '/customers/$customerId/'
+      path: '/'
+      fullPath: '/customers/$customerId/'
+      preLoaderRoute: typeof CustomersCustomerIdIndexRouteImport
+      parentRoute: typeof CustomersCustomerIdRoute
+    }
     '/estimates/create/setup': {
       id: '/estimates/create/setup'
       path: '/setup'
@@ -270,10 +288,12 @@ declare module '@tanstack/react-router' {
 
 interface CustomersCustomerIdRouteChildren {
   CustomersCustomerIdEditRoute: typeof CustomersCustomerIdEditRoute
+  CustomersCustomerIdIndexRoute: typeof CustomersCustomerIdIndexRoute
 }
 
 const CustomersCustomerIdRouteChildren: CustomersCustomerIdRouteChildren = {
   CustomersCustomerIdEditRoute: CustomersCustomerIdEditRoute,
+  CustomersCustomerIdIndexRoute: CustomersCustomerIdIndexRoute,
 }
 
 const CustomersCustomerIdRouteWithChildren =
