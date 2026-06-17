@@ -37,7 +37,7 @@ function CustomerList() {
     (async () => {
       const { data, error } = await supabase
         .from("customers")
-        .select("id, full_name, company, email, phone, city, state, created_at")
+        .select("id, full_name, company, email, phone, city, state, created_at, estimates(status)")
         .order("created_at", { ascending: false });
       if (cancelled) return;
       if (error) setError(error.message);
