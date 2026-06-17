@@ -80,8 +80,9 @@ function CustomerOverview() {
       const { data, error } = await supabase
         .from("customers")
         .select(
-          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code, estimates(status)",
+          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code, estimates(id, name, status, job_type, created_at, updated_at, jobs!inner(is_current_version, line_items(line_total)))",
         )
+        .eq("estimates.jobs.is_current_version", true)
         .eq("id", customerId)
         .maybeSingle();
       if (cancelled) return;
