@@ -93,8 +93,23 @@ function CustomerList() {
             </thead>
             <tbody className="divide-y divide-border">
               {rows.map((c) => (
-                <tr key={c.id}>
-                  <td className="px-3 py-2">{c.full_name ?? "—"}</td>
+                <tr
+                  key={c.id}
+                  className="cursor-pointer hover:bg-muted/40"
+                  onClick={() => {
+                    window.location.href = `/customers/${c.id}`;
+                  }}
+                >
+                  <td className="px-3 py-2">
+                    <Link
+                      to="/customers/$customerId"
+                      params={{ customerId: c.id }}
+                      className="text-primary hover:underline"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {c.full_name ?? "—"}
+                    </Link>
+                  </td>
                   <td className="px-3 py-2">{c.company ?? "—"}</td>
                   <td className="px-3 py-2">{c.email ?? "—"}</td>
                   <td className="px-3 py-2">{c.phone ?? "—"}</td>
