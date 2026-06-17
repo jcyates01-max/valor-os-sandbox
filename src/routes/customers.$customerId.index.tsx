@@ -15,6 +15,16 @@ export const Route = createFileRoute("/customers/$customerId/")({
   ),
 });
 
+type EstimateRow = {
+  id: string;
+  name: string | null;
+  status: string | null;
+  job_type: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  jobs: { is_current_version: boolean | null; line_items: { line_total: number | null }[] | null }[] | null;
+};
+
 type Customer = {
   id: string;
   full_name: string | null;
@@ -26,8 +36,35 @@ type Customer = {
   city: string | null;
   state: string | null;
   postal_code: string | null;
-  estimates: { status: string | null }[] | null;
+  estimates: EstimateRow[] | null;
 };
+
+const JOB_TYPE_LABEL: Record<string, string> = {
+  framed_finished: "Framed / Finished",
+  hdpe_composite: "HDPE / Composite",
+};
+
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+function estimateGrandTotal(e: EstimateRow): number | null {
+  const current = e.jobs?.find((j) => j.is_current_version === true);
+  if (!current || !current.line_items || current.line_items.length === 0) return null;
+  let sum = 0;
+  let any = false;
+  for (const li of current.line_items) {
+    if (li.line_total != null && Number.isFinite(Number(li.line_total))) {
+      sum += Number(li.line_total);
+      any = true;
+    }
+  }
+  return any ? sum : null;
+}
+
+function fmtDate(s: string | null): string {
+  if (!s) return "—";
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
+}
 
 function CustomerOverview() {
   const { customerId } = Route.useParams();
