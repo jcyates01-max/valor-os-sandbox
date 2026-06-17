@@ -223,6 +223,17 @@ function SetupStep() {
         .maybeSingle();
       if (jobReadErr) throw new Error("jobs read failed: " + jobReadErr.message);
 
+      // Parse margin override: percent input → decimal fraction, blank → null
+      let markupOverride: number | null = null;
+      const moTrim = marginOverridePct.trim();
+      if (moTrim !== "") {
+        const n = Number(moTrim);
+        if (!Number.isFinite(n)) {
+          throw new Error("Margin override must be a number (percent, e.g. 25).");
+        }
+        markupOverride = n / 100;
+      }
+
       let jobId: string;
       if (!existingJob) {
         const { data: j, error: jErr } = await supabase
@@ -232,6 +243,7 @@ function SetupStep() {
             version_number: 1,
             is_current_version: true,
             takeoff_name: trimmedName,
+            markup_override_pct: markupOverride,
           })
           .select("id")
           .single();
@@ -241,7 +253,7 @@ function SetupStep() {
         jobId = existingJob.id as string;
         const { error: jUErr } = await supabase
           .from("jobs")
-          .update({ takeoff_name: trimmedName })
+          .update({ takeoff_name: trimmedName, markup_override_pct: markupOverride })
           .eq("id", jobId);
         if (jUErr) throw new Error("jobs update failed: " + jUErr.message);
       }
