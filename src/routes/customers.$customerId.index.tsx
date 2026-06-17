@@ -15,14 +15,16 @@ export const Route = createFileRoute("/customers/$customerId/")({
   ),
 });
 
-type EstimateRow = {
+type EstimateSummary = {
   id: string;
+  customer_id: string | null;
   name: string | null;
-  status: string | null;
+  home_model: string | null;
   job_type: string | null;
+  status: string | null;
   created_at: string | null;
   updated_at: string | null;
-  jobs: { is_current_version: boolean | null; line_items: { line_total: number | null }[] | null }[] | null;
+  grand_total: number | null;
 };
 
 type Customer = {
@@ -36,7 +38,7 @@ type Customer = {
   city: string | null;
   state: string | null;
   postal_code: string | null;
-  estimates: EstimateRow[] | null;
+  estimates: { status: string | null }[] | null;
 };
 
 const JOB_TYPE_LABEL: Record<string, string> = {
@@ -45,20 +47,6 @@ const JOB_TYPE_LABEL: Record<string, string> = {
 };
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-
-function estimateGrandTotal(e: EstimateRow): number | null {
-  const current = e.jobs?.find((j) => j.is_current_version === true);
-  if (!current || !current.line_items || current.line_items.length === 0) return null;
-  let sum = 0;
-  let any = false;
-  for (const li of current.line_items) {
-    if (li.line_total != null && Number.isFinite(Number(li.line_total))) {
-      sum += Number(li.line_total);
-      any = true;
-    }
-  }
-  return any ? sum : null;
-}
 
 function fmtDate(s: string | null): string {
   if (!s) return "—";
@@ -71,30 +59,47 @@ function CustomerOverview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
+  const [estimates, setEstimates] = useState<EstimateSummary[]>([]);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data, error } = await supabase
-        .from("customers")
-        .select(
-          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code, estimates(id, name, status, job_type, created_at, updated_at, jobs!jobs_estimate_id_fkey(is_current_version, line_items(line_total)))",
-        )
-        .eq("estimates.jobs!jobs_estimate_id_fkey.is_current_version", true)
-        .eq("id", customerId)
-        .maybeSingle();
+      const [customerRes, estimatesRes] = await Promise.all([
+        supabase
+          .from("customers")
+          .select(
+            "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code, estimates(status)",
+          )
+          .eq("id", customerId)
+          .maybeSingle(),
+        supabase
+          .from("estimate_summaries")
+          .select("id, customer_id, name, home_model, job_type, status, created_at, updated_at, grand_total")
+          .eq("customer_id", customerId),
+      ]);
       if (cancelled) return;
-      if (error) setError(error.message);
-      else if (!data) setNotFound(true);
-      else setCustomer(data as Customer);
+      if (customerRes.error) setError(customerRes.error.message);
+      else if (!customerRes.data) setNotFound(true);
+      else setCustomer(customerRes.data as Customer);
+      if (!estimatesRes.error && estimatesRes.data) {
+        setEstimates(estimatesRes.data as EstimateSummary[]);
+      }
       setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
   }, [customerId]);
+
+  const sortedEstimates: EstimateSummary[] = useMemo(() => {
+    return [...estimates].sort((a, b) => {
+      const at = a.updated_at ?? a.created_at ?? "";
+      const bt = b.updated_at ?? b.created_at ?? "";
+      return bt.localeCompare(at);
+    });
+  }, [estimates]);
 
   if (loading) {
     return (
@@ -122,15 +127,6 @@ function CustomerOverview() {
   const addressLines = [customer.address_line1, customer.address_line2, addressLine3].filter(
     (s) => s && s.trim().length > 0,
   ) as string[];
-
-  const sortedEstimates: EstimateRow[] = useMemo(() => {
-    const list = customer.estimates ?? [];
-    return [...list].sort((a, b) => {
-      const at = a.updated_at ?? a.created_at ?? "";
-      const bt = b.updated_at ?? b.created_at ?? "";
-      return bt.localeCompare(at);
-    });
-  }, [customer.estimates]);
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
@@ -201,14 +197,13 @@ function CustomerOverview() {
           </Link>
         </div>
 
-        {!sortedEstimates || sortedEstimates.length === 0 ? (
+        {sortedEstimates.length === 0 ? (
           <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
             No estimates yet.
           </p>
         ) : (
           <ul className="divide-y divide-border">
             {sortedEstimates.map((e) => {
-              const total = estimateGrandTotal(e);
               const jobTypeLabel = e.job_type
                 ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
                 : "—";
@@ -229,7 +224,7 @@ function CustomerOverview() {
                     </div>
                   </div>
                   <div className="text-right text-sm font-semibold tabular-nums text-foreground sm:self-center">
-                    {total == null ? "—" : usd.format(total)}
+                    {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
                   </div>
                 </li>
               );
