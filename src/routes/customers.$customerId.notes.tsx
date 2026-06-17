@@ -14,6 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { deriveCustomerStage } from "@/lib/customer-stage";
+import { StagePill } from "@/components/valor/StagePill";
 
 export const Route = createFileRoute("/customers/$customerId/notes")({
   head: () => ({ meta: [{ title: "Notes & Activity — Valor Estimator" }] }),
