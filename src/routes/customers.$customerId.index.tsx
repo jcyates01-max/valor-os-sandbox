@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
+import { deriveCustomerStage } from "@/lib/customer-stage";
+import { StagePill } from "@/components/valor/StagePill";
 
 export const Route = createFileRoute("/customers/$customerId/")({
   head: () => ({ meta: [{ title: "Customer — Valor Estimator" }] }),
@@ -24,6 +26,7 @@ type Customer = {
   city: string | null;
   state: string | null;
   postal_code: string | null;
+  estimates: { status: string | null }[] | null;
 };
 
 function CustomerOverview() {
@@ -40,7 +43,7 @@ function CustomerOverview() {
       const { data, error } = await supabase
         .from("customers")
         .select(
-          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code",
+          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code, estimates(status)",
         )
         .eq("id", customerId)
         .maybeSingle();
@@ -104,9 +107,12 @@ function CustomerOverview() {
           <Pencil className="h-4 w-4" />
         </Link>
 
-        <h2 className="pl-9 font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-          Customer Info
-        </h2>
+        <div className="flex items-center gap-3 pl-9">
+          <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
+            Customer Info
+          </h2>
+          <StagePill label={deriveCustomerStage(customer.estimates)} />
+        </div>
 
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-[140px_1fr] sm:gap-y-3">
           <Row label="Full name" value={customer.full_name} />

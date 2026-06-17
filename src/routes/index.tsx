@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
+import { deriveCustomerStage } from "@/lib/customer-stage";
+import { StagePill } from "@/components/valor/StagePill";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -23,6 +25,7 @@ type Customer = {
   city: string | null;
   state: string | null;
   created_at: string | null;
+  estimates: { status: string | null }[] | null;
 };
 
 function CustomerList() {
@@ -34,7 +37,7 @@ function CustomerList() {
     (async () => {
       const { data, error } = await supabase
         .from("customers")
-        .select("id, full_name, company, email, phone, city, state, created_at")
+        .select("id, full_name, company, email, phone, city, state, created_at, estimates(status)")
         .order("created_at", { ascending: false });
       if (cancelled) return;
       if (error) setError(error.message);
@@ -89,6 +92,7 @@ function CustomerList() {
                 <th className="px-3 py-2">Email</th>
                 <th className="px-3 py-2">Phone</th>
                 <th className="px-3 py-2">Location</th>
+                <th className="px-3 py-2">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -115,6 +119,9 @@ function CustomerList() {
                   <td className="px-3 py-2">{c.phone ?? "—"}</td>
                   <td className="px-3 py-2">
                     {[c.city, c.state].filter(Boolean).join(", ") || "—"}
+                  </td>
+                  <td className="px-3 py-2">
+                    <StagePill label={deriveCustomerStage(c.estimates)} />
                   </td>
                 </tr>
               ))}
