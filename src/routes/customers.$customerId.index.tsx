@@ -123,6 +123,15 @@ function CustomerOverview() {
     (s) => s && s.trim().length > 0,
   ) as string[];
 
+  const sortedEstimates: EstimateRow[] = useMemo(() => {
+    const list = customer.estimates ?? [];
+    return [...list].sort((a, b) => {
+      const at = a.updated_at ?? a.created_at ?? "";
+      const bt = b.updated_at ?? b.created_at ?? "";
+      return bt.localeCompare(at);
+    });
+  }, [customer.estimates]);
+
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
       <div className="mb-6 flex items-center justify-between">
