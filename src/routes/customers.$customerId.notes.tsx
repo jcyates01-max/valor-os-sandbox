@@ -14,6 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { deriveCustomerStage } from "@/lib/customer-stage";
+import { StagePill } from "@/components/valor/StagePill";
 
 export const Route = createFileRoute("/customers/$customerId/notes")({
   head: () => ({ meta: [{ title: "Notes & Activity — Valor Estimator" }] }),
@@ -24,7 +26,11 @@ export const Route = createFileRoute("/customers/$customerId/notes")({
   ),
 });
 
-type Customer = { id: string; full_name: string | null };
+type Customer = {
+  id: string;
+  full_name: string | null;
+  estimates: { status: string | null }[] | null;
+};
 type Interaction = {
   id: string;
   body: string | null;
@@ -60,7 +66,11 @@ function NotesPage() {
     (async () => {
       setLoading(true);
       const [c, i] = await Promise.all([
-        supabase.from("customers").select("id, full_name").eq("id", customerId).maybeSingle(),
+        supabase
+          .from("customers")
+          .select("id, full_name, estimates(status)")
+          .eq("id", customerId)
+          .maybeSingle(),
         supabase
           .from("interactions")
           .select("id, body, kind, occurred_at")
@@ -116,10 +126,13 @@ function NotesPage() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">
-          {customer?.full_name ?? "Customer"} — Notes & Activity
-        </h1>
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="font-display text-2xl font-bold">
+            {customer?.full_name ?? "Customer"} — Notes & Activity
+          </h1>
+          <StagePill label={deriveCustomerStage(customer?.estimates ?? null)} />
+        </div>
         <button
           type="button"
           onClick={() => navigate({ to: "/customers/$customerId", params: { customerId } })}

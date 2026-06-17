@@ -23,7 +23,6 @@ type Customer = {
   city: string | null;
   state: string | null;
   postal_code: string | null;
-  notes: string | null;
 };
 
 const emptyForm = {
@@ -36,7 +35,6 @@ const emptyForm = {
   city: "",
   state: "",
   postal_code: "",
-  notes: "",
 };
 
 function EditCustomer() {
@@ -59,7 +57,7 @@ function EditCustomer() {
       const { data, error } = await supabase
         .from("customers")
         .select(
-          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code, notes",
+          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code",
         )
         .eq("id", customerId)
         .maybeSingle();
@@ -80,7 +78,6 @@ function EditCustomer() {
           city: c.city ?? "",
           state: c.state ?? "",
           postal_code: c.postal_code ?? "",
-          notes: c.notes ?? "",
         });
       }
       setLoading(false);
@@ -119,7 +116,6 @@ function EditCustomer() {
       city: clean(form.city),
       state: clean(form.state),
       postal_code: clean(form.postal_code),
-      notes: clean(form.notes),
     };
 
     setSaving(true);
@@ -216,20 +212,6 @@ function EditCustomer() {
           </div>
         </section>
 
-        <section className="space-y-4 rounded-md border border-border bg-card p-5">
-          <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-            Notes
-          </h2>
-          <Field label="Notes" id="notes">
-            <textarea
-              id="notes"
-              rows={5}
-              value={form.notes}
-              onChange={(e) => set("notes", e.target.value)}
-              className={inputCls}
-            />
-          </Field>
-        </section>
 
         {error && (
           <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
