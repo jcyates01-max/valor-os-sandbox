@@ -319,7 +319,7 @@ function SetupStep() {
     }
   }, [
     appliancesText, backsplashType, bw, c22, c23, cols, customerId, electric,
-    estimateId, gas, homeModel, jobType, name, plumbing, setEstimateId,
+    estimateId, gas, homeModel, jobType, marginOverridePct, name, plumbing, setEstimateId,
   ]);
 
   // Register saver with layout footer
@@ -395,6 +395,33 @@ function SetupStep() {
           />
         </FieldRow>
 
+
+        <FieldRow>
+          <FieldLabel required>Estimate name</FieldLabel>
+          <input
+            value={name}
+            onChange={(e) => onNameChange(e.target.value)}
+            placeholder="e.g. Donato Maisano Outdoor Kitchen Project June 2026"
+            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+          />
+        </FieldRow>
+
+        <FieldRow>
+          <FieldLabel>Margin override</FieldLabel>
+          <div className="relative">
+            <input
+              inputMode="decimal"
+              value={marginOverridePct}
+              onChange={(e) => setMarginOverridePct(e.target.value)}
+              placeholder=""
+              className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 pr-8 text-[14px]"
+            />
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--brand-muted)]">%</span>
+          </div>
+          <Helper>
+            Optional. Leave blank to use standard per-category margins. Enter a percent to override the margin on every line of this estimate (e.g. 25 = 25%). Carries forward to new versions.
+          </Helper>
+        </FieldRow>
 
         <FieldRow>
           <FieldLabel>Home model</FieldLabel>
