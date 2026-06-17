@@ -385,15 +385,6 @@ function SetupStep() {
           </select>
         </FieldRow>
 
-        <FieldRow>
-          <FieldLabel required>Estimate name</FieldLabel>
-          <input
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-            placeholder="e.g. Donato Maisano Outdoor Kitchen Project June 2026"
-            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
-          />
-        </FieldRow>
 
 
         <FieldRow>
