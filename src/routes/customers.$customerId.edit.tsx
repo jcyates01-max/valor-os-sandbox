@@ -212,20 +212,6 @@ function EditCustomer() {
           </div>
         </section>
 
-        <section className="space-y-4 rounded-md border border-border bg-card p-5">
-          <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-            Notes
-          </h2>
-          <Field label="Notes" id="notes">
-            <textarea
-              id="notes"
-              rows={5}
-              value={form.notes}
-              onChange={(e) => set("notes", e.target.value)}
-              className={inputCls}
-            />
-          </Field>
-        </section>
 
         {error && (
           <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
