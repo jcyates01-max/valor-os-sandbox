@@ -57,7 +57,7 @@ function EditCustomer() {
       const { data, error } = await supabase
         .from("customers")
         .select(
-          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code, notes",
+          "id, full_name, company, email, phone, address_line1, address_line2, city, state, postal_code",
         )
         .eq("id", customerId)
         .maybeSingle();
