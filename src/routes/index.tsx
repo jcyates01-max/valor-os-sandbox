@@ -92,6 +92,7 @@ function CustomerList() {
                 <th className="px-3 py-2">Email</th>
                 <th className="px-3 py-2">Phone</th>
                 <th className="px-3 py-2">Location</th>
+                <th className="px-3 py-2">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
