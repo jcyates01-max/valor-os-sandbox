@@ -44,13 +44,16 @@ function SetupStep() {
   const navigate = useNavigate();
   const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
 
-  // Resume from ?id=<uuid>
+  // Resume from ?id=<uuid>, or pre-fill customer from ?customerId=<uuid>
   useEffect(() => {
-    if (estimateId) return;
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
     const id = url.searchParams.get("id");
-    if (id) setEstimateId(id);
+    if (id && !estimateId) setEstimateId(id);
+    if (!id) {
+      const preCust = url.searchParams.get("customerId");
+      if (preCust) setCustomerId((prev) => prev || preCust);
+    }
   }, [estimateId, setEstimateId]);
 
   const [customers, setCustomers] = useState<CustomerOption[] | null>(null);
