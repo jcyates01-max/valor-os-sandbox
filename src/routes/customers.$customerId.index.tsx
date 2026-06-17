@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, NotebookPen, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { deriveCustomerStage, estimateStatusLabel } from "@/lib/customer-stage";
@@ -148,15 +148,6 @@ function CustomerOverview() {
           className="absolute left-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <Pencil className="h-4 w-4" />
-        </Link>
-        <Link
-          to="/customers/$customerId/notes"
-          params={{ customerId }}
-          aria-label="Notes & activity"
-          title="Notes & activity"
-          className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <NotebookPen className="h-4 w-4" />
         </Link>
 
         <div className="flex items-center gap-3 pl-9">
