@@ -27,7 +27,6 @@ function NewCustomer() {
     city: "",
     state: "",
     postal_code: "",
-    markup_override_pct: "",
     notes: "",
   });
 
@@ -49,16 +48,6 @@ function NewCustomer() {
       return t === "" ? null : t;
     };
 
-    let markup: number | null = null;
-    if (form.markup_override_pct.trim() !== "") {
-      const n = Number(form.markup_override_pct);
-      if (!Number.isFinite(n)) {
-        setError("Markup override must be a number (e.g. 0.30).");
-        return;
-      }
-      markup = n;
-    }
-
     const payload = {
       full_name: form.full_name.trim(),
       company: clean(form.company),
@@ -69,7 +58,6 @@ function NewCustomer() {
       city: clean(form.city),
       state: clean(form.state),
       postal_code: clean(form.postal_code),
-      markup_override_pct: markup,
       notes: clean(form.notes),
     };
 
@@ -113,15 +101,6 @@ function NewCustomer() {
           </Field>
           <Field label="Phone" id="phone">
             <input id="phone" value={form.phone} onChange={(e) => set("phone", e.target.value)} className={inputCls} />
-          </Field>
-          <Field label="Markup override (decimal, e.g. 0.30)" id="markup">
-            <input
-              id="markup"
-              inputMode="decimal"
-              value={form.markup_override_pct}
-              onChange={(e) => set("markup_override_pct", e.target.value)}
-              className={inputCls}
-            />
           </Field>
         </div>
 
