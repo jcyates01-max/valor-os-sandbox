@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
+import { deriveCustomerStage } from "@/lib/customer-stage";
+import { StagePill } from "@/components/valor/StagePill";
 
 export const Route = createFileRoute("/customers/$customerId/")({
   head: () => ({ meta: [{ title: "Customer — Valor Estimator" }] }),
