@@ -107,9 +107,12 @@ function CustomerOverview() {
           <Pencil className="h-4 w-4" />
         </Link>
 
-        <h2 className="pl-9 font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-          Customer Info
-        </h2>
+        <div className="flex items-center gap-3 pl-9">
+          <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
+            Customer Info
+          </h2>
+          <StagePill label={deriveCustomerStage(customer.estimates)} />
+        </div>
 
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-[140px_1fr] sm:gap-y-3">
           <Row label="Full name" value={customer.full_name} />
