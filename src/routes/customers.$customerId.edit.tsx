@@ -116,7 +116,6 @@ function EditCustomer() {
       city: clean(form.city),
       state: clean(form.state),
       postal_code: clean(form.postal_code),
-      notes: clean(form.notes),
     };
 
     setSaving(true);
