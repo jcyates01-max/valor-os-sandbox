@@ -11,15 +11,24 @@ const RANK: Record<string, number> = {
   completed: 5,
 };
 
-const LABEL: Record<string, string> = {
+export const ESTIMATE_STATUS_LABEL: Record<string, string> = {
   draft: "Initial Estimate",
   sent: "Sent to Customer",
   approved: "Approved / Customer Signed",
   scheduled: "Scheduled",
   completed: "Install Complete",
+  archived: "Archived",
+  lost: "Lost",
 };
 
+const LABEL = ESTIMATE_STATUS_LABEL;
+
 const INACTIVE = new Set(["archived", "lost"]);
+
+export function estimateStatusLabel(status: string | null | undefined): string {
+  if (!status) return "—";
+  return ESTIMATE_STATUS_LABEL[String(status).toLowerCase()] ?? String(status);
+}
 
 export function deriveCustomerStage(
   estimates: ReadonlyArray<EstimateStageInput> | null | undefined,
