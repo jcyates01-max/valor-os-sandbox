@@ -106,6 +106,15 @@ function CustomerOverview() {
         >
           <Pencil className="h-4 w-4" />
         </Link>
+        <Link
+          to="/customers/$customerId/notes"
+          params={{ customerId }}
+          aria-label="Notes & activity"
+          title="Notes & activity"
+          className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <NotebookPen className="h-4 w-4" />
+        </Link>
 
         <div className="flex items-center gap-3 pl-9">
           <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
