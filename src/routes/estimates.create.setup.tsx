@@ -75,6 +75,7 @@ function SetupStep() {
   const [c23, setC23] = useState(0);
   const [bw, setBw] = useState(0);
   const [cols, setCols] = useState(0);
+  const [marginOverridePct, setMarginOverridePct] = useState<string>("");
 
   // Load customers + (if resuming) the estimate snapshot
   useEffect(() => {
@@ -107,12 +108,14 @@ function SetupStep() {
           // current job
           const { data: job } = await supabase
             .from("jobs")
-            .select("id")
+            .select("id, markup_override_pct")
             .eq("estimate_id", estimateId)
             .eq("is_current_version", true)
             .maybeSingle();
           if (job?.id) {
             const jobId = job.id as string;
+            const mo = (job as { markup_override_pct: number | null }).markup_override_pct;
+            setMarginOverridePct(mo == null ? "" : String(Math.round(Number(mo) * 10000) / 100));
             const [{ data: cabs }, { data: backs }, { data: clmns }, { data: bsRow }, { data: gasRow }, { data: elecRow }, { data: plumbRow }] =
               await Promise.all([
                 supabase.from("job_cabinets").select("kind").eq("job_id", jobId),
