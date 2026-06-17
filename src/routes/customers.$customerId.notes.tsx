@@ -66,7 +66,11 @@ function NotesPage() {
     (async () => {
       setLoading(true);
       const [c, i] = await Promise.all([
-        supabase.from("customers").select("id, full_name").eq("id", customerId).maybeSingle(),
+        supabase
+          .from("customers")
+          .select("id, full_name, estimates(status)")
+          .eq("id", customerId)
+          .maybeSingle(),
         supabase
           .from("interactions")
           .select("id, body, kind, occurred_at")
