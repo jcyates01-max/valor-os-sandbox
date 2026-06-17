@@ -120,6 +120,9 @@ function CustomerList() {
                   <td className="px-3 py-2">
                     {[c.city, c.state].filter(Boolean).join(", ") || "—"}
                   </td>
+                  <td className="px-3 py-2">
+                    <StagePill label={deriveCustomerStage(c.estimates)} />
+                  </td>
                 </tr>
               ))}
             </tbody>
