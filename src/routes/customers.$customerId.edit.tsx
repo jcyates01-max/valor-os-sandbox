@@ -78,7 +78,6 @@ function EditCustomer() {
           city: c.city ?? "",
           state: c.state ?? "",
           postal_code: c.postal_code ?? "",
-          notes: c.notes ?? "",
         });
       }
       setLoading(false);
