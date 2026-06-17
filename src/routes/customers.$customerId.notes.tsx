@@ -126,10 +126,13 @@ function NotesPage() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">
-          {customer?.full_name ?? "Customer"} — Notes & Activity
-        </h1>
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="font-display text-2xl font-bold">
+            {customer?.full_name ?? "Customer"} — Notes & Activity
+          </h1>
+          <StagePill label={deriveCustomerStage(customer?.estimates ?? null)} />
+        </div>
         <button
           type="button"
           onClick={() => navigate({ to: "/customers/$customerId", params: { customerId } })}
