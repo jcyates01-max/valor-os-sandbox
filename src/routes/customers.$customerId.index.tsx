@@ -26,6 +26,7 @@ type Customer = {
   city: string | null;
   state: string | null;
   postal_code: string | null;
+  estimates: { status: string | null }[] | null;
 };
 
 function CustomerOverview() {
