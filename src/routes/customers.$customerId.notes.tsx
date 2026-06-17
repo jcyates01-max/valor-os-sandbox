@@ -26,7 +26,11 @@ export const Route = createFileRoute("/customers/$customerId/notes")({
   ),
 });
 
-type Customer = { id: string; full_name: string | null };
+type Customer = {
+  id: string;
+  full_name: string | null;
+  estimates: { status: string | null }[] | null;
+};
 type Interaction = {
   id: string;
   body: string | null;
