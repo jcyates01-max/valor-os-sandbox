@@ -1,7 +1,10 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
+import { ActionButton, ActionLink } from "@/components/valor/ActionButton";
+
 
 export const Route = createFileRoute("/customers/$customerId/edit")({
   head: () => ({ meta: [{ title: "Edit Customer — Valor Estimator" }] }),
@@ -151,16 +154,19 @@ function EditCustomer() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">Edit Customer</h1>
-        <Link
-          to="/customers/$customerId"
-          params={{ customerId }}
-          className="text-sm text-muted-foreground hover:underline"
-        >
-          ← Back to overview
-        </Link>
+      <div className="mb-4">
+        <ActionLink to="/customers/$customerId" params={{ customerId }} variant="secondary">
+          <ArrowLeft className="h-4 w-4" strokeWidth={3} />
+          Back to overview
+        </ActionLink>
       </div>
+      <h1
+        className="mt-8 mb-6 text-center font-display text-5xl font-bold tracking-[-0.01em]"
+        style={{ color: "#111111", fontWeight: 700, letterSpacing: "0.01em" }}
+      >
+        Edit Customer
+      </h1>
+      <hr className="mb-8 border-0 border-t border-border" />
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <section className="space-y-4 rounded-md border border-border bg-card p-5">
@@ -221,21 +227,13 @@ function EditCustomer() {
           </p>
         )}
 
-        <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          >
-            {saving ? "Saving…" : "Save changes"}
-          </button>
-          <button
-            type="button"
-            onClick={backToOverview}
-            className="text-sm text-muted-foreground hover:underline"
-          >
+        <div className="flex items-center justify-between gap-3">
+          <ActionButton type="button" variant="secondary" onClick={backToOverview}>
             Cancel
-          </button>
+          </ActionButton>
+          <ActionButton type="submit" variant="primary" disabled={saving}>
+            {saving ? "Saving…" : "Save changes"}
+          </ActionButton>
         </div>
       </form>
     </main>
