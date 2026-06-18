@@ -90,47 +90,55 @@ function CustomerList() {
       )}
 
       {rows && rows.length > 0 && (
-        <div className="overflow-hidden rounded-md border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2">Name</th>
-                <th className="px-3 py-2">Email</th>
-                <th className="px-3 py-2">Phone</th>
-                <th className="px-3 py-2">Stage</th>
-                <th className="px-3 py-2">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.map((c) => (
-                <tr
-                  key={c.id}
-                  className="cursor-pointer hover:bg-muted/40"
-                  onClick={() => {
-                    window.location.href = `/customers/${c.id}`;
-                  }}
-                >
-                  <td className="px-3 py-2">
-                    <Link
-                      to="/customers/$customerId"
-                      params={{ customerId: c.id }}
-                      className="text-primary hover:underline"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {c.full_name ?? "—"}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2">{c.email ?? "—"}</td>
-                  <td className="px-3 py-2">{c.phone ?? "—"}</td>
-                  <td className="px-3 py-2">
-                    <StagePill label={deriveCustomerPipelineStage(c.estimates)} />
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground/60">—</td>
+        <section className="rounded-md border border-border bg-background p-5">
+          <h2
+            className="mb-4 font-display text-xl font-bold"
+            style={{ color: "#111111", fontWeight: 700 }}
+          >
+            Customer List
+          </h2>
+          <div className="overflow-hidden rounded-md border border-border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2">Name</th>
+                  <th className="px-3 py-2">Email</th>
+                  <th className="px-3 py-2">Phone</th>
+                  <th className="px-3 py-2">Stage</th>
+                  <th className="px-3 py-2">Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((c) => (
+                  <tr
+                    key={c.id}
+                    className="cursor-pointer hover:bg-muted/40"
+                    onClick={() => {
+                      window.location.href = `/customers/${c.id}`;
+                    }}
+                  >
+                    <td className="px-3 py-2">
+                      <Link
+                        to="/customers/$customerId"
+                        params={{ customerId: c.id }}
+                        className="text-primary hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {c.full_name ?? "—"}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2">{c.email ?? "—"}</td>
+                    <td className="px-3 py-2">{c.phone ?? "—"}</td>
+                    <td className="px-3 py-2">
+                      <StagePill label={deriveCustomerPipelineStage(c.estimates)} />
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground/60">—</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </main>
   );
