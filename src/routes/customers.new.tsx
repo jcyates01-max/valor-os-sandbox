@@ -1,7 +1,9 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
+import { ActionButton, ActionLink } from "@/components/valor/ActionButton";
 
 export const Route = createFileRoute("/customers/new")({
   head: () => ({ meta: [{ title: "New Customer — Valor Estimator" }] }),
@@ -19,7 +21,6 @@ function NewCustomer() {
 
   const [form, setForm] = useState({
     full_name: "",
-    company: "",
     email: "",
     phone: "",
     address_line1: "",
@@ -27,7 +28,6 @@ function NewCustomer() {
     city: "",
     state: "",
     postal_code: "",
-    notes: "",
   });
 
   function set<K extends keyof typeof form>(k: K, v: string) {
@@ -50,7 +50,6 @@ function NewCustomer() {
 
     const payload = {
       full_name: form.full_name.trim(),
-      company: clean(form.company),
       email: clean(form.email),
       phone: clean(form.phone),
       address_line1: clean(form.address_line1),
@@ -58,7 +57,6 @@ function NewCustomer() {
       city: clean(form.city),
       state: clean(form.state),
       postal_code: clean(form.postal_code),
-      notes: clean(form.notes),
     };
 
     setSaving(true);
@@ -74,12 +72,19 @@ function NewCustomer() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">New Customer</h1>
-        <Link to="/" className="text-sm text-muted-foreground hover:underline">
-          ← Back
-        </Link>
+      <div className="mb-4">
+        <ActionLink to="/" variant="secondary">
+          <ArrowLeft className="h-4 w-4" strokeWidth={3} />
+          Back
+        </ActionLink>
       </div>
+      <h1
+        className="mt-6 mb-4 text-center font-display text-2xl tracking-[-0.01em]"
+        style={{ color: "#111111", fontWeight: 700 }}
+      >
+        New Customer
+      </h1>
+      <hr className="mb-8 border-0 border-t border-border" />
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Field label="Full name *" id="full_name">
@@ -120,33 +125,19 @@ function NewCustomer() {
           </Field>
         </div>
 
-        <Field label="Notes" id="notes">
-          <textarea
-            id="notes"
-            rows={4}
-            value={form.notes}
-            onChange={(e) => set("notes", e.target.value)}
-            className={inputCls}
-          />
-        </Field>
-
         {error && (
           <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
             {error}
           </p>
         )}
 
-        <div className="flex items-center gap-3 pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          >
-            {saving ? "Saving…" : "Save customer"}
-          </button>
-          <Link to="/" className="text-sm text-muted-foreground hover:underline">
+        <div className="flex items-center justify-between gap-3 pt-2">
+          <ActionLink to="/" variant="secondary">
             Cancel
-          </Link>
+          </ActionLink>
+          <ActionButton type="submit" variant="primary" disabled={saving}>
+            {saving ? "Saving…" : "Save customer"}
+          </ActionButton>
         </div>
       </form>
     </main>
