@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Pencil, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { deriveCustomerStage, estimateStatusLabel } from "@/lib/customer-stage";
@@ -133,7 +133,8 @@ function CustomerOverview() {
     <main className="mx-auto max-w-2xl px-6 py-8">
       <div className="mb-4">
         <ActionLink to="/" variant="secondary">
-          ← Back to customers
+          <ArrowLeft className="h-4 w-4" strokeWidth={3} />
+          Back to customers
         </ActionLink>
       </div>
       <h1
@@ -184,7 +185,8 @@ function CustomerOverview() {
           variant="primary"
           className="absolute right-3 top-3"
         >
-          + Notes & Activity
+          <Plus className="h-4 w-4" />
+          Notes & Activity
         </ActionLink>
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
           Customer Story
