@@ -227,21 +227,13 @@ function EditCustomer() {
           </p>
         )}
 
-        <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          >
-            {saving ? "Saving…" : "Save changes"}
-          </button>
-          <button
-            type="button"
-            onClick={backToOverview}
-            className="text-sm text-muted-foreground hover:underline"
-          >
+        <div className="flex items-center justify-between gap-3">
+          <ActionButton type="button" variant="secondary" onClick={backToOverview}>
             Cancel
-          </button>
+          </ActionButton>
+          <ActionButton type="submit" variant="primary" disabled={saving}>
+            {saving ? "Saving…" : "Save changes"}
+          </ActionButton>
         </div>
       </form>
     </main>
