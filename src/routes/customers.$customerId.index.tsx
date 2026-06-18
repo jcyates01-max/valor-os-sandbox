@@ -164,7 +164,6 @@ function CustomerOverview() {
 
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-[140px_1fr] sm:gap-y-3">
           <Row label="Full name" value={customer.full_name} />
-          <Row label="Company" value={customer.company} />
           <Row label="Email" value={customer.email} />
           <Row label="Phone" value={customer.phone} />
           <Row
