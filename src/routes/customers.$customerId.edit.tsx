@@ -1,7 +1,10 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
+import { ActionButton, ActionLink } from "@/components/valor/ActionButton";
+
 
 export const Route = createFileRoute("/customers/$customerId/edit")({
   head: () => ({ meta: [{ title: "Edit Customer — Valor Estimator" }] }),
