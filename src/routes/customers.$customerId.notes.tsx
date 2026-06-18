@@ -1,8 +1,8 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,8 +14,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { deriveCustomerStage } from "@/lib/customer-stage";
+import { deriveCustomerPipelineStage } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
+import { ActionButton, ActionLink } from "@/components/valor/ActionButton";
 
 export const Route = createFileRoute("/customers/$customerId/notes")({
   head: () => ({ meta: [{ title: "Notes & Activity — Valor Estimator" }] }),
