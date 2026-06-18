@@ -126,21 +126,24 @@ function NotesPage() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="font-display text-2xl font-bold">
-            {customer?.full_name ?? "Customer"} — Notes & Activity
-          </h1>
-          <StagePill label={deriveCustomerStage(customer?.estimates ?? null)} />
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/customers/$customerId", params: { customerId } })}
-          className="text-sm text-muted-foreground hover:underline"
+      <div className="mb-4">
+        <ActionLink
+          to="/customers/$customerId"
+          params={{ customerId }}
+          variant="secondary"
         >
-          ← Back to overview
-        </button>
+          <ArrowLeft className="h-4 w-4" strokeWidth={3} />
+          Back to overview
+        </ActionLink>
       </div>
+      <h2
+        className="mt-6 mb-4 flex items-center justify-center gap-3 text-center font-display text-2xl font-bold"
+        style={{ color: "#111111", fontWeight: 700 }}
+      >
+        <span>Notes & Activity — {customer?.full_name ?? "Customer"}</span>
+        <StagePill label={deriveCustomerPipelineStage(customer?.estimates ?? null)} />
+      </h2>
+      <hr className="mb-6 border-0 border-t border-border" />
 
       <section className="mb-6 space-y-4 rounded-md border border-border bg-card p-5">
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
