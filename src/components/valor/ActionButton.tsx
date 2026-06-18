@@ -16,11 +16,11 @@ import { cn } from "@/lib/utils";
 export type ActionButtonVariant = "primary" | "secondary";
 
 const baseClasses =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-none " +
-  "font-display font-bold uppercase tracking-[0.5px] text-[14px] leading-none " +
-  "px-6 py-3 min-h-[44px] " +
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-none " +
+  "font-display font-semibold tracking-[0.3px] text-[12px] leading-none " +
+  "px-3 py-1.5 min-h-[30px] " +
   "cursor-pointer select-none transition-colors duration-[120ms] ease-out " +
-  "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(4,188,188,0.25)] " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(4,188,188,0.25)] " +
   "disabled:cursor-not-allowed disabled:opacity-50";
 
 const variantClasses: Record<ActionButtonVariant, string> = {
