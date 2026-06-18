@@ -187,9 +187,10 @@ function NotesPage() {
               />
             </div>
           </div>
-          <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Add note"}
-          </Button>
+          <ActionButton type="submit" variant="primary" disabled={saving}>
+            <Plus className="h-4 w-4" />
+            {saving ? "Saving…" : "Add Note"}
+          </ActionButton>
         </form>
       </section>
 
