@@ -161,10 +161,10 @@ function EditCustomer() {
         </ActionLink>
       </div>
       <h1
-        className="mt-8 mb-6 text-center font-display text-5xl font-bold tracking-[-0.01em]"
-        style={{ color: "#111111", fontWeight: 700, letterSpacing: "0.01em" }}
+        className="mt-6 mb-4 text-center font-display text-2xl tracking-[-0.01em]"
+        style={{ color: "#111111", fontWeight: 700 }}
       >
-        Edit Customer
+        Editing {form.full_name || "Customer"}
       </h1>
       <hr className="mb-8 border-0 border-t border-border" />
 
