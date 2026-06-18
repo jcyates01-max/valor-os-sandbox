@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { deriveCustomerStage, estimateStatusLabel } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
+import { ActionLink } from "@/components/valor/ActionButton";
 
 export const Route = createFileRoute("/customers/$customerId/")({
   head: () => ({ meta: [{ title: "Customer — Valor Estimator" }] }),
