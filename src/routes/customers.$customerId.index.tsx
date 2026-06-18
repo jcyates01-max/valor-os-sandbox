@@ -131,15 +131,14 @@ function CustomerOverview() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <div className="mb-6 grid grid-cols-[auto_1fr_auto] items-center gap-4">
+      <div className="mb-4">
         <ActionLink to="/" variant="secondary">
           ← Back to customers
         </ActionLink>
-        <h1 className="text-center font-display text-2xl font-bold">
-          {customer.full_name ?? "Customer"}
-        </h1>
-        <div aria-hidden />
       </div>
+      <h1 className="mb-6 text-center font-display text-2xl font-bold">
+        {customer.full_name ?? "Customer"}
+      </h1>
 
       <section className="relative space-y-4 rounded-md border border-border bg-card p-5">
         <ActionLink
