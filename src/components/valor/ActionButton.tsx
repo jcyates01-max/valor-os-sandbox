@@ -28,8 +28,8 @@ const variantClasses: Record<ActionButtonVariant, string> = {
     "bg-[#04bcbc] text-[#f7f8f8] border-[1.5px] border-[#04bcbc] " +
     "hover:bg-[#03a3a3] hover:border-[#03a3a3] active:bg-[#027f7f] active:border-[#027f7f]",
   secondary:
-    "bg-transparent text-[#111111] border-[1.5px] border-[#04bcbc] " +
-    "hover:bg-[#04bcbc] hover:text-[#f7f8f8] active:bg-[#027f7f] active:border-[#027f7f]",
+    "bg-transparent text-[#111111] border-[1.5px] border-[#111111] " +
+    "hover:bg-[#04bcbc] hover:text-[#f7f8f8] hover:border-[#04bcbc] active:bg-[#027f7f] active:border-[#027f7f]",
 };
 
 export function actionButtonClasses(variant: ActionButtonVariant, className?: string) {
