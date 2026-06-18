@@ -57,6 +57,9 @@ function CustomerList() {
       </h1>
       <hr className="mb-6 border-0 border-t border-border" />
 
+      <PipelinePreview />
+
+
       <div className="mb-6 flex justify-end">
         <ActionLink to="/customers/new" variant="primary">
           <Plus className="h-4 w-4" />
@@ -130,5 +133,78 @@ function CustomerList() {
         </div>
       )}
     </main>
+  );
+}
+
+function PipelinePreview() {
+  const stages: { name: string; count: number }[] = [
+    { name: "New Lead", count: 8 },
+    { name: "Site Visited", count: 5 },
+    { name: "Design Process", count: 11 },
+    { name: "Signed Job", count: 3 },
+    { name: "Active Job", count: 6 },
+  ];
+  const max = Math.max(...stages.map((s) => s.count));
+
+  return (
+    <section
+      aria-label="Pipeline preview"
+      className="mb-8 rounded-md border border-dashed border-border bg-muted/30 p-5 opacity-90"
+    >
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
+          Pipeline Overview
+        </h2>
+        <span className="inline-flex items-center rounded-sm border border-border bg-background px-2 py-0.5 font-display text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Preview
+        </span>
+      </div>
+
+      <div className="flex items-end justify-between gap-3 h-40 px-2">
+        {stages.map((s) => {
+          const h = Math.round((s.count / max) * 100);
+          return (
+            <div key={s.name} className="flex flex-1 flex-col items-center gap-2">
+              <div className="flex h-32 w-full items-end justify-center">
+                <div
+                  className="w-10 rounded-none"
+                  style={{
+                    height: `${h}%`,
+                    backgroundColor: "#04bcbc",
+                    opacity: 0.7,
+                  }}
+                  aria-hidden
+                />
+              </div>
+              <div className="text-center">
+                <div className="font-display text-xs font-semibold text-foreground/80">
+                  {s.name}
+                </div>
+                <div className="text-xs tabular-nums text-muted-foreground">
+                  {s.count}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-baseline gap-x-6 gap-y-1 border-t border-border pt-4">
+        <span className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
+          Completed Jobs
+        </span>
+        <span className="text-sm text-foreground/80">
+          YTD <span className="font-semibold tabular-nums">24</span>
+        </span>
+        <span className="text-sm text-foreground/80">
+          MTD <span className="font-semibold tabular-nums">3</span>
+        </span>
+      </div>
+
+      <p className="mt-3 text-xs italic text-muted-foreground">
+        Preview — pipeline tracking and completed-job counts go live once the
+        Email Engine and notes feed the app.
+      </p>
+    </section>
   );
 }
