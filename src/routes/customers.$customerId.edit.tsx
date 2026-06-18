@@ -154,16 +154,19 @@ function EditCustomer() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">Edit Customer</h1>
-        <Link
-          to="/customers/$customerId"
-          params={{ customerId }}
-          className="text-sm text-muted-foreground hover:underline"
-        >
-          ← Back to overview
-        </Link>
+      <div className="mb-4">
+        <ActionLink to="/customers/$customerId" params={{ customerId }} variant="secondary">
+          <ArrowLeft className="h-4 w-4" strokeWidth={3} />
+          Back to overview
+        </ActionLink>
       </div>
+      <h1
+        className="mt-8 mb-6 text-center font-display text-5xl font-bold tracking-[-0.01em]"
+        style={{ color: "#111111", fontWeight: 700, letterSpacing: "0.01em" }}
+      >
+        Edit Customer
+      </h1>
+      <hr className="mb-8 border-0 border-t border-border" />
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <section className="space-y-4 rounded-md border border-border bg-card p-5">
