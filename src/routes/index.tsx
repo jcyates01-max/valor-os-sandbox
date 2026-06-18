@@ -197,16 +197,31 @@ function PipelinePreview() {
         })}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-baseline gap-x-6 gap-y-1 border-t border-border pt-4">
-        <span className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
+      <div className="mt-6 border-t border-border pt-4">
+        <h3 className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
           Completed Jobs
-        </span>
-        <span className="text-sm text-foreground/80">
-          YTD <span className="font-semibold tabular-nums">24</span>
-        </span>
-        <span className="text-sm text-foreground/80">
-          MTD <span className="font-semibold tabular-nums">3</span>
-        </span>
+        </h3>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {[
+            { label: "Completed Jobs — YTD", value: "24" },
+            { label: "Completed Jobs — MTD", value: "3" },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-none border border-border bg-background p-4"
+            >
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {stat.label}
+              </div>
+              <div
+                className="mt-2 font-display text-4xl font-bold tabular-nums"
+                style={{ color: "#111111", fontWeight: 700 }}
+              >
+                {stat.value}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       <p className="mt-3 text-xs italic text-muted-foreground">
