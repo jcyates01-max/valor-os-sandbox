@@ -233,15 +233,6 @@ function NotesPage() {
         )}
       </section>
 
-      <div className="mt-8">
-        <Link
-          to="/customers/$customerId"
-          params={{ customerId }}
-          className="text-sm text-primary hover:underline"
-        >
-          ← Back to {customer?.full_name ?? "customer"}
-        </Link>
-      </div>
     </main>
   );
 }
