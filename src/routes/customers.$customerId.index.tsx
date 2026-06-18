@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Pencil, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { deriveCustomerStage, estimateStatusLabel } from "@/lib/customer-stage";
+import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
 
