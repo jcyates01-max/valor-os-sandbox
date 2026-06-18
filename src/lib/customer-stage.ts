@@ -53,3 +53,40 @@ export function deriveCustomerStage(
 
   return LABEL[bestStatus] ?? "Initial Estimate";
 }
+
+// High-level pipeline stage shown on the customer list and overview badge.
+// Derived from the same "most-advanced active estimate" logic.
+export function deriveCustomerPipelineStage(
+  estimates: ReadonlyArray<EstimateStageInput> | null | undefined,
+): string {
+  if (!estimates || estimates.length === 0) return "New Lead";
+
+  const active = estimates.filter(
+    (e) => e.status != null && !INACTIVE.has(String(e.status).toLowerCase()),
+  );
+  if (active.length === 0) return "Archived";
+
+  let bestRank = 0;
+  let bestStatus = "";
+  for (const e of active) {
+    const s = String(e.status).toLowerCase();
+    const r = RANK[s] ?? 0;
+    if (r > bestRank) {
+      bestRank = r;
+      bestStatus = s;
+    }
+  }
+
+  switch (bestStatus) {
+    case "draft":
+    case "sent":
+      return "Design Process";
+    case "approved":
+    case "scheduled":
+      return "Signed Job";
+    case "completed":
+      return "Active Job";
+    default:
+      return "Design Process";
+  }
+}
