@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { deriveCustomerStage } from "@/lib/customer-stage";
+import { deriveCustomerPipelineStage } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
+import { ActionLink } from "@/components/valor/ActionButton";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -19,11 +21,8 @@ export const Route = createFileRoute("/")({
 type Customer = {
   id: string;
   full_name: string | null;
-  company: string | null;
   email: string | null;
   phone: string | null;
-  city: string | null;
-  state: string | null;
   created_at: string | null;
   estimates: { status: string | null }[] | null;
 };
@@ -37,7 +36,7 @@ function CustomerList() {
     (async () => {
       const { data, error } = await supabase
         .from("customers")
-        .select("id, full_name, company, email, phone, city, state, created_at, estimates(status)")
+        .select("id, full_name, email, phone, created_at, estimates(status)")
         .order("created_at", { ascending: false });
       if (cancelled) return;
       if (error) setError(error.message);
@@ -50,14 +49,19 @@ function CustomerList() {
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Customers</h1>
-        <Link
-          to="/customers/new"
-          className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
+      <h1
+        className="mt-8 mb-6 text-center font-display text-5xl font-bold tracking-[-0.01em]"
+        style={{ color: "#111111", fontWeight: 700, letterSpacing: "0.01em" }}
+      >
+        Customers
+      </h1>
+      <hr className="mb-6 border-0 border-t border-border" />
+
+      <div className="mb-6 flex justify-end">
+        <ActionLink to="/customers/new" variant="primary">
+          <Plus className="h-4 w-4" />
           New Customer
-        </Link>
+        </ActionLink>
       </div>
 
       {error && (
@@ -73,12 +77,12 @@ function CustomerList() {
       {rows && rows.length === 0 && (
         <div className="rounded-md border border-dashed border-border p-10 text-center">
           <p className="text-sm text-muted-foreground">No customers yet.</p>
-          <Link
-            to="/customers/new"
-            className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            New Customer
-          </Link>
+          <div className="mt-4 inline-flex">
+            <ActionLink to="/customers/new" variant="primary">
+              <Plus className="h-4 w-4" />
+              New Customer
+            </ActionLink>
+          </div>
         </div>
       )}
 
@@ -88,11 +92,10 @@ function CustomerList() {
             <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Name</th>
-                <th className="px-3 py-2">Company</th>
                 <th className="px-3 py-2">Email</th>
                 <th className="px-3 py-2">Phone</th>
-                <th className="px-3 py-2">Location</th>
-                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Stage</th>
+                <th className="px-3 py-2">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -114,15 +117,12 @@ function CustomerList() {
                       {c.full_name ?? "—"}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{c.company ?? "—"}</td>
                   <td className="px-3 py-2">{c.email ?? "—"}</td>
                   <td className="px-3 py-2">{c.phone ?? "—"}</td>
                   <td className="px-3 py-2">
-                    {[c.city, c.state].filter(Boolean).join(", ") || "—"}
+                    <StagePill label={deriveCustomerPipelineStage(c.estimates)} />
                   </td>
-                  <td className="px-3 py-2">
-                    <StagePill label={deriveCustomerStage(c.estimates)} />
-                  </td>
+                  <td className="px-3 py-2 text-muted-foreground/60">—</td>
                 </tr>
               ))}
             </tbody>

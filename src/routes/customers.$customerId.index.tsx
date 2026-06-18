@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Pencil, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { deriveCustomerStage, estimateStatusLabel } from "@/lib/customer-stage";
+import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
 
@@ -160,7 +160,7 @@ function CustomerOverview() {
           <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
             Customer Info
           </h2>
-          <StagePill label={deriveCustomerStage(customer.estimates)} />
+          <StagePill label={deriveCustomerPipelineStage(customer.estimates)} />
         </div>
 
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-[140px_1fr] sm:gap-y-3">
