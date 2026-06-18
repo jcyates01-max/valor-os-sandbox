@@ -52,7 +52,6 @@ function todayISO() {
 
 function NotesPage() {
   const { customerId } = Route.useParams();
-  const navigate = useNavigate();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [notes, setNotes] = useState<Interaction[]>([]);
   const [loading, setLoading] = useState(true);
