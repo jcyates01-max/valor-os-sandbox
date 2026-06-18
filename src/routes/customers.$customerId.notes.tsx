@@ -1,8 +1,8 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,8 +14,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { deriveCustomerStage } from "@/lib/customer-stage";
+import { deriveCustomerPipelineStage } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
+import { ActionButton, ActionLink } from "@/components/valor/ActionButton";
 
 export const Route = createFileRoute("/customers/$customerId/notes")({
   head: () => ({ meta: [{ title: "Notes & Activity — Valor Estimator" }] }),
@@ -51,7 +52,6 @@ function todayISO() {
 
 function NotesPage() {
   const { customerId } = Route.useParams();
-  const navigate = useNavigate();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [notes, setNotes] = useState<Interaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -126,21 +126,24 @@ function NotesPage() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="font-display text-2xl font-bold">
-            {customer?.full_name ?? "Customer"} — Notes & Activity
-          </h1>
-          <StagePill label={deriveCustomerStage(customer?.estimates ?? null)} />
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/customers/$customerId", params: { customerId } })}
-          className="text-sm text-muted-foreground hover:underline"
+      <div className="mb-4">
+        <ActionLink
+          to="/customers/$customerId"
+          params={{ customerId }}
+          variant="secondary"
         >
-          ← Back to overview
-        </button>
+          <ArrowLeft className="h-4 w-4" strokeWidth={3} />
+          Back to overview
+        </ActionLink>
       </div>
+      <h2
+        className="mt-6 mb-4 flex items-center justify-center gap-3 text-center font-display text-2xl font-bold"
+        style={{ color: "#111111", fontWeight: 700 }}
+      >
+        <span>Notes & Activity — {customer?.full_name ?? "Customer"}</span>
+        <StagePill label={deriveCustomerPipelineStage(customer?.estimates ?? null)} />
+      </h2>
+      <hr className="mb-6 border-0 border-t border-border" />
 
       <section className="mb-6 space-y-4 rounded-md border border-border bg-card p-5">
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
@@ -184,9 +187,10 @@ function NotesPage() {
               />
             </div>
           </div>
-          <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Add note"}
-          </Button>
+          <ActionButton type="submit" variant="primary" disabled={saving}>
+            <Plus className="h-4 w-4" />
+            {saving ? "Saving…" : "Add Note"}
+          </ActionButton>
         </form>
       </section>
 
@@ -229,15 +233,6 @@ function NotesPage() {
         )}
       </section>
 
-      <div className="mt-8">
-        <Link
-          to="/customers/$customerId"
-          params={{ customerId }}
-          className="text-sm text-primary hover:underline"
-        >
-          ← Back to {customer?.full_name ?? "customer"}
-        </Link>
-      </div>
     </main>
   );
 }
