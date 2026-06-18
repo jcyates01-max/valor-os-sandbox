@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { deriveCustomerStage, estimateStatusLabel } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
+import { ActionLink } from "@/components/valor/ActionButton";
 
 export const Route = createFileRoute("/customers/$customerId/")({
   head: () => ({ meta: [{ title: "Customer — Valor Estimator" }] }),
@@ -130,27 +131,28 @@ function CustomerOverview() {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">
+      <div className="mb-6 grid grid-cols-[auto_1fr_auto] items-center gap-4">
+        <ActionLink to="/" variant="secondary">
+          ← Back to customers
+        </ActionLink>
+        <h1 className="text-center font-display text-2xl font-bold">
           {customer.full_name ?? "Customer"}
         </h1>
-        <Link to="/" className="text-sm text-muted-foreground hover:underline">
-          ← Back to customers
-        </Link>
+        <div aria-hidden />
       </div>
 
       <section className="relative space-y-4 rounded-md border border-border bg-card p-5">
-        <Link
+        <ActionLink
           to="/customers/$customerId/edit"
           params={{ customerId }}
-          aria-label="Edit customer"
-          title="Edit customer"
-          className="absolute left-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+          variant="primary"
+          className="absolute right-3 top-3"
         >
+          <span>Edit</span>
           <Pencil className="h-4 w-4" />
-        </Link>
+        </ActionLink>
 
-        <div className="flex items-center gap-3 pl-9">
+        <div className="flex items-center gap-3">
           <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
             Customer Info
           </h2>
@@ -173,20 +175,21 @@ function CustomerOverview() {
         </dl>
       </section>
 
-      <section className="mt-6 space-y-3 rounded-md border border-dashed border-border bg-muted/30 p-5">
+      <section className="relative mt-6 space-y-3 rounded-md border border-dashed border-border bg-muted/30 p-5">
+        <ActionLink
+          to="/customers/$customerId/notes"
+          params={{ customerId }}
+          variant="primary"
+          className="absolute right-3 top-3"
+        >
+          Notes & Activity
+        </ActionLink>
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
           Customer Story
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="pr-44 text-sm text-muted-foreground">
           A summary of this customer's emails and notes will appear here once the Email Engine is connected.
         </p>
-        <Link
-          to="/customers/$customerId/notes"
-          params={{ customerId }}
-          className="inline-block text-sm font-medium text-primary hover:underline"
-        >
-          View notes & activity →
-        </Link>
       </section>
 
       <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
@@ -195,14 +198,14 @@ function CustomerOverview() {
           <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
             Estimates
           </h2>
-          <Link
+          <ActionLink
             to="/estimates/create/setup"
             search={{ customerId } as never}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            variant="primary"
           >
-            <Plus className="h-3.5 w-3.5" />
-            New estimate for this customer
-          </Link>
+            <Plus className="h-4 w-4" />
+            New Estimate
+          </ActionLink>
         </div>
 
         {sortedEstimates.length === 0 ? (
