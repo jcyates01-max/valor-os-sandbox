@@ -57,6 +57,9 @@ function CustomerList() {
       </h1>
       <hr className="mb-6 border-0 border-t border-border" />
 
+      <PipelinePreview />
+
+
       <div className="mb-6 flex justify-end">
         <ActionLink to="/customers/new" variant="primary">
           <Plus className="h-4 w-4" />
