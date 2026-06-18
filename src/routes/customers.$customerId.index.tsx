@@ -184,7 +184,7 @@ function CustomerOverview() {
           variant="primary"
           className="absolute right-3 top-3"
         >
-          Notes & Activity
+          + Notes & Activity
         </ActionLink>
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
           Customer Story
