@@ -177,9 +177,6 @@ function EditCustomer() {
             />
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Company" id="company">
-              <input id="company" value={form.company} onChange={(e) => set("company", e.target.value)} className={inputCls} />
-            </Field>
             <Field label="Email" id="email">
               <input id="email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} className={inputCls} />
             </Field>

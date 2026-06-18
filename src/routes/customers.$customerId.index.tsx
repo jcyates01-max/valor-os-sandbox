@@ -136,9 +136,13 @@ function CustomerOverview() {
           ← Back to customers
         </ActionLink>
       </div>
-      <h1 className="mb-6 text-center font-display text-2xl font-bold">
+      <h1
+        className="mt-8 mb-6 text-center font-display text-5xl font-bold tracking-[-0.01em]"
+        style={{ color: "#111111", fontWeight: 700, letterSpacing: "0.01em" }}
+      >
         {customer.full_name ?? "Customer"}
       </h1>
+      <hr className="mb-8 border-0 border-t border-border" />
 
       <section className="relative space-y-4 rounded-md border border-border bg-card p-5">
         <ActionLink
@@ -160,7 +164,6 @@ function CustomerOverview() {
 
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-[140px_1fr] sm:gap-y-3">
           <Row label="Full name" value={customer.full_name} />
-          <Row label="Company" value={customer.company} />
           <Row label="Email" value={customer.email} />
           <Row label="Phone" value={customer.phone} />
           <Row
@@ -181,7 +184,7 @@ function CustomerOverview() {
           variant="primary"
           className="absolute right-3 top-3"
         >
-          Notes & Activity
+          + Notes & Activity
         </ActionLink>
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
           Customer Story
