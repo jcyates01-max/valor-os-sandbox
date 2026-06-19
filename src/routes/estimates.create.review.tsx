@@ -1021,6 +1021,13 @@ function ReviewStep() {
                               )}
                           </td>
                           <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                            {profitPL == null ? (
+                              <span className="text-[var(--brand-muted)]">—</span>
+                            ) : (
+                              fmtMoney(profitPL)
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">
                             {fmtMoney(r.line_total)}
                           </td>
                         </tr>,
