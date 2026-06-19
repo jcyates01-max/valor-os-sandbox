@@ -223,26 +223,33 @@ function CustomerOverview() {
                 ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
                 : "—";
               return (
-                <li key={e.id} className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto]">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-foreground">
-                      {e.name ?? "Untitled estimate"}
+                <li key={e.id}>
+                  <Link
+                    to="/estimates/$estimateId"
+                    params={{ estimateId: e.id }}
+                    className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-foreground">
+                        {e.name ?? "Untitled estimate"}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                        <span>{jobTypeLabel}</span>
+                        <span>•</span>
+                        <span>{estimateStatusLabel(e.status)}</span>
+                        <span>•</span>
+                        <span>Created {fmtDate(e.created_at)}</span>
+                        <span>•</span>
+                        <span>Updated {fmtDate(e.updated_at)}</span>
+                      </div>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                      <span>{jobTypeLabel}</span>
-                      <span>•</span>
-                      <span>{estimateStatusLabel(e.status)}</span>
-                      <span>•</span>
-                      <span>Created {fmtDate(e.created_at)}</span>
-                      <span>•</span>
-                      <span>Updated {fmtDate(e.updated_at)}</span>
+                    <div className="text-right text-sm font-semibold tabular-nums text-foreground sm:self-center">
+                      {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
                     </div>
-                  </div>
-                  <div className="text-right text-sm font-semibold tabular-nums text-foreground sm:self-center">
-                    {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
-                  </div>
+                  </Link>
                 </li>
               );
+
             })}
           </ul>
         )}
