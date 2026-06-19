@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CreateEstimateProvider, useCreateEstimate } from "./-create-estimate/context";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/estimates/create")({
   head: () => ({ meta: [{ title: "New Estimate — Valor" }] }),
@@ -27,7 +28,7 @@ function CreateEstimateLayout() {
 function LayoutInner() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { runSave } = useCreateEstimate();
+  const { runSave, estimateId } = useCreateEstimate();
   const [busy, setBusy] = useState(false);
 
   let activeIndex = STEPS.findIndex((s) => pathname.startsWith(s.path));
@@ -61,8 +62,22 @@ function LayoutInner() {
     setBusy(true);
     try {
       const ok = await runSave();
-      if (ok) navigate({ to: "/estimates" });
-      else toast.error("Save failed — see the error banner above.");
+      if (ok) {
+        let customerId: string | null = null;
+        if (estimateId) {
+          const { data } = await supabase
+            .from("estimates")
+            .select("customer_id")
+            .eq("id", estimateId)
+            .maybeSingle();
+          customerId = (data?.customer_id as string | null) ?? null;
+        }
+        if (customerId) {
+          navigate({ to: "/customers/$customerId", params: { customerId } });
+        } else {
+          navigate({ to: "/estimates" });
+        }
+      } else toast.error("Save failed — see the error banner above.");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error("[create-estimate] Save & exit failed:", e);
