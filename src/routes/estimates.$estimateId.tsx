@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink } from "@/components/valor/ActionButton";
+
 
 export const Route = createFileRoute("/estimates/$estimateId")({
   head: () => ({ meta: [{ title: "Estimate — Valor Estimator" }] }),
