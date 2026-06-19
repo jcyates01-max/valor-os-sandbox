@@ -21,8 +21,11 @@ type LineItem = {
   description: string | null;
   quantity: number | null;
   unit: string | null;
+  unit_cost: number | null;
+  margin_pct: number | null;
   line_total: number | null;
 };
+
 
 type EstimateRow = {
   id: string;
