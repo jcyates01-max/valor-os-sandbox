@@ -831,6 +831,11 @@ function ReviewStep() {
         <div className="space-y-8">
           {grouped.map(([section, rows]) => {
             const subtotal = rows.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
+            const sectionCost = rows.reduce(
+              (s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_cost) || 0),
+              0,
+            );
+            const sectionProfit = subtotal - sectionCost;
             return (
               <section
                 key={section}
@@ -858,6 +863,9 @@ function ReviewStep() {
                         Margin
                       </th>
                       <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Profit
+                      </th>
+                      <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
                         Line total
                       </th>
                     </tr>
@@ -872,6 +880,12 @@ function ReviewStep() {
                         ? { integer: true, min: 0 }
                         : { min: 0 };
                       const ucOpts = allowNegUc ? {} : { min: 0 };
+                      const qNumPL = Number(r.quantity);
+                      const ucNumPL = Number(r.unit_cost);
+                      const hasCostPL = Number.isFinite(qNumPL) && Number.isFinite(ucNumPL);
+                      const profitPL = hasCostPL
+                        ? Number(r.line_total) - qNumPL * ucNumPL
+                        : null;
                       const overridden = !isManual && !!r.is_overridden;
                       const computedQtyDiffers =
                         overridden &&
@@ -1007,6 +1021,13 @@ function ReviewStep() {
                               )}
                           </td>
                           <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                            {profitPL == null ? (
+                              <span className="text-[var(--brand-muted)]">—</span>
+                            ) : (
+                              fmtMoney(profitPL)
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">
                             {fmtMoney(r.line_total)}
                           </td>
                         </tr>,
@@ -1017,7 +1038,7 @@ function ReviewStep() {
                         const midpoint = (r.sort_order + next.sort_order) / 2;
                         nodes.push(
                           <tr key={r.id + "-insert"} className="border-t border-dashed border-[var(--brand-border)]/60">
-                            <td colSpan={6} className="px-4 py-1 text-left">
+                            <td colSpan={7} className="px-4 py-1 text-left">
                               <button
                                 type="button"
                                 onClick={() => void addManualLine(section, midpoint)}
@@ -1033,7 +1054,7 @@ function ReviewStep() {
                     })}
 
                     <tr className="border-t border-[var(--brand-border)]">
-                      <td colSpan={6} className="px-4 py-2 text-left">
+                      <td colSpan={7} className="px-4 py-2 text-left">
                         <button
                           type="button"
                           onClick={() => {
@@ -1048,8 +1069,15 @@ function ReviewStep() {
                     </tr>
 
                     <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg)]">
-                      <td colSpan={5} className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[var(--brand-muted)]">
+                      <td colSpan={3} className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[var(--brand-muted)]">
                         Section subtotal
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                        {fmtMoney(sectionCost)}
+                      </td>
+                      <td className="px-4 py-2.5" />
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                        {fmtMoney(sectionProfit)}
                       </td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
                         {fmtMoney(subtotal)}
@@ -1063,17 +1091,44 @@ function ReviewStep() {
           })}
 
           {/* Grand total — the moment of impact */}
-          <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-8 shadow-[var(--shadow-card)] flex items-baseline justify-between">
-            <span className="font-sans font-semibold uppercase tracking-[0.08em] text-[13px] text-[var(--brand-muted)]">
-              Grand total
-            </span>
-            <span
-              className="font-display font-bold tabular-nums text-[#04bcbc]"
-              style={{ fontSize: "44px", lineHeight: 1 }}
-            >
-              {fmtMoney(animatedTotal)}
-            </span>
-          </section>
+          {(() => {
+            const grandCost = lines.reduce(
+              (s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_cost) || 0),
+              0,
+            );
+            const grandLineTotal = lines.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
+            const grandProfit = grandLineTotal - grandCost;
+            return (
+              <section className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden">
+                <table className="w-full text-[13px]">
+                  <tbody>
+                    <tr>
+                      <td className="px-4 py-5">
+                        <span className="font-sans font-semibold uppercase tracking-[0.08em] text-[13px] text-[var(--brand-muted)]">
+                          Grand total
+                        </span>
+                      </td>
+                      <td className="px-4 py-5 w-[140px]" />
+                      <td className="px-4 py-5 w-[100px]" />
+                      <td className="px-4 py-5 w-[160px] text-right font-mono tabular-nums font-semibold text-[#111]">
+                        {fmtMoney(grandCost)}
+                      </td>
+                      <td className="px-4 py-5 w-[120px]" />
+                      <td className="px-4 py-5 text-right font-mono tabular-nums font-semibold text-[#111]">
+                        {fmtMoney(grandProfit)}
+                      </td>
+                      <td
+                        className="px-4 py-5 text-right font-display font-bold tabular-nums text-[#04bcbc]"
+                        style={{ fontSize: "28px", lineHeight: 1 }}
+                      >
+                        {fmtMoney(animatedTotal)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+            );
+          })()}
         </div>
       )}
     </div>
