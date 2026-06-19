@@ -1054,7 +1054,7 @@ function ReviewStep() {
                     })}
 
                     <tr className="border-t border-[var(--brand-border)]">
-                      <td colSpan={6} className="px-4 py-2 text-left">
+                      <td colSpan={7} className="px-4 py-2 text-left">
                         <button
                           type="button"
                           onClick={() => {
