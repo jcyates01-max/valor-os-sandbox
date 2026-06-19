@@ -31,6 +31,7 @@ type LineItem = {
 type EstimateRow = {
   id: string;
   name: string | null;
+  status: string | null;
   customer_id: string | null;
   customers: {
     full_name: string | null;
@@ -41,6 +42,7 @@ type EstimateRow = {
     postal_code: string | null;
   } | null;
 };
+
 
 type SummaryRow = {
   grand_total: number | null;
