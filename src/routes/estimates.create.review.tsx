@@ -1069,8 +1069,15 @@ function ReviewStep() {
                     </tr>
 
                     <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg)]">
-                      <td colSpan={5} className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[var(--brand-muted)]">
+                      <td colSpan={3} className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[var(--brand-muted)]">
                         Section subtotal
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                        {fmtMoney(sectionCost)}
+                      </td>
+                      <td className="px-4 py-2.5" />
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                        {fmtMoney(sectionProfit)}
                       </td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
                         {fmtMoney(subtotal)}
