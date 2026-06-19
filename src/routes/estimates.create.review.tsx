@@ -1038,7 +1038,7 @@ function ReviewStep() {
                         const midpoint = (r.sort_order + next.sort_order) / 2;
                         nodes.push(
                           <tr key={r.id + "-insert"} className="border-t border-dashed border-[var(--brand-border)]/60">
-                            <td colSpan={6} className="px-4 py-1 text-left">
+                            <td colSpan={7} className="px-4 py-1 text-left">
                               <button
                                 type="button"
                                 onClick={() => void addManualLine(section, midpoint)}
