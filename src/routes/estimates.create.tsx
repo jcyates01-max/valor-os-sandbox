@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CreateEstimateProvider, useCreateEstimate } from "./-create-estimate/context";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/estimates/create")({
   head: () => ({ meta: [{ title: "New Estimate — Valor" }] }),
