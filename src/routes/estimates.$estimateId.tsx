@@ -31,7 +31,14 @@ type EstimateRow = {
   id: string;
   name: string | null;
   customer_id: string | null;
-  customers: { full_name: string | null } | null;
+  customers: {
+    full_name: string | null;
+    address_line1: string | null;
+    address_line2: string | null;
+    city: string | null;
+    state: string | null;
+    postal_code: string | null;
+  } | null;
 };
 
 type SummaryRow = {
@@ -61,7 +68,7 @@ function ViewEstimate() {
       try {
         const estRes = await supabase
           .from("estimates")
-          .select("id, name, customer_id, customers(full_name)")
+          .select("id, name, customer_id, customers(full_name, address_line1, address_line2, city, state, postal_code)")
           .eq("id", estimateId)
           .maybeSingle();
         if (estRes.error) throw new Error(estRes.error.message);
@@ -178,10 +185,41 @@ function ViewEstimate() {
       >
         {estimate.name ?? "Estimate"}
       </h1>
-      {customerName && (
-        <p className="mb-4 text-center text-sm text-muted-foreground">{customerName}</p>
-      )}
       <hr className="mb-8 border-0 border-t border-border" />
+
+      {(() => {
+        const c = estimate.customers;
+        const cityLine = c
+          ? [c.city, [c.state, c.postal_code].filter(Boolean).join(" ")]
+              .filter((s) => s && String(s).trim().length > 0)
+              .join(", ")
+          : "";
+        return (
+          <div className="mb-8 max-w-md" style={{ color: "#111111" }}>
+            <div>
+              <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.12em] text-[var(--brand-muted)] mb-1">
+                From
+              </p>
+              <p className="font-display font-bold text-[15px] leading-tight">Valor Construction</p>
+              <p className="text-[13px] leading-snug">12404 Country Day Cir</p>
+              <p className="text-[13px] leading-snug">Fort Myers, FL 33913</p>
+            </div>
+            <hr className="my-4 border-0 border-t border-border" />
+            <div>
+              <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.12em] text-[var(--brand-muted)] mb-1">
+                Prepared for
+              </p>
+              {customerName && (
+                <p className="font-display font-bold text-[15px] leading-tight">{customerName}</p>
+              )}
+              {c?.address_line1 && <p className="text-[13px] leading-snug">{c.address_line1}</p>}
+              {c?.address_line2 && <p className="text-[13px] leading-snug">{c.address_line2}</p>}
+              {cityLine && <p className="text-[13px] leading-snug">{cityLine}</p>}
+              <p className="text-[13px] leading-snug mt-2">Sales Design Guide: Joshua Yates</p>
+            </div>
+          </div>
+        );
+      })()}
 
       {lines.length === 0 ? (
         <div className="rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">
