@@ -164,7 +164,7 @@ function ViewEstimate() {
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-8">
-      <div className="mb-4">
+      <div className="mb-4 flex items-center justify-between gap-3">
         {customerId ? (
           <ActionLink
             to="/customers/$customerId"
@@ -180,7 +180,18 @@ function ViewEstimate() {
             Back
           </ActionLink>
         )}
+        {estimate.status === "draft" && (
+          <ActionLink
+            to="/estimates/create/setup"
+            search={{ id: estimate.id }}
+            variant="primary"
+          >
+            <Pencil className="h-4 w-4" strokeWidth={3} />
+            Edit
+          </ActionLink>
+        )}
       </div>
+
 
       <h1
         className="mt-6 mb-2 text-center font-display text-2xl font-bold"
