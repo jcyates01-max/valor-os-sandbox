@@ -39,13 +39,21 @@ function LayoutInner() {
     if (target) navigate({ to: target.path });
   };
 
+  const isLastStep = activeIndex === STEPS.length - 1;
   const onContinue = async () => {
     if (busy) return;
     setBusy(true);
     try {
       const ok = await runSave();
-      if (ok && activeIndex < STEPS.length - 1) goTo(activeIndex + 1);
-      else if (!ok) toast.error("Save failed — see the error banner above.");
+      if (ok && isLastStep) {
+        if (estimateId) {
+          navigate({ to: "/estimates/$estimateId", params: { estimateId } });
+        } else {
+          toast.error("No estimate to review yet.");
+        }
+      } else if (ok && activeIndex < STEPS.length - 1) {
+        goTo(activeIndex + 1);
+      } else if (!ok) toast.error("Save failed — see the error banner above.");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error("[create-estimate] Continue save failed:", e);
