@@ -831,6 +831,11 @@ function ReviewStep() {
         <div className="space-y-8">
           {grouped.map(([section, rows]) => {
             const subtotal = rows.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
+            const sectionCost = rows.reduce(
+              (s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_cost) || 0),
+              0,
+            );
+            const sectionProfit = subtotal - sectionCost;
             return (
               <section
                 key={section}
