@@ -1091,17 +1091,44 @@ function ReviewStep() {
           })}
 
           {/* Grand total — the moment of impact */}
-          <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-8 shadow-[var(--shadow-card)] flex items-baseline justify-between">
-            <span className="font-sans font-semibold uppercase tracking-[0.08em] text-[13px] text-[var(--brand-muted)]">
-              Grand total
-            </span>
-            <span
-              className="font-display font-bold tabular-nums text-[#04bcbc]"
-              style={{ fontSize: "44px", lineHeight: 1 }}
-            >
-              {fmtMoney(animatedTotal)}
-            </span>
-          </section>
+          {(() => {
+            const grandCost = lines.reduce(
+              (s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_cost) || 0),
+              0,
+            );
+            const grandLineTotal = lines.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
+            const grandProfit = grandLineTotal - grandCost;
+            return (
+              <section className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden">
+                <table className="w-full text-[13px]">
+                  <tbody>
+                    <tr>
+                      <td className="px-4 py-5">
+                        <span className="font-sans font-semibold uppercase tracking-[0.08em] text-[13px] text-[var(--brand-muted)]">
+                          Grand total
+                        </span>
+                      </td>
+                      <td className="px-4 py-5 w-[140px]" />
+                      <td className="px-4 py-5 w-[100px]" />
+                      <td className="px-4 py-5 w-[160px] text-right font-mono tabular-nums font-semibold text-[#111]">
+                        {fmtMoney(grandCost)}
+                      </td>
+                      <td className="px-4 py-5 w-[120px]" />
+                      <td className="px-4 py-5 text-right font-mono tabular-nums font-semibold text-[#111]">
+                        {fmtMoney(grandProfit)}
+                      </td>
+                      <td
+                        className="px-4 py-5 text-right font-display font-bold tabular-nums text-[#04bcbc]"
+                        style={{ fontSize: "28px", lineHeight: 1 }}
+                      >
+                        {fmtMoney(animatedTotal)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+            );
+          })()}
         </div>
       )}
     </div>
