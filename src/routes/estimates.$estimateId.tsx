@@ -282,6 +282,10 @@ function ViewEstimate() {
                         r.quantity == null
                           ? null
                           : `${Number(r.quantity)}${r.unit ? ` ${r.unit}` : ""}`;
+                      const hasCost = r.quantity != null && r.unit_cost != null;
+                      const profit = hasCost
+                        ? Number(r.line_total ?? 0) - Number(r.quantity) * Number(r.unit_cost)
+                        : null;
                       return (
                         <tr key={r.id} className="border-t border-[var(--brand-border)]">
                           <td className="px-4 py-2.5 text-[#111]">{r.description ?? "—"}</td>
@@ -306,6 +310,13 @@ function ViewEstimate() {
                               `${Math.round(Number(r.margin_pct) * 100)}%`
                             )}
                           </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
+                            {profit == null ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : (
+                              usd.format(profit)
+                            )}
+                          </td>
                           <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
                             {r.line_total == null ? (
                               <span className="text-muted-foreground">—</span>
@@ -316,17 +327,36 @@ function ViewEstimate() {
                         </tr>
                       );
                     })}
-                    <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)]">
-                      <td
-                        colSpan={4}
-                        className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[#111]"
-                      >
-                        Subtotal
-                      </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums font-bold text-[#111]">
-                        {usd.format(subtotal)}
-                      </td>
-                    </tr>
+                    {(() => {
+                      const sectionCost = rows.reduce(
+                        (s, r) =>
+                          r.quantity != null && r.unit_cost != null
+                            ? s + Number(r.quantity) * Number(r.unit_cost)
+                            : s,
+                        0,
+                      );
+                      const sectionProfit = subtotal - sectionCost;
+                      return (
+                        <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)]">
+                          <td
+                            colSpan={2}
+                            className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[#111]"
+                          >
+                            Subtotal
+                          </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums font-bold text-[#111]">
+                            {usd.format(sectionCost)}
+                          </td>
+                          <td className="px-4 py-2.5" />
+                          <td className="px-4 py-2.5 text-right tabular-nums font-bold text-[#111]">
+                            {usd.format(sectionProfit)}
+                          </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums font-bold text-[#111]">
+                            {usd.format(subtotal)}
+                          </td>
+                        </tr>
+                      );
+                    })()}
 
                   </tbody>
                 </table>
