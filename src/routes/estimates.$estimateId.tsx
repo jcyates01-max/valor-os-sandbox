@@ -1,0 +1,260 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { AuthGate } from "@/components/AuthGate";
+import { ActionLink } from "@/components/valor/ActionButton";
+
+export const Route = createFileRoute("/estimates/$estimateId")({
+  head: () => ({ meta: [{ title: "Estimate — Valor Estimator" }] }),
+  component: () => (
+    <AuthGate>
+      <ViewEstimate />
+    </AuthGate>
+  ),
+});
+
+type LineItem = {
+  id: string;
+  section: string | null;
+  sort_order: number | null;
+  description: string | null;
+  quantity: number | null;
+  unit: string | null;
+  line_total: number | null;
+};
+
+type EstimateRow = {
+  id: string;
+  name: string | null;
+  customer_id: string | null;
+  customers: { full_name: string | null } | null;
+};
+
+type SummaryRow = {
+  grand_total: number | null;
+};
+
+const usd = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function ViewEstimate() {
+  const { estimateId } = Route.useParams();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [estimate, setEstimate] = useState<EstimateRow | null>(null);
+  const [lines, setLines] = useState<LineItem[]>([]);
+  const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const estRes = await supabase
+          .from("estimates")
+          .select("id, name, customer_id, customers(full_name)")
+          .eq("id", estimateId)
+          .maybeSingle();
+        if (estRes.error) throw new Error(estRes.error.message);
+        if (!estRes.data) throw new Error("Estimate not found.");
+        if (cancelled) return;
+        setEstimate(estRes.data as unknown as EstimateRow);
+
+        const jobRes = await supabase
+          .from("jobs")
+          .select("id")
+          .eq("estimate_id", estimateId)
+          .eq("is_current_version", true)
+          .maybeSingle();
+        if (jobRes.error) throw new Error(jobRes.error.message);
+        const jobId = jobRes.data?.id as string | undefined;
+
+        if (jobId) {
+          const liRes = await supabase
+            .from("line_items")
+            .select("id, section, sort_order, description, quantity, unit, line_total")
+            .eq("job_id", jobId)
+            .order("section")
+            .order("sort_order");
+          if (liRes.error) throw new Error(liRes.error.message);
+          if (cancelled) return;
+          setLines((liRes.data ?? []) as LineItem[]);
+        }
+
+        const sumRes = await supabase
+          .from("estimate_summaries")
+          .select("grand_total")
+          .eq("id", estimateId)
+          .maybeSingle();
+        if (!sumRes.error && sumRes.data && !cancelled) {
+          const s = sumRes.data as SummaryRow;
+          setSummaryTotal(s.grand_total == null ? null : Number(s.grand_total));
+        }
+      } catch (e) {
+        const err = e as { message?: string };
+        if (!cancelled) setError(err.message ?? "Failed to load estimate.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [estimateId]);
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, LineItem[]>();
+    for (const r of lines) {
+      const k = (r.section ?? "other") || "other";
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(r);
+    }
+    for (const arr of map.values()) {
+      arr.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    }
+    return Array.from(map.entries());
+  }, [lines]);
+
+  const computedGrand = useMemo(
+    () => lines.reduce((s, r) => s + (Number(r.line_total) || 0), 0),
+    [lines],
+  );
+  const grandTotal = summaryTotal ?? computedGrand;
+
+  const customerId = estimate?.customer_id ?? null;
+  const customerName = estimate?.customers?.full_name ?? null;
+
+  if (loading) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-8">
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </main>
+    );
+  }
+
+  if (error || !estimate) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-8">
+        <p className="text-sm text-muted-foreground">{error ?? "Estimate not found."}</p>
+        <Link to="/" className="mt-4 inline-block text-sm text-primary hover:underline">
+          ← Back to home
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-4xl px-6 py-8">
+      <div className="mb-4">
+        {customerId ? (
+          <ActionLink
+            to="/customers/$customerId"
+            params={{ customerId }}
+            variant="secondary"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={3} />
+            Back to customer
+          </ActionLink>
+        ) : (
+          <ActionLink to="/" variant="secondary">
+            <ArrowLeft className="h-4 w-4" strokeWidth={3} />
+            Back
+          </ActionLink>
+        )}
+      </div>
+
+      <h1
+        className="mt-6 mb-2 text-center font-display text-2xl font-bold"
+        style={{ color: "#111111", fontWeight: 700 }}
+      >
+        {estimate.name ?? "Estimate"}
+      </h1>
+      {customerName && (
+        <p className="mb-4 text-center text-sm text-muted-foreground">{customerName}</p>
+      )}
+      <hr className="mb-8 border-0 border-t border-border" />
+
+      {lines.length === 0 ? (
+        <div className="rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">
+          <p className="text-[14px] text-[var(--brand-muted)]">
+            No line items yet for this estimate.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {grouped.map(([section, rows]) => {
+            const subtotal = rows.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
+            return (
+              <section
+                key={section}
+                className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden"
+              >
+                <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
+                  {section}
+                </h2>
+                <table className="w-full text-[13px]">
+                  <thead>
+                    <tr className="bg-black text-white">
+                      <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Description
+                      </th>
+                      <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Qty
+                      </th>
+                      <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Unit
+                      </th>
+                      <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Line total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.id} className="border-t border-[var(--brand-border)]">
+                        <td className="px-4 py-2.5 text-[#111]">{r.description ?? "—"}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
+                          {r.quantity == null ? "—" : Number(r.quantity)}
+                        </td>
+                        <td className="px-4 py-2.5 text-[#111]">{r.unit ?? "—"}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
+                          {r.line_total == null ? "—" : usd.format(Number(r.line_total))}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)]">
+                      <td
+                        colSpan={3}
+                        className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[#111]"
+                      >
+                        Subtotal
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums font-bold text-[#111]">
+                        {usd.format(subtotal)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+            );
+          })}
+
+          <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-6 shadow-[var(--shadow-card)] flex items-baseline justify-between">
+            <span className="font-display font-bold text-[18px] uppercase tracking-[0.06em] text-[#111]">
+              Grand total
+            </span>
+            <span className="font-display font-bold text-[24px] tabular-nums text-[#111]">
+              {usd.format(grandTotal)}
+            </span>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
