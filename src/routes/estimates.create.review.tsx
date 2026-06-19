@@ -880,6 +880,12 @@ function ReviewStep() {
                         ? { integer: true, min: 0 }
                         : { min: 0 };
                       const ucOpts = allowNegUc ? {} : { min: 0 };
+                      const qNumPL = Number(r.quantity);
+                      const ucNumPL = Number(r.unit_cost);
+                      const hasCostPL = Number.isFinite(qNumPL) && Number.isFinite(ucNumPL);
+                      const profitPL = hasCostPL
+                        ? Number(r.line_total) - qNumPL * ucNumPL
+                        : null;
                       const overridden = !isManual && !!r.is_overridden;
                       const computedQtyDiffers =
                         overridden &&
