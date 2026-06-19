@@ -208,10 +208,13 @@ function ViewEstimate() {
                         Description
                       </th>
                       <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
-                        Qty
+                        Qty / Unit
                       </th>
-                      <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
-                        Unit
+                      <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Unit cost
+                      </th>
+                      <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Margin
                       </th>
                       <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
                         Line total
@@ -219,21 +222,48 @@ function ViewEstimate() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.id} className="border-t border-[var(--brand-border)]">
-                        <td className="px-4 py-2.5 text-[#111]">{r.description ?? "—"}</td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
-                          {r.quantity == null ? "—" : Number(r.quantity)}
-                        </td>
-                        <td className="px-4 py-2.5 text-[#111]">{r.unit ?? "—"}</td>
-                        <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
-                          {r.line_total == null ? "—" : usd.format(Number(r.line_total))}
-                        </td>
-                      </tr>
-                    ))}
+                    {rows.map((r) => {
+                      const qtyText =
+                        r.quantity == null
+                          ? null
+                          : `${Number(r.quantity)}${r.unit ? ` ${r.unit}` : ""}`;
+                      return (
+                        <tr key={r.id} className="border-t border-[var(--brand-border)]">
+                          <td className="px-4 py-2.5 text-[#111]">{r.description ?? "—"}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
+                            {qtyText == null ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : (
+                              qtyText
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
+                            {r.unit_cost == null ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : (
+                              usd.format(Number(r.unit_cost))
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
+                            {r.margin_pct == null ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : (
+                              `${Math.round(Number(r.margin_pct) * 100)}%`
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
+                            {r.line_total == null ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : (
+                              usd.format(Number(r.line_total))
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                     <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)]">
                       <td
-                        colSpan={3}
+                        colSpan={4}
                         className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[#111]"
                       >
                         Subtotal
@@ -242,6 +272,7 @@ function ViewEstimate() {
                         {usd.format(subtotal)}
                       </td>
                     </tr>
+
                   </tbody>
                 </table>
               </section>
