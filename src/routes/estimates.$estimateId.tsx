@@ -31,7 +31,14 @@ type EstimateRow = {
   id: string;
   name: string | null;
   customer_id: string | null;
-  customers: { full_name: string | null } | null;
+  customers: {
+    full_name: string | null;
+    address_line1: string | null;
+    address_line2: string | null;
+    city: string | null;
+    state: string | null;
+    postal_code: string | null;
+  } | null;
 };
 
 type SummaryRow = {
