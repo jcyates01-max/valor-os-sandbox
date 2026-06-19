@@ -136,11 +136,12 @@ function LayoutInner() {
             <PrimaryButton
               type="button"
               onClick={onContinue}
-              disabled={isLast || busy}
+              disabled={busy}
               trailingArrow={!isLast}
             >
-              {busy ? "Saving…" : isLast ? "Finish" : "Continue"}
+              {busy ? "Saving…" : isLast ? "Final Review" : "Continue"}
             </PrimaryButton>
+
           </div>
         </div>
       </footer>
