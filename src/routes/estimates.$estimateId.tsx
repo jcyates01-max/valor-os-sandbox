@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink } from "@/components/valor/ActionButton";
+
 
 export const Route = createFileRoute("/estimates/$estimateId")({
   head: () => ({ meta: [{ title: "Estimate — Valor Estimator" }] }),
@@ -30,6 +31,7 @@ type LineItem = {
 type EstimateRow = {
   id: string;
   name: string | null;
+  status: string | null;
   customer_id: string | null;
   customers: {
     full_name: string | null;
@@ -40,6 +42,7 @@ type EstimateRow = {
     postal_code: string | null;
   } | null;
 };
+
 
 type SummaryRow = {
   grand_total: number | null;
@@ -68,7 +71,7 @@ function ViewEstimate() {
       try {
         const estRes = await supabase
           .from("estimates")
-          .select("id, name, customer_id, customers(full_name, address_line1, address_line2, city, state, postal_code)")
+          .select("id, name, status, customer_id, customers(full_name, address_line1, address_line2, city, state, postal_code)")
           .eq("id", estimateId)
           .maybeSingle();
         if (estRes.error) throw new Error(estRes.error.message);
@@ -161,7 +164,7 @@ function ViewEstimate() {
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-8">
-      <div className="mb-4">
+      <div className="mb-4 flex items-center justify-between gap-3">
         {customerId ? (
           <ActionLink
             to="/customers/$customerId"
@@ -177,7 +180,18 @@ function ViewEstimate() {
             Back
           </ActionLink>
         )}
+        {estimate.status === "draft" && (
+          <ActionLink
+            to="/estimates/create/setup"
+            search={{ id: estimate.id }}
+            variant="primary"
+          >
+            <Pencil className="h-4 w-4" strokeWidth={3} />
+            Edit
+          </ActionLink>
+        )}
       </div>
+
 
       <h1
         className="mt-6 mb-2 text-center font-display text-2xl font-bold"
