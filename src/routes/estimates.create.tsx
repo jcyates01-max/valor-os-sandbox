@@ -28,7 +28,7 @@ function CreateEstimateLayout() {
 function LayoutInner() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { runSave } = useCreateEstimate();
+  const { runSave, estimateId } = useCreateEstimate();
   const [busy, setBusy] = useState(false);
 
   let activeIndex = STEPS.findIndex((s) => pathname.startsWith(s.path));
