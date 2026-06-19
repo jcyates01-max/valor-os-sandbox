@@ -364,14 +364,42 @@ function ViewEstimate() {
             );
           })}
 
-          <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-6 shadow-[var(--shadow-card)] flex items-baseline justify-between">
-            <span className="font-display font-bold text-[18px] uppercase tracking-[0.06em] text-[#111]">
-              Grand total
-            </span>
-            <span className="font-display font-bold text-[24px] tabular-nums text-[#111]">
-              {usd.format(grandTotal)}
-            </span>
-          </section>
+          {(() => {
+            const grandCost = lines.reduce(
+              (s, r) =>
+                r.quantity != null && r.unit_cost != null
+                  ? s + Number(r.quantity) * Number(r.unit_cost)
+                  : s,
+              0,
+            );
+            const grandProfit = grandTotal - grandCost;
+            return (
+              <section className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden">
+                <table className="w-full text-[13px]">
+                  <tbody>
+                    <tr>
+                      <td className="px-4 py-5">
+                        <span className="font-display font-bold text-[18px] uppercase tracking-[0.06em] text-[#111]">
+                          Grand total
+                        </span>
+                      </td>
+                      <td className="px-4 py-5" />
+                      <td className="px-4 py-5 text-right tabular-nums font-bold text-[#111]">
+                        {usd.format(grandCost)}
+                      </td>
+                      <td className="px-4 py-5" />
+                      <td className="px-4 py-5 text-right tabular-nums font-bold text-[#111]">
+                        {usd.format(grandProfit)}
+                      </td>
+                      <td className="px-4 py-5 text-right font-display font-bold text-[24px] tabular-nums text-[#111]">
+                        {usd.format(grandTotal)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+            );
+          })()}
         </div>
       )}
     </main>
