@@ -1145,6 +1145,7 @@ function DetailsStep() {
         retail_price_map: input.retail_price_map,
         needs_plumbing: false,
         quantity: Math.max(0, Math.floor(input.quantity || 1)),
+        dealer_discount_pct: null,
       };
       const { data, error: e } = await supabase
         .from("job_appliances")
