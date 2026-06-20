@@ -330,8 +330,6 @@ function ReviewStep() {
           tileWastePct: job.tile_waste_pct == null ? undefined : Number(job.tile_waste_pct),
           largeFormat: job.finish_large_format_tile
             ? {
-                groutWidthIn:
-                  job.lf_grout_width_in == null ? undefined : Number(job.lf_grout_width_in),
                 tileWidthIn:
                   job.lf_tile_width_in == null ? undefined : Number(job.lf_tile_width_in),
                 tileHeightIn:
