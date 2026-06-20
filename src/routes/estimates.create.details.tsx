@@ -1038,6 +1038,7 @@ function DetailsStep() {
     async (c: ApplianceCatalogRow, quantity: number): Promise<JobApplianceRow | null> => {
       if (!jobId) return null;
       const qty = Math.max(1, Math.floor(quantity || 1));
+      const discSnap = c.brand && c.brand in brandMarkups ? brandMarkups[c.brand] : null;
       const payload = {
         job_id: jobId,
         appliance_id: c.id,
@@ -1049,6 +1050,7 @@ function DetailsStep() {
         retail_price_map: c.retail_price_map,
         needs_plumbing: c.needs_plumbing,
         quantity: qty,
+        dealer_discount_pct: discSnap,
       };
       const { data, error: e } = await supabase
         .from("job_appliances")
