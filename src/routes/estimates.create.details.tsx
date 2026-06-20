@@ -1078,7 +1078,7 @@ function DetailsStep() {
       setAppliances((prev) => [...prev, row]);
       return row;
     },
-    [jobId],
+    [jobId, brandMarkups],
   );
 
   const addApplianceFromCatalog = useCallback(
