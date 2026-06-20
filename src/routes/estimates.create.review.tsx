@@ -508,22 +508,72 @@ function ReviewStep() {
         allLines.push(...priceTrades(tradesInput, markups));
       }
 
-      // Appliances — no engine dependency, no markup; bill at snapshot retail.
+      // Appliances — billed at snapshot retail (MAP); internal Unit Cost / Margin / Profit
+      // reflect Josh's true dealer cost via brand_markup.dealer_discount_pct (snapshotted
+      // on the row; fallback to current brand_markup lookup; fallback to 0).
       {
         const { data: aRows, error: aErr } = await supabase
           .from("job_appliances")
-          .select("id, item_name, brand, retail_price_map, quantity")
+          .select("id, item_name, brand, retail_price_map, quantity, dealer_discount_pct")
           .eq("job_id", jid);
         if (aErr) throw new Error("job_appliances read failed: " + aErr.message);
-        const items = (aRows ?? []).map((r) => ({
+        const rows = (aRows ?? []) as Array<Record<string, unknown>>;
+
+        // Fallback lookup for rows with NULL snapshot (added before this change).
+        const brandsNeedingLookup = Array.from(
+          new Set(
+            rows
+              .filter((r) => r.dealer_discount_pct == null && r.brand != null)
+              .map((r) => r.brand as string),
+          ),
+        );
+        const brandDisc = new Map<string, number | null>();
+        if (brandsNeedingLookup.length > 0) {
+          const { data: bm, error: bmErr } = await supabase
+            .from("brand_markup")
+            .select("brand, dealer_discount_pct")
+            .in("brand", brandsNeedingLookup);
+          if (bmErr) throw new Error("brand_markup read failed: " + bmErr.message);
+          for (const r of (bm ?? []) as Array<Record<string, unknown>>) {
+            brandDisc.set(
+              r.brand as string,
+              r.dealer_discount_pct == null ? null : Number(r.dealer_discount_pct),
+            );
+          }
+        }
+
+        const items = rows.map((r) => ({
           id: r.id as string,
           itemName: (r.item_name as string) ?? "Appliance",
           brand: (r.brand as string | null) ?? null,
           retailPriceMap: Number(r.retail_price_map ?? 0),
           quantity: Number(r.quantity ?? 1),
         }));
-        allLines.push(...priceAppliances(items));
+        const applianceLines = priceAppliances(items);
+
+        // Override per-line internal cost numbers with true dealer cost.
+        // Customer-facing line_total is unchanged (still qty × MAP).
+        for (let i = 0; i < applianceLines.length; i++) {
+          const r = rows[i];
+          const snap = r.dealer_discount_pct;
+          const disc =
+            snap != null
+              ? Number(snap)
+              : (() => {
+                  const b = r.brand as string | null;
+                  const v = b != null ? brandDisc.get(b) : null;
+                  return v == null ? 0 : v;
+                })();
+          const safeDisc = disc >= 1 ? 0 : disc; // guard against pathological data
+          const line = applianceLines[i];
+          const retail = line.unitCost; // priceAppliances set this to retail MAP
+          line.unitCost = Math.round(retail * (1 - safeDisc) * 100) / 100;
+          line.marginPct = safeDisc === 0 ? 0 : safeDisc / (1 - safeDisc);
+          // lineTotal intentionally unchanged.
+        }
+        allLines.push(...applianceLines);
       }
+
 
       // Labor — no engine dependency; read job_labor for both job types.
       {
