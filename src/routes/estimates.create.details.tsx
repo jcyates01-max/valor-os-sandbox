@@ -1726,11 +1726,19 @@ function FinishCard({
         </div>
         <FormulaNumberInput
           label="Tile waste %"
-          value={value.tile_waste_pct === "" ? null : Number(value.tile_waste_pct)}
+          value={
+            value.tile_waste_pct === ""
+              ? null
+              : Math.round(Number(value.tile_waste_pct) * 10) / 10
+          }
           opts={{ min: 0 }}
           suffix="%"
           placeholder="0"
-          onCommit={(v) => onChange({ tile_waste_pct: v == null ? "" : String(v) })}
+          onCommit={(v) =>
+            onChange({
+              tile_waste_pct: v == null ? "" : String(Math.round(v * 10) / 10),
+            })
+          }
         />
       </div>
 
