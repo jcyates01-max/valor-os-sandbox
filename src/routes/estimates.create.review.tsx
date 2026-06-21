@@ -815,8 +815,7 @@ function ReviewStep() {
     [jobId],
   );
 
-  const deleteManualRow = useCallback(async (row: LineRow) => {
-    if (row.line_source !== "manual") return;
+  const deleteRow = useCallback(async (row: LineRow) => {
     const prevLines = lines;
     setLines((prev) => prev.filter((r) => r.id !== row.id));
     const { error: dErr } = await supabase.from("line_items").delete().eq("id", row.id);
