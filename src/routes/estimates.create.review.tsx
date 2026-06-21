@@ -18,6 +18,7 @@ import {
   type TradeAllowanceInputs,
 } from "@/lib/pricing";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
+import { Trash2 } from "lucide-react";
 
 
 export const Route = createFileRoute("/estimates/create/review")({
