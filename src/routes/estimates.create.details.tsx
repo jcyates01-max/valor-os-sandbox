@@ -315,7 +315,9 @@ function DetailsStep() {
         setFinish({
           kind: fKind,
           tile_waste_pct:
-            job.tile_waste_pct != null ? String(Number(job.tile_waste_pct) * 100) : "",
+            job.tile_waste_pct != null
+              ? String(Math.round(Number(job.tile_waste_pct) * 1000) / 10)
+              : "",
           lf_grout_width_in:
             job.lf_grout_width_in != null ? String(job.lf_grout_width_in) : "",
           lf_tile_width_in:
