@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { rankJacketCandidates, type JacketProduct, type JacketRanking } from "@/lib/jacket";
