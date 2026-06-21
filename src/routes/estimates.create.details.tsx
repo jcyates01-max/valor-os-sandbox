@@ -2609,10 +2609,11 @@ function AppliancesCard({
                   <button
                     type="button"
                     aria-label={`Remove ${r.item_name}`}
+                    title="Remove appliance"
                     onClick={() => onRemove(r.id)}
-                    className="h-9 w-9 shrink-0 rounded-[4px] border border-[var(--brand-border)] bg-white text-[16px] text-[var(--brand-muted)] hover:text-[#d64545]"
+                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-[4px] border border-[var(--brand-border)] bg-white text-[var(--brand-muted)] hover:text-[#d64545] hover:border-[#d64545]"
                   >
-                    ×
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </li>
               );
