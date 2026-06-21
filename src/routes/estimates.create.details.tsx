@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { rankJacketCandidates, type JacketProduct, type JacketRanking } from "@/lib/jacket";
@@ -315,7 +315,9 @@ function DetailsStep() {
         setFinish({
           kind: fKind,
           tile_waste_pct:
-            job.tile_waste_pct != null ? String(Number(job.tile_waste_pct) * 100) : "",
+            job.tile_waste_pct != null
+              ? String(Math.round(Number(job.tile_waste_pct) * 1000) / 10)
+              : "",
           lf_grout_width_in:
             job.lf_grout_width_in != null ? String(job.lf_grout_width_in) : "",
           lf_tile_width_in:
@@ -1724,11 +1726,19 @@ function FinishCard({
         </div>
         <FormulaNumberInput
           label="Tile waste %"
-          value={value.tile_waste_pct === "" ? null : Number(value.tile_waste_pct)}
+          value={
+            value.tile_waste_pct === ""
+              ? null
+              : Math.round(Number(value.tile_waste_pct) * 10) / 10
+          }
           opts={{ min: 0 }}
           suffix="%"
           placeholder="0"
-          onCommit={(v) => onChange({ tile_waste_pct: v == null ? "" : String(v) })}
+          onCommit={(v) =>
+            onChange({
+              tile_waste_pct: v == null ? "" : String(Math.round(v * 10) / 10),
+            })
+          }
         />
       </div>
 
@@ -2599,10 +2609,11 @@ function AppliancesCard({
                   <button
                     type="button"
                     aria-label={`Remove ${r.item_name}`}
+                    title="Remove appliance"
                     onClick={() => onRemove(r.id)}
-                    className="h-9 w-9 shrink-0 rounded-[4px] border border-[var(--brand-border)] bg-white text-[16px] text-[var(--brand-muted)] hover:text-[#d64545]"
+                    className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-[4px] border border-[var(--brand-border)] bg-white text-[var(--brand-muted)] hover:text-[#d64545] hover:border-[#d64545]"
                   >
-                    ×
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </li>
               );

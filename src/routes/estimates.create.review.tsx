@@ -18,6 +18,7 @@ import {
   type TradeAllowanceInputs,
 } from "@/lib/pricing";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
+import { Trash2 } from "lucide-react";
 
 
 export const Route = createFileRoute("/estimates/create/review")({
@@ -815,8 +816,7 @@ function ReviewStep() {
     [jobId],
   );
 
-  const deleteManualRow = useCallback(async (row: LineRow) => {
-    if (row.line_source !== "manual") return;
+  const deleteRow = useCallback(async (row: LineRow) => {
     const prevLines = lines;
     setLines((prev) => prev.filter((r) => r.id !== row.id));
     const { error: dErr } = await supabase.from("line_items").delete().eq("id", row.id);
@@ -987,7 +987,7 @@ function ReviewStep() {
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => void deleteManualRow(r)}
+                                  onClick={() => void deleteRow(r)}
                                   className="text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#d64545] hover:underline"
                                 >
                                   Remove
@@ -1076,7 +1076,18 @@ function ReviewStep() {
                             )}
                           </td>
                           <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                            {fmtMoney(r.line_total)}
+                            <div className="flex items-center justify-end gap-2">
+                              <span>{fmtMoney(r.line_total)}</span>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${r.description}`}
+                                title="Delete line"
+                                onClick={() => void deleteRow(r)}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-transparent text-[var(--brand-muted)] hover:text-[#d64545] hover:border-[#d64545]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>,
                       );
