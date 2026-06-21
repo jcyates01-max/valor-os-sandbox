@@ -1076,7 +1076,18 @@ function ReviewStep() {
                             )}
                           </td>
                           <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                            {fmtMoney(r.line_total)}
+                            <div className="flex items-center justify-end gap-2">
+                              <span>{fmtMoney(r.line_total)}</span>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${r.description}`}
+                                title="Delete line"
+                                onClick={() => void deleteRow(r)}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-transparent text-[var(--brand-muted)] hover:text-[#d64545] hover:border-[#d64545]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>,
                       );
