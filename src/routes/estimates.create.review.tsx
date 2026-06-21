@@ -987,7 +987,7 @@ function ReviewStep() {
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => void deleteManualRow(r)}
+                                  onClick={() => void deleteRow(r)}
                                   className="text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#d64545] hover:underline"
                                 >
                                   Remove
