@@ -235,6 +235,7 @@ function ReviewStep() {
                   grillWidth: Number(bs.grill_width ?? 0),
                   grillHeight: Number(bs.grill_height ?? 0),
                   ceilingHeight: Number(bs.ceiling_height ?? 0),
+                  ...(bs.tile_waste_pct == null ? {} : { tileWastePct: Number(bs.tile_waste_pct) }),
                 }
               : undefined,
             manual: manualCt,
