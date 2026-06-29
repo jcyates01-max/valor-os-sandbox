@@ -304,6 +304,8 @@ function DetailsStep() {
   const [electric, setElectric] = useState<ElectricState | null>(null);
   const [gas, setGas] = useState<GasState | null>(null);
   const [plumbing, setPlumbing] = useState<PlumbingState | null>(null);
+  // sku → material_id map for the four plumbing fixture catalog rows
+  const [plumbMatBySku, setPlumbMatBySku] = useState<Record<string, string>>({});
   const [electricAddonsCatalog, setElectricAddonsCatalog] = useState<ElectricAddonCatalog[]>([]);
   const [electricAddons, setElectricAddons] = useState<ElectricAddonRow[]>([]);
 
