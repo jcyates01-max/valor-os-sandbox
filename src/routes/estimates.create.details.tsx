@@ -1071,7 +1071,7 @@ function DetailsStep() {
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, labor]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor]);
 
   useEffect(() => {
     registerSaver(save);
