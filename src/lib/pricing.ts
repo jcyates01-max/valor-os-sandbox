@@ -644,3 +644,219 @@ export function priceLabor(
 
   return lines;
 }
+
+// =============================================================================
+// STANDARD ITEMS (special case #9) — misc catch-all + HDPE inclusions + sink/faucet.
+// -----------------------------------------------------------------------------
+// spec_misc_items_and_plumbing.md. A sibling builder like priceTrades/priceAppliances:
+//   Feature 1 — the universal nails/screws catch-all + the HDPE/composite inclusions
+//               (drawer slides, trash-pullout slides, cabinet hardware allowance, PVC ledger).
+//   Feature 2 — plumbing sink + faucet (TWO material lines ON TOP of the unchanged
+//               $400 plumbing LABOR allowance — that stays in priceTrades).
+//
+// PRICING MODEL — identical to every other line: COST × quantity × (1 + markup).
+//   * marginPct = resolveMarkup(name, category, markups). Categories here
+//     ('misc' / 'hdpe_cabinetry' / 'plumbing_fixture') carry no per-category or
+//     per-material override, so this resolves to systemDefaultPct — Josh's 30%. A
+//     job-level markup_override_pct (customerOverridePct) still wins, as intended.
+//   * Fixed items pull COST from `prices` by material name (the seeded materials.name);
+//     a missing price THROWS — same contract as priceLineItems.
+//   * Allowances (cabinet hardware, faucet) take the markup on the ENTERED amount-as-cost,
+//     the same convention trades adopted in the 2026-06 owner correction.
+//   * Every line carries a real material_id (all nine are rows in `materials`); the app
+//     maps materialName → material_id like the clean core. show_price stays FALSE
+//     (app inserts name-only) unless Josh toggles a line on.
+//
+// EMISSION RULES
+//   * Nails catch-all: EVERY job (framed + HDPE). Always exactly one line.
+//   * HDPE inclusions: hdpe_composite jobs ONLY (ignored on framed).
+//       - drawer/trash slides: emitted when the manual count > 0 (qty = count).
+//       - PVC ledger: emitted when the toggle is on.
+//       - cabinet hardware allowance: a STANDARD inclusion — emitted on EVERY HDPE job.
+//         Unlike a trade tier it is NOT skipped at $0; its cost is the editable amount,
+//         which is 0 until Josh sets a default (spec open gap #1), so it shows name-only
+//         at $0 until then.
+//   * Sink / faucet: EITHER job type; emitted only when chosen. The faucet allowance's
+//     cost is the editable amount (0 until entered).
+//
+// AMOUNT SOURCES (app supplies; migration v1.11a):
+//   * cabinetHardwareAllowanceAmount ← hdpe_job_inputs.cabinet_hardware_allowance_amount
+//   * faucetAllowanceAmount          ← job_plumbing.faucet_allowance_amount
+//   (Quantities ← hdpe_job_inputs.drawer_count / trash_pullout_count / pvc_ledger_included;
+//    sink/faucet choice ← the job_plumbing FK the app resolves to 'standard'|'full'|'allowance'.)
+// =============================================================================
+
+export type SinkChoice = "standard" | "full";
+export type FaucetChoice = "standard" | "allowance";
+
+export interface StandardItemsInput {
+  jobType: "framed_finished" | "hdpe_composite";
+  prices: MaterialPrices;   // current unit cost by material name (fixed items)
+  markups: MarkupConfig;
+
+  // HDPE/composite inclusions — ignored unless jobType === 'hdpe_composite'.
+  hdpe?: {
+    drawerCount?: number | null;                     // → qty on the drawer-slides line
+    trashPulloutCount?: number | null;               // → qty on the trash-pullout-slides line
+    pvcLedgerIncluded?: boolean | null;              // → adds the PVC ledger line
+    cabinetHardwareAllowanceAmount?: number | null;  // editable COST; OWED → null/0
+  };
+
+  // Plumbing fixtures — either job type; a null choice means "not on the job".
+  plumbing?: {
+    sinkChoice?: SinkChoice | null;
+    faucetChoice?: FaucetChoice | null;
+    faucetAllowanceAmount?: number | null;           // used iff faucetChoice === 'allowance'
+  };
+}
+
+// Material names — MUST match the seeded materials.name (migration v1.11). Same
+// name-coupling the clean core already accepts (CLEAN_CORE hardcodes 'Aluminum 2x2
+// stick', etc.); renaming a catalog material means updating it here too.
+const STD_NAME = {
+  nails:          "Nails, screws, hardware & misc material",
+  drawerSlide:    "Drawer slides (stainless)",
+  trashSlide:     "Trash-pullout slides (stainless)",
+  hardwareAllow:  "Cabinet hardware allowance",
+  pvcLedger:      "PVC ledger for cabinet mounting",
+  sinkStandard:   "Standard sink (bar/prep)",
+  sinkFull:       "Full-size kitchen sink",
+  faucetStandard: "Standard faucet",
+  faucetAllow:    "Faucet allowance",
+} as const;
+
+/** A fixed-catalog line: COST pulled from `prices` by name (throws if absent), × markup. */
+function stdFixedLine(
+  name: string,
+  category: string,
+  calcReference: string,
+  section: string,
+  sortOrder: number,
+  unit: string,
+  description: string,
+  quantity: number,
+  prices: MaterialPrices,
+  markups: MarkupConfig,
+): PricedLine {
+  const unitCost = prices[name];
+  if (unitCost == null) {
+    throw new Error(`pricing: no current price for material "${name}"`);
+  }
+  const marginPct = resolveMarkup(name, category, markups);
+  return {
+    calcReference,
+    materialName: name,
+    description,
+    section,
+    sortOrder,
+    unit,
+    quantity,
+    unitCost,
+    marginPct,
+    lineTotal: round2(quantity * unitCost * (1 + marginPct)),
+  };
+}
+
+/** An allowance line: COST is the entered amount (no catalog price), × markup. */
+function stdAllowanceLine(
+  name: string,
+  category: string,
+  calcReference: string,
+  section: string,
+  sortOrder: number,
+  description: string,
+  amount: number,
+  markups: MarkupConfig,
+): PricedLine {
+  const marginPct = resolveMarkup(name, category, markups);
+  return {
+    calcReference,
+    materialName: name,
+    description,
+    section,
+    sortOrder,
+    unit: "allowance",
+    quantity: 1,
+    unitCost: amount,
+    marginPct,
+    lineTotal: round2(amount * (1 + marginPct)),
+  };
+}
+
+/**
+ * Price the standard line items + plumbing fixtures. Returns PricedLine[] to
+ * concatenate with the other builders' output (like priceStone / priceTrades).
+ */
+export function priceStandardItems(input: StandardItemsInput): PricedLine[] {
+  const { jobType, prices, markups } = input;
+  const lines: PricedLine[] = [];
+
+  // --- Universal catch-all — every job ---------------------------------------
+  lines.push(stdFixedLine(
+    STD_NAME.nails, "misc", "misc:hardware", "misc", 1, "each",
+    "Nails, screws, hardware & misc material", 1, prices, markups,
+  ));
+
+  // --- HDPE/composite inclusions — hdpe_composite only -----------------------
+  if (jobType === "hdpe_composite") {
+    const h = input.hdpe ?? {};
+
+    const drawers = h.drawerCount ?? 0;
+    if (drawers > 0) {
+      lines.push(stdFixedLine(
+        STD_NAME.drawerSlide, "hdpe_cabinetry", "hdpe:drawer_slides", "materials",
+        50, "each", "Drawer slides (stainless)", drawers, prices, markups,
+      ));
+    }
+
+    const trash = h.trashPulloutCount ?? 0;
+    if (trash > 0) {
+      lines.push(stdFixedLine(
+        STD_NAME.trashSlide, "hdpe_cabinetry", "hdpe:trash_pullout_slides", "materials",
+        51, "each", "Trash-pullout slides (stainless)", trash, prices, markups,
+      ));
+    }
+
+    // Standard inclusion: always emitted on HDPE (NOT skipped at $0). Cost is the
+    // editable amount — 0 until Josh sets a default (spec open gap #1).
+    lines.push(stdAllowanceLine(
+      STD_NAME.hardwareAllow, "hdpe_cabinetry", "hdpe:cabinet_hardware_allowance",
+      "materials", 52, "Cabinet hardware allowance",
+      h.cabinetHardwareAllowanceAmount ?? 0, markups,
+    ));
+
+    if (h.pvcLedgerIncluded) {
+      lines.push(stdFixedLine(
+        STD_NAME.pvcLedger, "hdpe_cabinetry", "hdpe:pvc_ledger", "materials",
+        53, "each", "PVC ledger for cabinet mounting", 1, prices, markups,
+      ));
+    }
+  }
+
+  // --- Plumbing fixtures — either job type, only when chosen -----------------
+  const p = input.plumbing ?? {};
+
+  if (p.sinkChoice === "standard" || p.sinkChoice === "full") {
+    const isFull = p.sinkChoice === "full";
+    lines.push(stdFixedLine(
+      isFull ? STD_NAME.sinkFull : STD_NAME.sinkStandard,
+      "plumbing_fixture", "plumbing:sink", "materials", 54, "each",
+      isFull ? "Full-size kitchen sink" : "Standard sink (bar/prep)",
+      1, prices, markups,
+    ));
+  }
+
+  if (p.faucetChoice === "standard") {
+    lines.push(stdFixedLine(
+      STD_NAME.faucetStandard, "plumbing_fixture", "plumbing:faucet", "materials",
+      55, "each", "Standard faucet", 1, prices, markups,
+    ));
+  } else if (p.faucetChoice === "allowance") {
+    lines.push(stdAllowanceLine(
+      STD_NAME.faucetAllow, "plumbing_fixture", "plumbing:faucet", "materials",
+      55, "Faucet allowance", p.faucetAllowanceAmount ?? 0, markups,
+    ));
+  }
+
+  return lines;
+}
