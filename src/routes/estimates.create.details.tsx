@@ -563,9 +563,35 @@ function DetailsStep() {
           const amt = (pRow.amount as number | null) ?? null;
           const ovr = !!pRow.is_overridden;
           const seeded = !ovr && (amt == null || amt === 0);
+          // Resolve sku→id map for the four plumbing fixtures so we can render
+          // selectors and (later) persist FK ids without keeping skus in state.
+          const skus = [
+            PLUMB_SKU.sinkStd, PLUMB_SKU.sinkFull,
+            PLUMB_SKU.faucetStd, PLUMB_SKU.faucetAllow,
+          ];
+          const { data: pMats, error: pmErr } = await supabase
+            .from("materials")
+            .select("id, sku")
+            .in("sku", skus);
+          if (pmErr) throw new Error("materials (plumbing) read failed: " + pmErr.message);
+          const skuById = new Map<string, string>();
+          const idBySku: Record<string, string> = {};
+          for (const m of pMats ?? []) {
+            const id = m.id as string;
+            const sku = m.sku as string;
+            skuById.set(id, sku);
+            idBySku[sku] = id;
+          }
+          setPlumbMatBySku(idBySku);
+          const sinkSku = pRow.sink_material_id ? skuById.get(pRow.sink_material_id as string) : null;
+          const faucetSku = pRow.faucet_material_id ? skuById.get(pRow.faucet_material_id as string) : null;
+          const fAllow = (pRow.faucet_allowance_amount as number | null) ?? null;
           setPlumbing({
             amount: seeded ? String(PLUMBING_DEFAULT) : amt == null ? "" : String(amt),
             is_overridden: ovr,
+            sink_choice: skuToSinkChoice(sinkSku),
+            faucet_choice: skuToFaucetChoice(faucetSku),
+            faucet_allowance_amount: fAllow == null ? "" : String(fAllow),
           });
         }
 
