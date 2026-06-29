@@ -247,6 +247,13 @@ function DetailsStep() {
     cabinetry_catalog_id: "",
     total_linear_feet: "",
     price_per_lf_snapshot: null,
+    color: "",
+    door_style: "",
+    handle: "",
+    drawer_count: "",
+    trash_pullout_count: "",
+    cabinet_hardware_allowance_amount: "",
+    pvc_ledger_included: false,
   });
   const [finish, setFinish] = useState<FinishInputs>(DEFAULT_FINISH);
   const [backsplash, setBacksplash] = useState<BacksplashRow | null>(null);
