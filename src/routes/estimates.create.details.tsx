@@ -162,7 +162,43 @@ type GasState = {
   amount: string;
   is_overridden: boolean;
 };
-type PlumbingState = { amount: string; is_overridden: boolean };
+type SinkChoice = "none" | "standard" | "full";
+type FaucetChoice = "none" | "standard" | "allowance";
+type PlumbingState = {
+  amount: string;
+  is_overridden: boolean;
+  sink_choice: SinkChoice;
+  faucet_choice: FaucetChoice;
+  faucet_allowance_amount: string;
+};
+
+const PLUMB_SKU = {
+  sinkStd: "PLUMB-SINK-STD",
+  sinkFull: "PLUMB-SINK-FULL",
+  faucetStd: "PLUMB-FAUCET-STD",
+  faucetAllow: "PLUMB-FAUCET-ALLOW",
+} as const;
+
+function skuToSinkChoice(sku: string | null | undefined): SinkChoice {
+  if (sku === PLUMB_SKU.sinkStd) return "standard";
+  if (sku === PLUMB_SKU.sinkFull) return "full";
+  return "none";
+}
+function skuToFaucetChoice(sku: string | null | undefined): FaucetChoice {
+  if (sku === PLUMB_SKU.faucetStd) return "standard";
+  if (sku === PLUMB_SKU.faucetAllow) return "allowance";
+  return "none";
+}
+function sinkChoiceToSku(c: SinkChoice): string | null {
+  if (c === "standard") return PLUMB_SKU.sinkStd;
+  if (c === "full") return PLUMB_SKU.sinkFull;
+  return null;
+}
+function faucetChoiceToSku(c: FaucetChoice): string | null {
+  if (c === "standard") return PLUMB_SKU.faucetStd;
+  if (c === "allowance") return PLUMB_SKU.faucetAllow;
+  return null;
+}
 
 type ElectricAddonCatalog = {
   id: string;
