@@ -911,6 +911,7 @@ function DetailsStep() {
         const hasGrill =
           backsplash.type === "A" || backsplash.type === "C" || backsplash.type === "D";
         const hasCeiling = backsplash.type === "C" || backsplash.type === "D";
+        const hasTile = backsplash.type === "B" || backsplash.type === "C";
         const { error: bsErr } = await supabase
           .from("job_backsplashes")
           .update({
@@ -919,6 +920,7 @@ function DetailsStep() {
             grill_width: hasGrill ? backsplash.grill_width : null,
             grill_height: hasGrill ? backsplash.grill_height : null,
             ceiling_height: hasCeiling ? backsplash.ceiling_height : null,
+            tile_waste_pct: hasTile ? backsplash.tile_waste_pct : null,
           })
           .eq("id", backsplash.id);
         if (bsErr) throw new Error("job_backsplashes update failed: " + bsErr.message);
