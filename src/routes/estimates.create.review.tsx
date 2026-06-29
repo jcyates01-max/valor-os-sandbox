@@ -489,7 +489,11 @@ function ReviewStep() {
           supabase.from("job_electric").select("amount").eq("job_id", jid).maybeSingle(),
           supabase.from("job_electric_addons").select("id, label, amount, unit").eq("job_id", jid),
           supabase.from("job_gas").select("amount").eq("job_id", jid).maybeSingle(),
-          supabase.from("job_plumbing").select("amount").eq("job_id", jid).maybeSingle(),
+          supabase
+            .from("job_plumbing")
+            .select("amount, sink_material_id, faucet_material_id, faucet_allowance_amount")
+            .eq("job_id", jid)
+            .maybeSingle(),
         ]);
         if (eErr) throw new Error("job_electric read failed: " + eErr.message);
         if (eAErr) throw new Error("job_electric_addons read failed: " + eAErr.message);
