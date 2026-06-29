@@ -677,12 +677,16 @@ function ReviewStep() {
           if ((hdpeInputs?.trashPulloutCount ?? 0) > 0) stdNames.push("Trash-pullout slides (stainless)");
           if (hdpeInputs?.pvcLedgerIncluded) stdNames.push("PVC ledger for cabinet mounting");
         }
-        // Allowance line ("Cabinet hardware allowance") also emitted on HDPE — needs
-        // material_id resolution but NOT a price lookup.
-        const allNames =
-          jt === "hdpe_composite"
-            ? Array.from(new Set([...stdNames, "Cabinet hardware allowance"]))
-            : stdNames;
+        // Plumbing fixtures — fixed-cost lines need a price lookup.
+        if (plumbingFixtures.sinkChoice === "standard") stdNames.push("Standard sink (bar/prep)");
+        if (plumbingFixtures.sinkChoice === "full") stdNames.push("Full-size kitchen sink");
+        if (plumbingFixtures.faucetChoice === "standard") stdNames.push("Standard faucet");
+
+        // Allowance lines need material_id resolution but NOT a price lookup.
+        const extraAllowNames: string[] = [];
+        if (jt === "hdpe_composite") extraAllowNames.push("Cabinet hardware allowance");
+        if (plumbingFixtures.faucetChoice === "allowance") extraAllowNames.push("Faucet allowance");
+        const allNames = Array.from(new Set([...stdNames, ...extraAllowNames]));
 
         const { data: stdMats, error: smErr } = await supabase
           .from("materials")
@@ -707,14 +711,32 @@ function ReviewStep() {
           if (c != null) stdPrices[nm] = c;
         }
 
-        allLines.push(
-          ...priceStandardItems({
-            jobType: jt,
-            prices: stdPrices,
-            markups,
-            ...(hdpeInputs ? { hdpe: hdpeInputs } : {}),
-          }),
-        );
+        const stdLines = priceStandardItems({
+          jobType: jt,
+          prices: stdPrices,
+          markups,
+          ...(hdpeInputs ? { hdpe: hdpeInputs } : {}),
+          plumbing: {
+            sinkChoice: plumbingFixtures.sinkChoice,
+            faucetChoice: plumbingFixtures.faucetChoice,
+            faucetAllowanceAmount: plumbingFixtures.faucetAllowanceAmount,
+          },
+        });
+        allLines.push(...stdLines);
+      }
+
+      // Customer-document grouping: co-locate the plumbing trade hook-up
+      // allowance and the sink/faucet fixture lines under a single "Plumbing"
+      // heading. The frozen pricing modules emit these into different sections
+      // ("trades" vs "materials"); we rebrand at the persistence layer only.
+      for (const l of allLines) {
+        if (
+          l.calcReference === "trade:plumbing" ||
+          l.calcReference === "plumbing:sink" ||
+          l.calcReference === "plumbing:faucet"
+        ) {
+          l.section = "plumbing";
+        }
       }
 
 
