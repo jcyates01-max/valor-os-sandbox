@@ -478,7 +478,7 @@ function DetailsStep() {
             .maybeSingle(),
           supabase
             .from("job_plumbing")
-            .select("amount, is_overridden")
+            .select("amount, is_overridden, sink_material_id, faucet_material_id, faucet_allowance_amount")
             .eq("job_id", jid)
             .maybeSingle(),
         ]);
