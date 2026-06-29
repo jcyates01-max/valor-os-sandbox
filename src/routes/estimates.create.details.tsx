@@ -162,7 +162,43 @@ type GasState = {
   amount: string;
   is_overridden: boolean;
 };
-type PlumbingState = { amount: string; is_overridden: boolean };
+type SinkChoice = "none" | "standard" | "full";
+type FaucetChoice = "none" | "standard" | "allowance";
+type PlumbingState = {
+  amount: string;
+  is_overridden: boolean;
+  sink_choice: SinkChoice;
+  faucet_choice: FaucetChoice;
+  faucet_allowance_amount: string;
+};
+
+const PLUMB_SKU = {
+  sinkStd: "PLUMB-SINK-STD",
+  sinkFull: "PLUMB-SINK-FULL",
+  faucetStd: "PLUMB-FAUCET-STD",
+  faucetAllow: "PLUMB-FAUCET-ALLOW",
+} as const;
+
+function skuToSinkChoice(sku: string | null | undefined): SinkChoice {
+  if (sku === PLUMB_SKU.sinkStd) return "standard";
+  if (sku === PLUMB_SKU.sinkFull) return "full";
+  return "none";
+}
+function skuToFaucetChoice(sku: string | null | undefined): FaucetChoice {
+  if (sku === PLUMB_SKU.faucetStd) return "standard";
+  if (sku === PLUMB_SKU.faucetAllow) return "allowance";
+  return "none";
+}
+function sinkChoiceToSku(c: SinkChoice): string | null {
+  if (c === "standard") return PLUMB_SKU.sinkStd;
+  if (c === "full") return PLUMB_SKU.sinkFull;
+  return null;
+}
+function faucetChoiceToSku(c: FaucetChoice): string | null {
+  if (c === "standard") return PLUMB_SKU.faucetStd;
+  if (c === "allowance") return PLUMB_SKU.faucetAllow;
+  return null;
+}
 
 type ElectricAddonCatalog = {
   id: string;
@@ -268,6 +304,8 @@ function DetailsStep() {
   const [electric, setElectric] = useState<ElectricState | null>(null);
   const [gas, setGas] = useState<GasState | null>(null);
   const [plumbing, setPlumbing] = useState<PlumbingState | null>(null);
+  // sku → material_id map for the four plumbing fixture catalog rows
+  const [plumbMatBySku, setPlumbMatBySku] = useState<Record<string, string>>({});
   const [electricAddonsCatalog, setElectricAddonsCatalog] = useState<ElectricAddonCatalog[]>([]);
   const [electricAddons, setElectricAddons] = useState<ElectricAddonRow[]>([]);
 
@@ -442,7 +480,7 @@ function DetailsStep() {
             .maybeSingle(),
           supabase
             .from("job_plumbing")
-            .select("amount, is_overridden")
+            .select("amount, is_overridden, sink_material_id, faucet_material_id, faucet_allowance_amount")
             .eq("job_id", jid)
             .maybeSingle(),
         ]);
@@ -525,9 +563,35 @@ function DetailsStep() {
           const amt = (pRow.amount as number | null) ?? null;
           const ovr = !!pRow.is_overridden;
           const seeded = !ovr && (amt == null || amt === 0);
+          // Resolve sku→id map for the four plumbing fixtures so we can render
+          // selectors and (later) persist FK ids without keeping skus in state.
+          const skus = [
+            PLUMB_SKU.sinkStd, PLUMB_SKU.sinkFull,
+            PLUMB_SKU.faucetStd, PLUMB_SKU.faucetAllow,
+          ];
+          const { data: pMats, error: pmErr } = await supabase
+            .from("materials")
+            .select("id, sku")
+            .in("sku", skus);
+          if (pmErr) throw new Error("materials (plumbing) read failed: " + pmErr.message);
+          const skuById = new Map<string, string>();
+          const idBySku: Record<string, string> = {};
+          for (const m of pMats ?? []) {
+            const id = m.id as string;
+            const sku = m.sku as string;
+            skuById.set(id, sku);
+            idBySku[sku] = id;
+          }
+          setPlumbMatBySku(idBySku);
+          const sinkSku = pRow.sink_material_id ? skuById.get(pRow.sink_material_id as string) : null;
+          const faucetSku = pRow.faucet_material_id ? skuById.get(pRow.faucet_material_id as string) : null;
+          const fAllow = (pRow.faucet_allowance_amount as number | null) ?? null;
           setPlumbing({
             amount: seeded ? String(PLUMBING_DEFAULT) : amt == null ? "" : String(amt),
             is_overridden: ovr,
+            sink_choice: skuToSinkChoice(sinkSku),
+            faucet_choice: skuToFaucetChoice(faucetSku),
+            faucet_allowance_amount: fAllow == null ? "" : String(fAllow),
           });
         }
 
@@ -954,11 +1018,22 @@ function DetailsStep() {
       }
       if (plumbing) {
         const amtNum = plumbing.amount === "" ? null : Number(plumbing.amount);
+        const sinkSku = sinkChoiceToSku(plumbing.sink_choice);
+        const faucetSku = faucetChoiceToSku(plumbing.faucet_choice);
+        const sinkId = sinkSku ? (plumbMatBySku[sinkSku] ?? null) : null;
+        const faucetId = faucetSku ? (plumbMatBySku[faucetSku] ?? null) : null;
+        const fAllow =
+          plumbing.faucet_choice === "allowance" && plumbing.faucet_allowance_amount !== ""
+            ? Number(plumbing.faucet_allowance_amount)
+            : null;
         const { error: e } = await supabase
           .from("job_plumbing")
           .update({
             amount: amtNum,
             is_overridden: plumbing.is_overridden,
+            sink_material_id: sinkId,
+            faucet_material_id: faucetId,
+            faucet_allowance_amount: fAllow,
           })
           .eq("job_id", jobId);
         if (e) throw new Error("job_plumbing update failed: " + e.message);
@@ -996,7 +1071,7 @@ function DetailsStep() {
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, labor]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor]);
 
   useEffect(() => {
     registerSaver(save);
@@ -2261,13 +2336,34 @@ function TradesCard({
   const editPlumbingAmount = (v: number | null) => {
     if (!plumbing) return;
     onPlumbingChange({
+      ...plumbing,
       amount: v == null ? "" : String(v),
       is_overridden: true,
     });
   };
   const resetPlumbing = () => {
     if (!plumbing) return;
-    onPlumbingChange({ amount: String(PLUMBING_DEFAULT), is_overridden: false });
+    onPlumbingChange({ ...plumbing, amount: String(PLUMBING_DEFAULT), is_overridden: false });
+  };
+  const pickSink = (c: SinkChoice) => {
+    if (!plumbing) return;
+    onPlumbingChange({ ...plumbing, sink_choice: c });
+  };
+  const pickFaucet = (c: FaucetChoice) => {
+    if (!plumbing) return;
+    onPlumbingChange({
+      ...plumbing,
+      faucet_choice: c,
+      // Clear the allowance amount when leaving the allowance choice.
+      faucet_allowance_amount: c === "allowance" ? plumbing.faucet_allowance_amount : "",
+    });
+  };
+  const editFaucetAllowance = (v: number | null) => {
+    if (!plumbing) return;
+    onPlumbingChange({
+      ...plumbing,
+      faucet_allowance_amount: v == null ? "" : String(v),
+    });
   };
 
   return (
@@ -2356,6 +2452,39 @@ function TradesCard({
               label={`Reset to $${PLUMBING_DEFAULT}`}
               onClick={resetPlumbing}
             />
+            <TradeTierSelect
+              label="Sink"
+              options={[
+                { id: "none", label: "None" },
+                { id: "standard", label: "Standard sink (bar/prep)" },
+                { id: "full", label: "Full-size kitchen sink" },
+              ]}
+              value={plumbing.sink_choice}
+              onChange={(v) => pickSink(v as SinkChoice)}
+            />
+            <TradeTierSelect
+              label="Faucet"
+              options={[
+                { id: "none", label: "None" },
+                { id: "standard", label: "Standard faucet" },
+                { id: "allowance", label: "Faucet allowance" },
+              ]}
+              value={plumbing.faucet_choice}
+              onChange={(v) => pickFaucet(v as FaucetChoice)}
+            />
+            {plumbing.faucet_choice === "allowance" && (
+              <FormulaNumberInput
+                label="Faucet allowance"
+                value={
+                  plumbing.faucet_allowance_amount === ""
+                    ? null
+                    : Number(plumbing.faucet_allowance_amount)
+                }
+                opts={{ min: 0 }}
+                suffix="$"
+                onCommit={editFaucetAllowance}
+              />
+            )}
           </TradeBlock>
         )}
       </div>

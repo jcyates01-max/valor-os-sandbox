@@ -478,6 +478,14 @@ function ReviewStep() {
         }
       }
 
+      // Plumbing fixture inputs are read in the trades block below and reused
+      // by the standard items block; declared here so both blocks can see it.
+      let plumbingFixtures: {
+        sinkChoice: "standard" | "full" | null;
+        faucetChoice: "standard" | "allowance" | null;
+        faucetAllowanceAmount: number | null;
+      } = { sinkChoice: null, faucetChoice: null, faucetAllowanceAmount: null };
+
       // Trades — no engine dependency; read trade rows for both job types.
       {
         const [
@@ -489,7 +497,11 @@ function ReviewStep() {
           supabase.from("job_electric").select("amount").eq("job_id", jid).maybeSingle(),
           supabase.from("job_electric_addons").select("id, label, amount, unit").eq("job_id", jid),
           supabase.from("job_gas").select("amount").eq("job_id", jid).maybeSingle(),
-          supabase.from("job_plumbing").select("amount").eq("job_id", jid).maybeSingle(),
+          supabase
+            .from("job_plumbing")
+            .select("amount, sink_material_id, faucet_material_id, faucet_allowance_amount")
+            .eq("job_id", jid)
+            .maybeSingle(),
         ]);
         if (eErr) throw new Error("job_electric read failed: " + eErr.message);
         if (eAErr) throw new Error("job_electric_addons read failed: " + eAErr.message);
@@ -508,6 +520,38 @@ function ReviewStep() {
           plumbingAmount: pRow ? Number(pRow.amount ?? 0) : undefined,
         };
         allLines.push(...priceTrades(tradesInput, markups));
+
+        // Resolve sink/faucet FK ids → sku → choice for priceStandardItems below.
+        if (pRow) {
+          const ids = [pRow.sink_material_id, pRow.faucet_material_id].filter(
+            (x): x is string => !!x,
+          );
+          let skuById = new Map<string, string>();
+          if (ids.length > 0) {
+            const { data: pMats, error: pmErr } = await supabase
+              .from("materials")
+              .select("id, sku")
+              .in("id", ids);
+            if (pmErr) throw new Error("materials (plumbing fixtures) read failed: " + pmErr.message);
+            skuById = new Map((pMats ?? []).map((m) => [m.id as string, m.sku as string]));
+          }
+          const sinkSku = pRow.sink_material_id ? skuById.get(pRow.sink_material_id as string) ?? null : null;
+          const faucetSku = pRow.faucet_material_id ? skuById.get(pRow.faucet_material_id as string) ?? null : null;
+          plumbingFixtures = {
+            sinkChoice:
+              sinkSku === "PLUMB-SINK-STD" ? "standard"
+              : sinkSku === "PLUMB-SINK-FULL" ? "full"
+              : null,
+            faucetChoice:
+              faucetSku === "PLUMB-FAUCET-STD" ? "standard"
+              : faucetSku === "PLUMB-FAUCET-ALLOW" ? "allowance"
+              : null,
+            faucetAllowanceAmount:
+              pRow.faucet_allowance_amount == null
+                ? null
+                : Number(pRow.faucet_allowance_amount),
+          };
+        }
       }
 
       // Appliances — billed at snapshot retail (MAP); internal Unit Cost / Margin / Profit
@@ -633,12 +677,16 @@ function ReviewStep() {
           if ((hdpeInputs?.trashPulloutCount ?? 0) > 0) stdNames.push("Trash-pullout slides (stainless)");
           if (hdpeInputs?.pvcLedgerIncluded) stdNames.push("PVC ledger for cabinet mounting");
         }
-        // Allowance line ("Cabinet hardware allowance") also emitted on HDPE — needs
-        // material_id resolution but NOT a price lookup.
-        const allNames =
-          jt === "hdpe_composite"
-            ? Array.from(new Set([...stdNames, "Cabinet hardware allowance"]))
-            : stdNames;
+        // Plumbing fixtures — fixed-cost lines need a price lookup.
+        if (plumbingFixtures.sinkChoice === "standard") stdNames.push("Standard sink (bar/prep)");
+        if (plumbingFixtures.sinkChoice === "full") stdNames.push("Full-size kitchen sink");
+        if (plumbingFixtures.faucetChoice === "standard") stdNames.push("Standard faucet");
+
+        // Allowance lines need material_id resolution but NOT a price lookup.
+        const extraAllowNames: string[] = [];
+        if (jt === "hdpe_composite") extraAllowNames.push("Cabinet hardware allowance");
+        if (plumbingFixtures.faucetChoice === "allowance") extraAllowNames.push("Faucet allowance");
+        const allNames = Array.from(new Set([...stdNames, ...extraAllowNames]));
 
         const { data: stdMats, error: smErr } = await supabase
           .from("materials")
@@ -663,14 +711,32 @@ function ReviewStep() {
           if (c != null) stdPrices[nm] = c;
         }
 
-        allLines.push(
-          ...priceStandardItems({
-            jobType: jt,
-            prices: stdPrices,
-            markups,
-            ...(hdpeInputs ? { hdpe: hdpeInputs } : {}),
-          }),
-        );
+        const stdLines = priceStandardItems({
+          jobType: jt,
+          prices: stdPrices,
+          markups,
+          ...(hdpeInputs ? { hdpe: hdpeInputs } : {}),
+          plumbing: {
+            sinkChoice: plumbingFixtures.sinkChoice,
+            faucetChoice: plumbingFixtures.faucetChoice,
+            faucetAllowanceAmount: plumbingFixtures.faucetAllowanceAmount,
+          },
+        });
+        allLines.push(...stdLines);
+      }
+
+      // Customer-document grouping: co-locate the plumbing trade hook-up
+      // allowance and the sink/faucet fixture lines under a single "Plumbing"
+      // heading. The frozen pricing modules emit these into different sections
+      // ("trades" vs "materials"); we rebrand at the persistence layer only.
+      for (const l of allLines) {
+        if (
+          l.calcReference === "trade:plumbing" ||
+          l.calcReference === "plumbing:sink" ||
+          l.calcReference === "plumbing:faucet"
+        ) {
+          l.section = "plumbing";
+        }
       }
 
 
