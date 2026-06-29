@@ -1018,11 +1018,22 @@ function DetailsStep() {
       }
       if (plumbing) {
         const amtNum = plumbing.amount === "" ? null : Number(plumbing.amount);
+        const sinkSku = sinkChoiceToSku(plumbing.sink_choice);
+        const faucetSku = faucetChoiceToSku(plumbing.faucet_choice);
+        const sinkId = sinkSku ? (plumbMatBySku[sinkSku] ?? null) : null;
+        const faucetId = faucetSku ? (plumbMatBySku[faucetSku] ?? null) : null;
+        const fAllow =
+          plumbing.faucet_choice === "allowance" && plumbing.faucet_allowance_amount !== ""
+            ? Number(plumbing.faucet_allowance_amount)
+            : null;
         const { error: e } = await supabase
           .from("job_plumbing")
           .update({
             amount: amtNum,
             is_overridden: plumbing.is_overridden,
+            sink_material_id: sinkId,
+            faucet_material_id: faucetId,
+            faucet_allowance_amount: fAllow,
           })
           .eq("job_id", jobId);
         if (e) throw new Error("job_plumbing update failed: " + e.message);
