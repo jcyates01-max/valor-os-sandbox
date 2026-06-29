@@ -2441,6 +2441,39 @@ function TradesCard({
               label={`Reset to $${PLUMBING_DEFAULT}`}
               onClick={resetPlumbing}
             />
+            <TradeTierSelect
+              label="Sink"
+              options={[
+                { id: "none", label: "None" },
+                { id: "standard", label: "Standard sink (bar/prep)" },
+                { id: "full", label: "Full-size kitchen sink" },
+              ]}
+              value={plumbing.sink_choice}
+              onChange={(v) => pickSink(v as SinkChoice)}
+            />
+            <TradeTierSelect
+              label="Faucet"
+              options={[
+                { id: "none", label: "None" },
+                { id: "standard", label: "Standard faucet" },
+                { id: "allowance", label: "Faucet allowance" },
+              ]}
+              value={plumbing.faucet_choice}
+              onChange={(v) => pickFaucet(v as FaucetChoice)}
+            />
+            {plumbing.faucet_choice === "allowance" && (
+              <FormulaNumberInput
+                label="Faucet allowance"
+                value={
+                  plumbing.faucet_allowance_amount === ""
+                    ? null
+                    : Number(plumbing.faucet_allowance_amount)
+                }
+                opts={{ min: 0 }}
+                suffix="$"
+                onCommit={editFaucetAllowance}
+              />
+            )}
           </TradeBlock>
         )}
       </div>
