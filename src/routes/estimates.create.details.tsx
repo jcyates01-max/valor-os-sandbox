@@ -689,18 +689,30 @@ function DetailsStep() {
               .order("product_name"),
             supabase
               .from("hdpe_job_inputs")
-              .select("cabinetry_catalog_id, total_linear_feet, price_per_lf_snapshot")
+              .select("cabinetry_catalog_id, total_linear_feet, price_per_lf_snapshot, color, door_style, handle, drawer_count, trash_pullout_count, cabinet_hardware_allowance_amount, pvc_ledger_included")
               .eq("job_id", jid)
               .maybeSingle(),
           ]);
           if (cancelled) return;
           setCabCat((cc ?? []) as CabCat[]);
           if (hi) {
+            const row = hi as Record<string, unknown>;
             setHdpe({
-              cabinetry_catalog_id: (hi.cabinetry_catalog_id as string) ?? "",
+              cabinetry_catalog_id: (row.cabinetry_catalog_id as string) ?? "",
               total_linear_feet:
-                hi.total_linear_feet != null ? String(hi.total_linear_feet) : "",
-              price_per_lf_snapshot: (hi.price_per_lf_snapshot as number | null) ?? null,
+                row.total_linear_feet != null ? String(row.total_linear_feet) : "",
+              price_per_lf_snapshot: (row.price_per_lf_snapshot as number | null) ?? null,
+              color: (row.color as string | null) ?? "",
+              door_style: (row.door_style as string | null) ?? "",
+              handle: (row.handle as string | null) ?? "",
+              drawer_count: row.drawer_count != null ? String(row.drawer_count) : "",
+              trash_pullout_count:
+                row.trash_pullout_count != null ? String(row.trash_pullout_count) : "",
+              cabinet_hardware_allowance_amount:
+                row.cabinet_hardware_allowance_amount != null
+                  ? String(row.cabinet_hardware_allowance_amount)
+                  : "",
+              pvc_ledger_included: !!row.pvc_ledger_included,
             });
           }
         }
