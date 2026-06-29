@@ -73,6 +73,13 @@ type HdpeInputs = {
   cabinetry_catalog_id: string;
   total_linear_feet: string;
   price_per_lf_snapshot: number | null;
+  color: string;
+  door_style: string;
+  handle: string;
+  drawer_count: string;
+  trash_pullout_count: string;
+  cabinet_hardware_allowance_amount: string;
+  pvc_ledger_included: boolean;
 };
 
 type BacksplashRow = {
