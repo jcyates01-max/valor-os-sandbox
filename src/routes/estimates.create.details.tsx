@@ -1432,7 +1432,7 @@ function DetailsStep() {
             <FinishCard
               value={finish}
               onChange={(p) => setFinish((f) => ({ ...f, ...p }))}
-              hasTile={finish.kind === "normal_tile" || backsplash?.type === "B" || backsplash?.type === "C"}
+              hasTile={finish.kind === "normal_tile"}
             />
           </SectionGroup>
           {cabinets22.length > 0 && (
