@@ -90,6 +90,7 @@ type BacksplashRow = {
   grill_width: number | null;
   grill_height: number | null;
   ceiling_height: number | null;
+  tile_waste_pct: number | null; // stored as decimal (0.20 = 20%)
 };
 
 type FinishKind = "large_format_tile" | "normal_tile" | "stone";
