@@ -598,6 +598,85 @@ function ReviewStep() {
       }
 
 
+      // Standard items — universal nails catch-all (always) + HDPE inclusions
+      // (HDPE only). No engine dependency; reads hdpe_job_inputs directly.
+      {
+        let hdpeInputs: {
+          drawerCount?: number | null;
+          trashPulloutCount?: number | null;
+          pvcLedgerIncluded?: boolean | null;
+          cabinetHardwareAllowanceAmount?: number | null;
+        } | undefined;
+        if (jt === "hdpe_composite") {
+          const { data: hi, error: hiErr } = await supabase
+            .from("hdpe_job_inputs")
+            .select("drawer_count, trash_pullout_count, pvc_ledger_included, cabinet_hardware_allowance_amount")
+            .eq("job_id", jid)
+            .maybeSingle();
+          if (hiErr) throw new Error("hdpe_job_inputs read failed: " + hiErr.message);
+          const r = (hi ?? {}) as Record<string, unknown>;
+          hdpeInputs = {
+            drawerCount: r.drawer_count == null ? 0 : Number(r.drawer_count),
+            trashPulloutCount: r.trash_pullout_count == null ? 0 : Number(r.trash_pullout_count),
+            pvcLedgerIncluded: !!r.pvc_ledger_included,
+            cabinetHardwareAllowanceAmount:
+              r.cabinet_hardware_allowance_amount == null
+                ? 0
+                : Number(r.cabinet_hardware_allowance_amount),
+          };
+        }
+
+        // Collect names that priceStandardItems will look up (fixed-cost lines only).
+        const stdNames: string[] = ["Nails, screws, hardware & misc material"];
+        if (jt === "hdpe_composite") {
+          if ((hdpeInputs?.drawerCount ?? 0) > 0) stdNames.push("Drawer slides (stainless)");
+          if ((hdpeInputs?.trashPulloutCount ?? 0) > 0) stdNames.push("Trash-pullout slides (stainless)");
+          if (hdpeInputs?.pvcLedgerIncluded) stdNames.push("PVC ledger for cabinet mounting");
+        }
+        // Allowance line ("Cabinet hardware allowance") also emitted on HDPE — needs
+        // material_id resolution but NOT a price lookup.
+        const allNames =
+          jt === "hdpe_composite"
+            ? Array.from(new Set([...stdNames, "Cabinet hardware allowance"]))
+            : stdNames;
+
+        const { data: stdMats, error: smErr } = await supabase
+          .from("materials")
+          .select("id, name")
+          .in("name", allNames);
+        if (smErr) throw new Error("materials read failed: " + smErr.message);
+        const stdMatIds = (stdMats ?? []).map((m) => m.id as string);
+        const { data: stdPrc, error: spErr } = await supabase
+          .from("material_prices")
+          .select("material_id, unit_cost")
+          .eq("is_current", true)
+          .in("material_id", stdMatIds);
+        if (spErr) throw new Error("material_prices read failed: " + spErr.message);
+        const stdPriceByMat = new Map<string, number>(
+          (stdPrc ?? []).map((p) => [p.material_id as string, Number(p.unit_cost)]),
+        );
+        const stdPrices: Record<string, number> = {};
+        for (const m of stdMats ?? []) {
+          const nm = m.name as string;
+          idByName[nm] = m.id as string;
+          const c = stdPriceByMat.get(m.id as string);
+          if (c != null) stdPrices[nm] = c;
+        }
+
+        allLines.push(
+          ...priceStandardItems({
+            jobType: jt,
+            prices: stdPrices,
+            markups,
+            ...(hdpeInputs ? { hdpe: hdpeInputs } : {}),
+          }),
+        );
+      }
+
+
+
+
+
 
 
       // Upsert by calc_reference: match existing computed rows, update them; insert new; delete leftover.
