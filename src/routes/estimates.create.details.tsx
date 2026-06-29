@@ -384,7 +384,7 @@ function DetailsStep() {
         // Backsplash row (both job types)
         const { data: bs, error: bsErr } = await supabase
           .from("job_backsplashes")
-          .select("id, type, backsplash_height, total_width, grill_width, grill_height, ceiling_height")
+          .select("id, type, backsplash_height, total_width, grill_width, grill_height, ceiling_height, tile_waste_pct")
           .eq("job_id", jid)
           .maybeSingle();
         if (bsErr) throw new Error(bsErr.message);
