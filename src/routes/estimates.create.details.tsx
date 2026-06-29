@@ -812,11 +812,19 @@ function DetailsStep() {
           .select("job_id")
           .eq("job_id", jobId)
           .maybeSingle();
+        const numOrNullStr = (s: string) => (s === "" ? null : Number(s));
         const payload = {
           job_id: jobId,
           cabinetry_catalog_id: hdpe.cabinetry_catalog_id || null,
           total_linear_feet: lfNum,
           price_per_lf_snapshot: snapshot,
+          color: hdpe.color || null,
+          door_style: hdpe.door_style || null,
+          handle: hdpe.handle || null,
+          drawer_count: numOrNullStr(hdpe.drawer_count),
+          trash_pullout_count: numOrNullStr(hdpe.trash_pullout_count),
+          cabinet_hardware_allowance_amount: numOrNullStr(hdpe.cabinet_hardware_allowance_amount),
+          pvc_ledger_included: hdpe.pvc_ledger_included,
         };
         if (!existing) {
           const { error: e } = await supabase.from("hdpe_job_inputs").insert(payload);
