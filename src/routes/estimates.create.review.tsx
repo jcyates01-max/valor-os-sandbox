@@ -478,6 +478,14 @@ function ReviewStep() {
         }
       }
 
+      // Plumbing fixture inputs are read in the trades block below and reused
+      // by the standard items block; declared here so both blocks can see it.
+      let plumbingFixtures: {
+        sinkChoice: "standard" | "full" | null;
+        faucetChoice: "standard" | "allowance" | null;
+        faucetAllowanceAmount: number | null;
+      } = { sinkChoice: null, faucetChoice: null, faucetAllowanceAmount: null };
+
       // Trades — no engine dependency; read trade rows for both job types.
       {
         const [
@@ -512,6 +520,38 @@ function ReviewStep() {
           plumbingAmount: pRow ? Number(pRow.amount ?? 0) : undefined,
         };
         allLines.push(...priceTrades(tradesInput, markups));
+
+        // Resolve sink/faucet FK ids → sku → choice for priceStandardItems below.
+        if (pRow) {
+          const ids = [pRow.sink_material_id, pRow.faucet_material_id].filter(
+            (x): x is string => !!x,
+          );
+          let skuById = new Map<string, string>();
+          if (ids.length > 0) {
+            const { data: pMats, error: pmErr } = await supabase
+              .from("materials")
+              .select("id, sku")
+              .in("id", ids);
+            if (pmErr) throw new Error("materials (plumbing fixtures) read failed: " + pmErr.message);
+            skuById = new Map((pMats ?? []).map((m) => [m.id as string, m.sku as string]));
+          }
+          const sinkSku = pRow.sink_material_id ? skuById.get(pRow.sink_material_id as string) ?? null : null;
+          const faucetSku = pRow.faucet_material_id ? skuById.get(pRow.faucet_material_id as string) ?? null : null;
+          plumbingFixtures = {
+            sinkChoice:
+              sinkSku === "PLUMB-SINK-STD" ? "standard"
+              : sinkSku === "PLUMB-SINK-FULL" ? "full"
+              : null,
+            faucetChoice:
+              faucetSku === "PLUMB-FAUCET-STD" ? "standard"
+              : faucetSku === "PLUMB-FAUCET-ALLOW" ? "allowance"
+              : null,
+            faucetAllowanceAmount:
+              pRow.faucet_allowance_amount == null
+                ? null
+                : Number(pRow.faucet_allowance_amount),
+          };
+        }
       }
 
       // Appliances — billed at snapshot retail (MAP); internal Unit Cost / Margin / Profit
