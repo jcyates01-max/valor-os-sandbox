@@ -73,6 +73,13 @@ type HdpeInputs = {
   cabinetry_catalog_id: string;
   total_linear_feet: string;
   price_per_lf_snapshot: number | null;
+  color: string;
+  door_style: string;
+  handle: string;
+  drawer_count: string;
+  trash_pullout_count: string;
+  cabinet_hardware_allowance_amount: string;
+  pvc_ledger_included: boolean;
 };
 
 type BacksplashRow = {
@@ -240,6 +247,13 @@ function DetailsStep() {
     cabinetry_catalog_id: "",
     total_linear_feet: "",
     price_per_lf_snapshot: null,
+    color: "",
+    door_style: "",
+    handle: "",
+    drawer_count: "",
+    trash_pullout_count: "",
+    cabinet_hardware_allowance_amount: "",
+    pvc_ledger_included: false,
   });
   const [finish, setFinish] = useState<FinishInputs>(DEFAULT_FINISH);
   const [backsplash, setBacksplash] = useState<BacksplashRow | null>(null);
@@ -675,18 +689,30 @@ function DetailsStep() {
               .order("product_name"),
             supabase
               .from("hdpe_job_inputs")
-              .select("cabinetry_catalog_id, total_linear_feet, price_per_lf_snapshot")
+              .select("cabinetry_catalog_id, total_linear_feet, price_per_lf_snapshot, color, door_style, handle, drawer_count, trash_pullout_count, cabinet_hardware_allowance_amount, pvc_ledger_included")
               .eq("job_id", jid)
               .maybeSingle(),
           ]);
           if (cancelled) return;
           setCabCat((cc ?? []) as CabCat[]);
           if (hi) {
+            const row = hi as Record<string, unknown>;
             setHdpe({
-              cabinetry_catalog_id: (hi.cabinetry_catalog_id as string) ?? "",
+              cabinetry_catalog_id: (row.cabinetry_catalog_id as string) ?? "",
               total_linear_feet:
-                hi.total_linear_feet != null ? String(hi.total_linear_feet) : "",
-              price_per_lf_snapshot: (hi.price_per_lf_snapshot as number | null) ?? null,
+                row.total_linear_feet != null ? String(row.total_linear_feet) : "",
+              price_per_lf_snapshot: (row.price_per_lf_snapshot as number | null) ?? null,
+              color: (row.color as string | null) ?? "",
+              door_style: (row.door_style as string | null) ?? "",
+              handle: (row.handle as string | null) ?? "",
+              drawer_count: row.drawer_count != null ? String(row.drawer_count) : "",
+              trash_pullout_count:
+                row.trash_pullout_count != null ? String(row.trash_pullout_count) : "",
+              cabinet_hardware_allowance_amount:
+                row.cabinet_hardware_allowance_amount != null
+                  ? String(row.cabinet_hardware_allowance_amount)
+                  : "",
+              pvc_ledger_included: !!row.pvc_ledger_included,
             });
           }
         }
@@ -786,11 +812,19 @@ function DetailsStep() {
           .select("job_id")
           .eq("job_id", jobId)
           .maybeSingle();
+        const numOrNullStr = (s: string) => (s === "" ? null : Number(s));
         const payload = {
           job_id: jobId,
           cabinetry_catalog_id: hdpe.cabinetry_catalog_id || null,
           total_linear_feet: lfNum,
           price_per_lf_snapshot: snapshot,
+          color: hdpe.color || null,
+          door_style: hdpe.door_style || null,
+          handle: hdpe.handle || null,
+          drawer_count: numOrNullStr(hdpe.drawer_count),
+          trash_pullout_count: numOrNullStr(hdpe.trash_pullout_count),
+          cabinet_hardware_allowance_amount: numOrNullStr(hdpe.cabinet_hardware_allowance_amount),
+          pvc_ledger_included: hdpe.pvc_ledger_included,
         };
         if (!existing) {
           const { error: e } = await supabase.from("hdpe_job_inputs").insert(payload);
@@ -1689,8 +1723,68 @@ function HdpeCard({
             onCommit={(v) => onChange({ total_linear_feet: v == null ? "" : String(v) })}
           />
         </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <TextField label="Color" value={value.color} onChange={(v) => onChange({ color: v })} />
+          <TextField label="Door Style" value={value.door_style} onChange={(v) => onChange({ door_style: v })} />
+          <TextField label="Handle" value={value.handle} onChange={(v) => onChange({ handle: v })} />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <FormulaNumberInput
+            label="# of Drawers"
+            value={value.drawer_count === "" ? null : Number(value.drawer_count)}
+            opts={{ min: 0, integer: true }}
+            onCommit={(v) => onChange({ drawer_count: v == null ? "" : String(v) })}
+          />
+          <FormulaNumberInput
+            label="# of Trash Pullouts"
+            value={value.trash_pullout_count === "" ? null : Number(value.trash_pullout_count)}
+            opts={{ min: 0, integer: true }}
+            onCommit={(v) => onChange({ trash_pullout_count: v == null ? "" : String(v) })}
+          />
+          <FormulaNumberInput
+            label="Cabinet Hardware Allowance ($)"
+            value={value.cabinet_hardware_allowance_amount === "" ? null : Number(value.cabinet_hardware_allowance_amount)}
+            opts={{ min: 0 }}
+            onCommit={(v) =>
+              onChange({ cabinet_hardware_allowance_amount: v == null ? "" : String(v) })
+            }
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-[14px]">
+          <input
+            type="checkbox"
+            checked={value.pvc_ledger_included}
+            onChange={(e) => onChange({ pvc_ledger_included: e.target.checked })}
+          />
+          Include PVC Ledger
+        </label>
       </div>
     </CardShell>
+  );
+}
+
+function TextField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+      />
+    </div>
   );
 }
 
