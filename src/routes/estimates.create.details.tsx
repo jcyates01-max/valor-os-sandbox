@@ -2325,13 +2325,34 @@ function TradesCard({
   const editPlumbingAmount = (v: number | null) => {
     if (!plumbing) return;
     onPlumbingChange({
+      ...plumbing,
       amount: v == null ? "" : String(v),
       is_overridden: true,
     });
   };
   const resetPlumbing = () => {
     if (!plumbing) return;
-    onPlumbingChange({ amount: String(PLUMBING_DEFAULT), is_overridden: false });
+    onPlumbingChange({ ...plumbing, amount: String(PLUMBING_DEFAULT), is_overridden: false });
+  };
+  const pickSink = (c: SinkChoice) => {
+    if (!plumbing) return;
+    onPlumbingChange({ ...plumbing, sink_choice: c });
+  };
+  const pickFaucet = (c: FaucetChoice) => {
+    if (!plumbing) return;
+    onPlumbingChange({
+      ...plumbing,
+      faucet_choice: c,
+      // Clear the allowance amount when leaving the allowance choice.
+      faucet_allowance_amount: c === "allowance" ? plumbing.faucet_allowance_amount : "",
+    });
+  };
+  const editFaucetAllowance = (v: number | null) => {
+    if (!plumbing) return;
+    onPlumbingChange({
+      ...plumbing,
+      faucet_allowance_amount: v == null ? "" : String(v),
+    });
   };
 
   return (
