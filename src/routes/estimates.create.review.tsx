@@ -351,6 +351,7 @@ function ReviewStep() {
                 grillWidth: bs.grill_width == null ? undefined : Number(bs.grill_width),
                 grillHeight: bs.grill_height == null ? undefined : Number(bs.grill_height),
                 ceilingHeight: bs.ceiling_height == null ? undefined : Number(bs.ceiling_height),
+                ...(bs.tile_waste_pct == null ? {} : { tileWastePct: Number(bs.tile_waste_pct) }),
               }
             : undefined,
           manual: {
