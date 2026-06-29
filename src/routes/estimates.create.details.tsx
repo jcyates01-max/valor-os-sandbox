@@ -1879,7 +1879,6 @@ function FinishCard({
 }) {
   const isLF = value.kind === "large_format_tile";
   const lfComplete =
-    !!value.lf_grout_width_in &&
     !!value.lf_tile_width_in &&
     !!value.lf_tile_height_in &&
     !!value.lf_waste_extra_pieces;
