@@ -860,7 +860,7 @@ function DetailsStep() {
             finish_normal_tile: finish.kind === "normal_tile",
             finish_stone: finish.kind === "stone",
             tile_waste_pct: pctNum,
-            lf_grout_width_in: isLF ? numOrNull(finish.lf_grout_width_in) : null,
+            lf_grout_width_in: null,
             lf_tile_width_in: isLF ? numOrNull(finish.lf_tile_width_in) : null,
             lf_tile_height_in: isLF ? numOrNull(finish.lf_tile_height_in) : null,
             lf_waste_extra_pieces: isLF ? numOrNull(finish.lf_waste_extra_pieces) : null,
