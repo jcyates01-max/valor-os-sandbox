@@ -90,6 +90,7 @@ type BacksplashRow = {
   grill_width: number | null;
   grill_height: number | null;
   ceiling_height: number | null;
+  tile_waste_pct: number | null; // stored as decimal (0.20 = 20%)
 };
 
 type FinishKind = "large_format_tile" | "normal_tile" | "stone";
@@ -383,7 +384,7 @@ function DetailsStep() {
         // Backsplash row (both job types)
         const { data: bs, error: bsErr } = await supabase
           .from("job_backsplashes")
-          .select("id, type, backsplash_height, total_width, grill_width, grill_height, ceiling_height")
+          .select("id, type, backsplash_height, total_width, grill_width, grill_height, ceiling_height, tile_waste_pct")
           .eq("job_id", jid)
           .maybeSingle();
         if (bsErr) throw new Error(bsErr.message);
@@ -910,6 +911,7 @@ function DetailsStep() {
         const hasGrill =
           backsplash.type === "A" || backsplash.type === "C" || backsplash.type === "D";
         const hasCeiling = backsplash.type === "C" || backsplash.type === "D";
+        const hasTile = backsplash.type === "B" || backsplash.type === "C";
         const { error: bsErr } = await supabase
           .from("job_backsplashes")
           .update({
@@ -918,6 +920,7 @@ function DetailsStep() {
             grill_width: hasGrill ? backsplash.grill_width : null,
             grill_height: hasGrill ? backsplash.grill_height : null,
             ceiling_height: hasCeiling ? backsplash.ceiling_height : null,
+            tile_waste_pct: hasTile ? backsplash.tile_waste_pct : null,
           })
           .eq("id", backsplash.id);
         if (bsErr) throw new Error("job_backsplashes update failed: " + bsErr.message);
@@ -2003,9 +2006,13 @@ function BacksplashCard({
 }) {
   const hasGrill = row.type === "A" || row.type === "C" || row.type === "D";
   const hasCeiling = row.type === "C" || row.type === "D";
+  const hasTile = row.type === "B" || row.type === "C";
   const required: Array<keyof BacksplashRow> = ["backsplash_height", "total_width"];
   if (hasGrill) required.push("grill_width", "grill_height");
   const complete = required.every((k) => row[k] != null);
+  // Display decimal (e.g. 0.20) as percent (e.g. 20). Default to 20% when unset.
+  const wasteDecimal = row.tile_waste_pct == null ? 0.2 : row.tile_waste_pct;
+  const wastePctDisplay = Math.round(wasteDecimal * 1000) / 10;
   return (
     <CardShell title={`Backsplash (Type ${row.type})`} complete={complete}>
       <FieldGrid>
@@ -2043,6 +2050,21 @@ function BacksplashCard({
             value={row.ceiling_height}
             integer={false}
             onChange={(v) => onChange({ ceiling_height: v })}
+          />
+        )}
+        {hasTile && (
+          <FormulaNumberInput
+            label="Backsplash tile waste %"
+            value={wastePctDisplay}
+            opts={{ min: 0 }}
+            suffix="%"
+            placeholder="20"
+            onCommit={(v) =>
+              onChange({
+                tile_waste_pct:
+                  v == null ? null : Math.round(v * 10) / 10 / 100,
+              })
+            }
           />
         )}
       </FieldGrid>

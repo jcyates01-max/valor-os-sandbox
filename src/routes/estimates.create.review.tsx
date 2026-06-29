@@ -146,7 +146,7 @@ function ReviewStep() {
       // Common: backsplash row
       const { data: bs } = await supabase
         .from("job_backsplashes")
-        .select("type, backsplash_height, total_width, grill_width, grill_height, ceiling_height")
+        .select("type, backsplash_height, total_width, grill_width, grill_height, ceiling_height, tile_waste_pct")
         .eq("job_id", jid)
         .maybeSingle();
 
@@ -235,6 +235,7 @@ function ReviewStep() {
                   grillWidth: Number(bs.grill_width ?? 0),
                   grillHeight: Number(bs.grill_height ?? 0),
                   ceilingHeight: Number(bs.ceiling_height ?? 0),
+                  ...(bs.tile_waste_pct == null ? {} : { tileWastePct: Number(bs.tile_waste_pct) }),
                 }
               : undefined,
             manual: manualCt,
@@ -350,6 +351,7 @@ function ReviewStep() {
                 grillWidth: bs.grill_width == null ? undefined : Number(bs.grill_width),
                 grillHeight: bs.grill_height == null ? undefined : Number(bs.grill_height),
                 ceilingHeight: bs.ceiling_height == null ? undefined : Number(bs.ceiling_height),
+                ...(bs.tile_waste_pct == null ? {} : { tileWastePct: Number(bs.tile_waste_pct) }),
               }
             : undefined,
           manual: {
