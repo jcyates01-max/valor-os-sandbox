@@ -1723,8 +1723,68 @@ function HdpeCard({
             onCommit={(v) => onChange({ total_linear_feet: v == null ? "" : String(v) })}
           />
         </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <TextField label="Color" value={value.color} onChange={(v) => onChange({ color: v })} />
+          <TextField label="Door Style" value={value.door_style} onChange={(v) => onChange({ door_style: v })} />
+          <TextField label="Handle" value={value.handle} onChange={(v) => onChange({ handle: v })} />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <FormulaNumberInput
+            label="# of Drawers"
+            value={value.drawer_count === "" ? null : Number(value.drawer_count)}
+            opts={{ min: 0, integer: true }}
+            onCommit={(v) => onChange({ drawer_count: v == null ? "" : String(v) })}
+          />
+          <FormulaNumberInput
+            label="# of Trash Pullouts"
+            value={value.trash_pullout_count === "" ? null : Number(value.trash_pullout_count)}
+            opts={{ min: 0, integer: true }}
+            onCommit={(v) => onChange({ trash_pullout_count: v == null ? "" : String(v) })}
+          />
+          <FormulaNumberInput
+            label="Cabinet Hardware Allowance ($)"
+            value={value.cabinet_hardware_allowance_amount === "" ? null : Number(value.cabinet_hardware_allowance_amount)}
+            opts={{ min: 0 }}
+            onCommit={(v) =>
+              onChange({ cabinet_hardware_allowance_amount: v == null ? "" : String(v) })
+            }
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-[14px]">
+          <input
+            type="checkbox"
+            checked={value.pvc_ledger_included}
+            onChange={(e) => onChange({ pvc_ledger_included: e.target.checked })}
+          />
+          Include PVC Ledger
+        </label>
       </div>
     </CardShell>
+  );
+}
+
+function TextField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+      />
+    </div>
   );
 }
 
