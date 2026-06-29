@@ -1867,9 +1867,11 @@ function TextField({
 function FinishCard({
   value,
   onChange,
+  hasTile,
 }: {
   value: FinishInputs;
   onChange: (p: Partial<FinishInputs>) => void;
+  hasTile: boolean;
 }) {
   const isLF = value.kind === "large_format_tile";
   const lfComplete =
@@ -1893,22 +1895,24 @@ function FinishCard({
             <option value="stone">Stone</option>
           </select>
         </div>
-        <FormulaNumberInput
-          label="Tile waste %"
-          value={
-            value.tile_waste_pct === ""
-              ? null
-              : Math.round(Number(value.tile_waste_pct) * 10) / 10
-          }
-          opts={{ min: 0 }}
-          suffix="%"
-          placeholder="0"
-          onCommit={(v) =>
-            onChange({
-              tile_waste_pct: v == null ? "" : String(Math.round(v * 10) / 10),
-            })
-          }
-        />
+        {hasTile && (
+          <FormulaNumberInput
+            label="Tile waste %"
+            value={
+              value.tile_waste_pct === ""
+                ? null
+                : Math.round(Number(value.tile_waste_pct) * 10) / 10
+            }
+            opts={{ min: 0 }}
+            suffix="%"
+            placeholder="0"
+            onCommit={(v) =>
+              onChange({
+                tile_waste_pct: v == null ? "" : String(Math.round(v * 10) / 10),
+              })
+            }
+          />
+        )}
       </div>
 
       {isLF && (
