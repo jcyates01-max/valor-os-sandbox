@@ -860,7 +860,7 @@ function DetailsStep() {
             finish_normal_tile: finish.kind === "normal_tile",
             finish_stone: finish.kind === "stone",
             tile_waste_pct: pctNum,
-            lf_grout_width_in: isLF ? numOrNull(finish.lf_grout_width_in) : null,
+            lf_grout_width_in: null,
             lf_tile_width_in: isLF ? numOrNull(finish.lf_tile_width_in) : null,
             lf_tile_height_in: isLF ? numOrNull(finish.lf_tile_height_in) : null,
             lf_waste_extra_pieces: isLF ? numOrNull(finish.lf_waste_extra_pieces) : null,
@@ -1879,7 +1879,6 @@ function FinishCard({
 }) {
   const isLF = value.kind === "large_format_tile";
   const lfComplete =
-    !!value.lf_grout_width_in &&
     !!value.lf_tile_width_in &&
     !!value.lf_tile_height_in &&
     !!value.lf_waste_extra_pieces;
@@ -1925,12 +1924,6 @@ function FinishCard({
             Needed to calculate large-format tile SF — the tile area reads 0 until these are filled.
           </div>
           <FieldGrid>
-            <FormulaNumberInput
-              label="Grout width (in)"
-              value={value.lf_grout_width_in === "" ? null : Number(value.lf_grout_width_in)}
-              opts={{ min: 0 }}
-              onCommit={(v) => onChange({ lf_grout_width_in: v == null ? "" : String(v) })}
-            />
             <FormulaNumberInput
               label="Tile width (in)"
               value={value.lf_tile_width_in === "" ? null : Number(value.lf_tile_width_in)}
