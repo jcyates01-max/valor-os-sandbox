@@ -1925,12 +1925,6 @@ function FinishCard({
           </div>
           <FieldGrid>
             <FormulaNumberInput
-              label="Grout width (in)"
-              value={value.lf_grout_width_in === "" ? null : Number(value.lf_grout_width_in)}
-              opts={{ min: 0 }}
-              onCommit={(v) => onChange({ lf_grout_width_in: v == null ? "" : String(v) })}
-            />
-            <FormulaNumberInput
               label="Tile width (in)"
               value={value.lf_tile_width_in === "" ? null : Number(value.lf_tile_width_in)}
               opts={{ min: 0 }}
