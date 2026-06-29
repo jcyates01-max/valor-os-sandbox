@@ -14,6 +14,7 @@ import {
   priceTrades,
   priceAppliances,
   priceLabor,
+  priceStandardItems,
   type PricedLine,
   type TradeAllowanceInputs,
 } from "@/lib/pricing";
