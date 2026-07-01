@@ -587,43 +587,74 @@ export function priceAppliances(items: ApplianceLineInput[]): PricedLine[] {
 }
 
 // =============================================================================
-// LABOR (special case #8) — day-rate, COST × markup.
+// LABOR (special case #8) — MULTI-ROW day-rate, COST × markup.
 // -----------------------------------------------------------------------------
-// OWNER CORRECTION (2026-06): labor IS marked up. The day_rate is Josh's crew COST
-// ($1,500 default = 2 lead guys); the markup converts it to the billed amount
-// (resolveMarkup, category "labor"). Emitted as TWO lines:
-//   'labor'            = labor_days × day_rate × (1 + markup)   (qty = days, unit 'day')
-//   'labor:adjustment' = the manual +/- adjustment, FLAT (no markup; may be < 0)
-// The adjustment stays flat because it's a deliberate +/- dollar lever — the owner sets
-// the exact dollar impact, so marking it up would distort it. (Flag if Josh wants the
-// adjustment marked up too.) section "labor". Universal (both job types). No material_id.
+// SHAPE CHANGE (2026-06, project_type + multi-row labor migration): job_labor went
+// from ONE row per version to MANY. Each row is one labor line {label, labor_days,
+// day_rate}; the app seeds defaults per derived path/type (framed / HDPE / composite /
+// FP Electric -> Build / Install / Finish; T&G Ceiling -> a single "Install"; Remodel /
+// Other -> one row per category) and EVERY type may add/remove rows. The difficulty /
+// travel adjustment is now ONE value per version (jobs.labor_difficulty_travel_adjustment),
+// NOT summed across rows, so it is passed as its own argument.
+//
+// OWNER CORRECTION (2026-06, unchanged): labor IS marked up. day_rate is Josh's crew
+// COST ($1,500 default = 2 lead guys); resolveMarkup(category "labor") converts it to
+// the billed amount. job_labor.labor_total caches the un-marked-up COST (days × rate);
+// the BILLED per-row line total computed here adds the markup, preserving the prior
+// single-row behavior exactly (a lone {days:5, rate:1500} row still bills 5×1500×1.2).
+//
+// The adjustment stays FLAT (no markup; may be < 0) because it is a deliberate +/- dollar
+// lever — the owner sets the exact dollar impact, so marking it up would distort it.
+//
+// Emits, IN ORDER:
+//   one line PER labor row with days > 0 && rate != 0:
+//     calc_reference 'labor:<rowId>', qty = days, unit 'day', section 'labor',
+//     line_total = days × rate × (1 + markup)
+//   then, if the adjustment != 0:
+//     calc_reference 'labor:adjustment', FLAT, section 'labor', immediately after the rows.
+// Rows with no labor (days <= 0 or rate 0) emit nothing. Universal (every job type). No
+// material_id. Rows are taken in the order given — the app passes them sorted by
+// job_labor.sort_order — matching how priceAppliances trusts its input order.
 // =============================================================================
 
-/** Price labor. 0–2 lines (base labor = cost × markup; +/- adjustment flat). */
+/** One labor row as stored in job_labor (post-migration multi-row shape). */
+export interface LaborLineInput {
+  id: string;                    // job_labor row id → stable calc_reference
+  label?: string | null;         // row label ("Build" / "Install" / category name)
+  laborDays?: number | null;     // job_labor.labor_days
+  dayRate?: number | null;       // job_labor.day_rate (crew COST per day)
+}
+
+/** Price labor. One billed line per labor row (cost × markup) + an optional flat
+ *  difficulty/travel adjustment (one value per version, no markup). */
 export function priceLabor(
-  laborDays: number | null | undefined,
-  dayRate: number | null | undefined,
+  rows: LaborLineInput[] | null | undefined,
   difficultyTravelAdjustment: number | null | undefined,
   markups: MarkupConfig,
 ): PricedLine[] {
   const lines: PricedLine[] = [];
+  const marginPct = resolveMarkup("Labor", "labor", markups); // category "labor"
 
-  const days = laborDays ?? 0;
-  const rate = dayRate ?? 0;
-  if (days > 0 && rate !== 0) {
-    const marginPct = resolveMarkup("Labor", "labor", markups);
-    lines.push({
-      calcReference: "labor",
-      materialName: "Labor",
-      description: "Labor",
-      section: "labor",
-      sortOrder: 40,
-      unit: "day",
-      quantity: days,
-      unitCost: rate,                  // crew COST per day
-      marginPct,                       // owner: category "labor" markup
-      lineTotal: round2(days * rate * (1 + marginPct)),
-    });
+  let emitted = 0; // contiguous index/sortOrder across ONLY the rows that emit a line
+  for (const row of rows ?? []) {
+    const days = row.laborDays ?? 0;
+    const rate = row.dayRate ?? 0;
+    if (days > 0 && rate !== 0) {
+      const label = (row.label ?? "").trim() || "Labor";
+      lines.push({
+        calcReference: `labor:${row.id}`,
+        materialName: label,
+        description: label,
+        section: "labor",
+        sortOrder: 40 + emitted,
+        unit: "day",
+        quantity: days,
+        unitCost: rate,                // crew COST per day
+        marginPct,                     // owner: category "labor" markup
+        lineTotal: round2(days * rate * (1 + marginPct)),
+      });
+      emitted++;
+    }
   }
 
   const adj = difficultyTravelAdjustment ?? 0;
@@ -633,7 +664,7 @@ export function priceLabor(
       materialName: "Difficulty / travel adjustment",
       description: "Difficulty / travel adjustment",
       section: "labor",
-      sortOrder: 41,
+      sortOrder: 40 + emitted,         // immediately after the last emitted labor row
       unit: "allowance",
       quantity: 1,
       unitCost: adj,
