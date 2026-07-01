@@ -22,7 +22,7 @@ function NewEstimate() {
 
   const [customerId, setCustomerId] = useState("");
   const [name, setName] = useState("");
-  const [jobType, setJobType] = useState("framed_finished");
+  const [jobType, setJobType] = useState<JobType>(DEFAULT_JOB_TYPE);
   const [homeModel, setHomeModel] = useState("");
   const [notes, setNotes] = useState("");
 
