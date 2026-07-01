@@ -721,26 +721,52 @@ function DetailsStep() {
           );
         }
 
-        // Labor — 1:1 with version. Hydrate from row if it exists; otherwise
-        // keep the endowed defaults already in state ($1,500 day rate, $0 adj).
-        const { data: lRow, error: lErr } = await supabase
-          .from("job_labor")
-          .select("labor_days, day_rate, difficulty_travel_adjustment")
-          .eq("job_id", jid)
-          .maybeSingle();
+        // Labor — MANY rows per version. Per-version adjustment now lives on
+        // jobs.labor_difficulty_travel_adjustment. Seed default rows for this
+        // job type ONLY when the version has no rows yet.
+        const [{ data: lRows, error: lErr }, { data: adjRow, error: adjErr }] =
+          await Promise.all([
+            supabase
+              .from("job_labor")
+              .select("id, label, labor_days, day_rate, labor_total, sort_order")
+              .eq("job_id", jid)
+              .order("sort_order"),
+            supabase
+              .from("jobs")
+              .select("labor_difficulty_travel_adjustment")
+              .eq("id", jid)
+              .maybeSingle(),
+          ]);
         if (lErr) throw new Error(lErr.message);
-        if (!cancelled && lRow) {
-          setLabor({
-            labor_days: lRow.labor_days == null ? "" : String(lRow.labor_days),
-            day_rate:
-              lRow.day_rate == null
-                ? String(LABOR_DAY_RATE_DEFAULT)
-                : String(lRow.day_rate),
-            difficulty_travel_adjustment:
-              lRow.difficulty_travel_adjustment == null
-                ? String(LABOR_ADJ_DEFAULT)
-                : String(lRow.difficulty_travel_adjustment),
-          });
+        if (adjErr) throw new Error(adjErr.message);
+        if (!cancelled) {
+          const adjRaw = (adjRow as { labor_difficulty_travel_adjustment: number | null } | null)
+            ?.labor_difficulty_travel_adjustment;
+          const adjStr = adjRaw == null ? String(LABOR_ADJ_DEFAULT) : String(adjRaw);
+          const rowsFromDb: LaborRow[] = ((lRows ?? []) as Array<Record<string, unknown>>).map(
+            (r, i) => ({
+              id: r.id as string,
+              label: ((r.label as string | null) ?? "").trim() || "Labor",
+              labor_days: r.labor_days == null ? "" : String(r.labor_days),
+              day_rate:
+                r.day_rate == null ? String(LABOR_DAY_RATE_DEFAULT) : String(r.day_rate),
+              sort_order: r.sort_order == null ? i : Number(r.sort_order),
+              _isNew: false,
+            }),
+          );
+          if (rowsFromDb.length > 0) {
+            setLabor({
+              rows: rowsFromDb,
+              adjustment: adjStr,
+              loadedIds: rowsFromDb.map((r) => r.id),
+            });
+          } else {
+            setLabor({
+              rows: seedLaborRows(jt),
+              adjustment: adjStr,
+              loadedIds: [],
+            });
+          }
         }
 
 
