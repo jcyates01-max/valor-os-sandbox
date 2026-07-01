@@ -124,7 +124,7 @@ function TakeoffTestPage() {
         setError(estErr.message);
         return;
       }
-      const jt = est?.job_type as "framed_finished" | "hdpe_composite";
+      const jt = getJobPath(est?.job_type as string | null);
       setJobType(jt);
       if (jt === "hdpe_composite") {
         const { data: cc, error: ccErr } = await supabase
