@@ -344,9 +344,9 @@ function DetailsStep() {
   const [jacketMeta, setJacketMeta] = useState<Record<string, JacketMetaEntry>>({});
   const [jacketSuggestion, setJacketSuggestion] = useState<JacketSuggestion | null>(null);
   const [labor, setLabor] = useState<LaborState>({
-    labor_days: "",
-    day_rate: String(LABOR_DAY_RATE_DEFAULT),
-    difficulty_travel_adjustment: String(LABOR_ADJ_DEFAULT),
+    rows: [],
+    adjustment: String(LABOR_ADJ_DEFAULT),
+    loadedIds: [],
   });
 
 
