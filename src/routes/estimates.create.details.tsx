@@ -33,7 +33,7 @@ export const Route = createFileRoute("/estimates/create/details")({
   component: DetailsStep,
 });
 
-type JobType = "framed_finished" | "hdpe_composite";
+import { DEFAULT_JOB_TYPE, getJobPath, pickHdpeCatalogId, type JobType } from "@/lib/job-type";
 
 type CabinetRow = {
   id: string;
@@ -272,7 +272,7 @@ function DetailsStep() {
 
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [jobType, setJobType] = useState<JobType>("framed_finished");
+  const [jobType, setJobType] = useState<JobType>(DEFAULT_JOB_TYPE);
   const [jobId, setJobId] = useState<string | null>(null);
 
   const [cabinets, setCabinets] = useState<CabinetRow[]>([]);
@@ -338,7 +338,8 @@ function DetailsStep() {
           .eq("id", estimateId)
           .maybeSingle();
         if (estErr) throw new Error(estErr.message);
-        const jt = (est?.job_type as JobType) ?? "framed_finished";
+        const jt = (est?.job_type as JobType) ?? DEFAULT_JOB_TYPE;
+        const jtPath = getJobPath(jt);
         if (cancelled) return;
         setJobType(jt);
 
@@ -398,7 +399,7 @@ function DetailsStep() {
           .maybeSingle();
         if (miErr) throw new Error(miErr.message);
         if (!cancelled) {
-          if (jt === "framed_finished") {
+          if (jtPath === "framed_finished") {
             setSchluterSticks(
               mi?.schluter_sticks != null ? String(mi.schluter_sticks) : "",
             );
@@ -723,7 +724,7 @@ function DetailsStep() {
 
 
 
-        if (jt === "framed_finished") {
+        if (jtPath === "framed_finished") {
           const [{ data: cabs }, { data: backs }, { data: cols }] = await Promise.all([
             supabase
               .from("job_cabinets")
@@ -745,7 +746,7 @@ function DetailsStep() {
           setCabinets((cabs ?? []) as CabinetRow[]);
           setBackwalls((backs ?? []) as BackwallRow[]);
           setColumns((cols ?? []) as ColumnRow[]);
-        } else {
+        } else if (jtPath === "hdpe_composite") {
           const [{ data: cc }, { data: hi }] = await Promise.all([
             supabase
               .from("cabinetry_catalog")
@@ -807,7 +808,8 @@ function DetailsStep() {
     if (!estimateId || !jobId) return true; // nothing to save yet
     setError(null);
     try {
-      if (jobType === "framed_finished") {
+      const path = getJobPath(jobType);
+      if (path === "framed_finished") {
         for (const r of cabinets) {
           const { error: e } = await supabase
             .from("job_cabinets")
@@ -868,8 +870,11 @@ function DetailsStep() {
           })
           .eq("id", jobId);
         if (jErr) throw new Error("jobs finish update failed: " + jErr.message);
-      } else {
-        const chosen = cabCat.find((c) => c.id === hdpe.cabinetry_catalog_id);
+      } else if (path === "hdpe_composite") {
+        // Auto-derive the cabinetry catalog id from the project type.
+        const derivedCatalogId =
+          pickHdpeCatalogId(jobType, cabCat) ?? hdpe.cabinetry_catalog_id ?? null;
+        const chosen = cabCat.find((c) => c.id === derivedCatalogId);
         const lfNum = hdpe.total_linear_feet === "" ? null : Number(hdpe.total_linear_feet);
         const snapshot = chosen ? Number(chosen.price_per_lf) : hdpe.price_per_lf_snapshot;
         const { data: existing } = await supabase
@@ -880,7 +885,7 @@ function DetailsStep() {
         const numOrNullStr = (s: string) => (s === "" ? null : Number(s));
         const payload = {
           job_id: jobId,
-          cabinetry_catalog_id: hdpe.cabinetry_catalog_id || null,
+          cabinetry_catalog_id: derivedCatalogId,
           total_linear_feet: lfNum,
           price_per_lf_snapshot: snapshot,
           color: hdpe.color || null,
@@ -902,9 +907,14 @@ function DetailsStep() {
           if (e) throw new Error("hdpe_job_inputs update failed: " + e.message);
         }
         if (chosen) {
-          setHdpe((h) => ({ ...h, price_per_lf_snapshot: Number(chosen.price_per_lf) }));
+          setHdpe((h) => ({
+            ...h,
+            cabinetry_catalog_id: derivedCatalogId ?? "",
+            price_per_lf_snapshot: Number(chosen.price_per_lf),
+          }));
         }
       }
+      // path === "blank": no structure/finish/HDPE persistence.
 
       // Backsplash dimensions — both job types, only when a row exists
       if (backsplash) {
@@ -937,7 +947,7 @@ function DetailsStep() {
           riser_width_in: numOrNull(manualCt.riser_width_in),
           riser_height_in: numOrNull(manualCt.riser_height_in),
         };
-        if (jobType === "framed_finished") {
+        if (path === "framed_finished") {
           manualPatch.schluter_sticks = sticksNum;
         }
         const { data: miExisting } = await supabase
@@ -1203,7 +1213,7 @@ function DetailsStep() {
       if (!grillRow) return;
 
       // Jacket trigger: HDPE only, gas grill/griddle categories with a gas_type.
-      if (jobType !== "hdpe_composite") return;
+      if (getJobPath(jobType) !== "hdpe_composite") return;
       if (!isJacketTriggerCategory(grillRow.category) || !grillRow.gas_type) return;
 
       const jacketPool: JacketProduct[] = appliancesCatalog
@@ -1405,19 +1415,67 @@ function DetailsStep() {
     );
   }
 
+  const path = getJobPath(jobType);
+  const headerHelp =
+    path === "framed_finished"
+      ? "Enter dimensions for each piece configured in Setup."
+      : path === "hdpe_composite"
+        ? "Enter total linear feet — cabinetry rate is set by the project type."
+        : "No structured takeoff for this project type — build it from custom line items below.";
+
+  const sharedSections = (
+    <>
+      {(electric || gas || plumbing) && (
+        <SectionGroup title="Trades">
+          <TradesCard
+            electric={electric}
+            gas={gas}
+            plumbing={plumbing}
+            electricTiers={electricTiers}
+            gasTiers={gasTiers}
+            onElectricChange={setElectric}
+            onGasChange={setGas}
+            onPlumbingChange={setPlumbing}
+            electricAddons={electricAddons}
+            electricAddonsCatalog={electricAddonsCatalog}
+            onAddElectricAddon={addElectricAddon}
+            onUpdateElectricAddonAmount={updateElectricAddonAmount}
+            onRemoveElectricAddon={removeElectricAddon}
+          />
+        </SectionGroup>
+      )}
+      <SectionGroup title="Appliances">
+        <AppliancesCard
+          catalog={appliancesCatalog}
+          brandMarkups={brandMarkups}
+          applied={appliances}
+          onAddFromCatalog={addApplianceFromCatalog}
+          onAddCustom={addCustomAppliance}
+          onUpdateQuantity={updateApplianceQuantity}
+          onRemove={removeAppliance}
+          jacketMeta={jacketMeta}
+          jacketSuggestion={jacketSuggestion}
+          onPickJacketSuggestion={pickJacketForSuggestion}
+          onDismissJacketSuggestion={dismissJacketSuggestion}
+          onSwapJacket={swapJacket}
+        />
+      </SectionGroup>
+      <SectionGroup title="Labor">
+        <LaborCard value={labor} onChange={(p) => setLabor((l) => ({ ...l, ...p }))} />
+      </SectionGroup>
+    </>
+  );
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <header className="space-y-1">
         <h1 className="font-display font-bold text-[28px] text-[#111]">Details</h1>
-        <p className="text-[14px] text-[var(--brand-muted)]">
-          {jobType === "framed_finished"
-            ? "Enter dimensions for each piece configured in Setup."
-            : "Pick a cabinetry product and enter total linear feet."}
-        </p>
+        <p className="text-[14px] text-[var(--brand-muted)]">{headerHelp}</p>
         <p className="text-[12px] text-[var(--brand-muted)] italic">
           Tip: type math right in a cell — e.g. <span className="font-mono not-italic">96 + 24 - 6</span> — and it calculates when you click away.
         </p>
       </header>
+
 
 
       {error && (
@@ -1426,7 +1484,7 @@ function DetailsStep() {
         </div>
       )}
 
-      {jobType === "framed_finished" ? (
+      {path === "framed_finished" && (
         <>
           <SectionGroup title="Kitchen finish">
             <FinishCard
@@ -1511,51 +1569,13 @@ function DetailsStep() {
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
           </SectionGroup>
-          {(electric || gas || plumbing) && (
-            <SectionGroup title="Trades">
-              <TradesCard
-                electric={electric}
-                gas={gas}
-                plumbing={plumbing}
-                electricTiers={electricTiers}
-                gasTiers={gasTiers}
-                onElectricChange={setElectric}
-                onGasChange={setGas}
-                onPlumbingChange={setPlumbing}
-                electricAddons={electricAddons}
-                electricAddonsCatalog={electricAddonsCatalog}
-                onAddElectricAddon={addElectricAddon}
-                onUpdateElectricAddonAmount={updateElectricAddonAmount}
-                onRemoveElectricAddon={removeElectricAddon}
-              />
-            </SectionGroup>
-          )}
-          <SectionGroup title="Appliances">
-            <AppliancesCard
-              catalog={appliancesCatalog}
-              brandMarkups={brandMarkups}
-              applied={appliances}
-              onAddFromCatalog={addApplianceFromCatalog}
-              onAddCustom={addCustomAppliance}
-              onUpdateQuantity={updateApplianceQuantity}
-              onRemove={removeAppliance}
-              jacketMeta={jacketMeta}
-              jacketSuggestion={jacketSuggestion}
-              onPickJacketSuggestion={pickJacketForSuggestion}
-              onDismissJacketSuggestion={dismissJacketSuggestion}
-              onSwapJacket={swapJacket}
-            />
-          </SectionGroup>
-          <SectionGroup title="Labor">
-            <LaborCard value={labor} onChange={(p) => setLabor((l) => ({ ...l, ...p }))} />
-          </SectionGroup>
-
-
+          {sharedSections}
         </>
-      ) : (
+      )}
+
+      {path === "hdpe_composite" && (
         <>
           <HdpeCard
-            cabCat={cabCat}
             value={hdpe}
             onChange={(patch) => setHdpe((h) => ({ ...h, ...patch }))}
           />
@@ -1576,47 +1596,19 @@ function DetailsStep() {
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
           </SectionGroup>
-          {(electric || gas || plumbing) && (
-            <SectionGroup title="Trades">
-              <TradesCard
-                electric={electric}
-                gas={gas}
-                plumbing={plumbing}
-                electricTiers={electricTiers}
-                gasTiers={gasTiers}
-                onElectricChange={setElectric}
-                onGasChange={setGas}
-                onPlumbingChange={setPlumbing}
-                electricAddons={electricAddons}
-                electricAddonsCatalog={electricAddonsCatalog}
-                onAddElectricAddon={addElectricAddon}
-                onUpdateElectricAddonAmount={updateElectricAddonAmount}
-                onRemoveElectricAddon={removeElectricAddon}
-              />
-            </SectionGroup>
-          )}
-          <SectionGroup title="Appliances">
-            <AppliancesCard
-              catalog={appliancesCatalog}
-              brandMarkups={brandMarkups}
-              applied={appliances}
-              onAddFromCatalog={addApplianceFromCatalog}
-              onAddCustom={addCustomAppliance}
-              onUpdateQuantity={updateApplianceQuantity}
-              onRemove={removeAppliance}
-              jacketMeta={jacketMeta}
-              jacketSuggestion={jacketSuggestion}
-              onPickJacketSuggestion={pickJacketForSuggestion}
-              onDismissJacketSuggestion={dismissJacketSuggestion}
-              onSwapJacket={swapJacket}
-            />
-          </SectionGroup>
-          <SectionGroup title="Labor">
-            <LaborCard value={labor} onChange={(p) => setLabor((l) => ({ ...l, ...p }))} />
-          </SectionGroup>
-
+          {sharedSections}
         </>
+      )}
 
+      {path === "blank" && (
+        <>
+          <SectionGroup title="Structure">
+            <div className="rounded-[4px] border border-dashed border-[var(--brand-border)] bg-white px-4 py-6 text-[14px] text-[var(--brand-muted)]">
+              No structured takeoff for this project type — build it from custom line items below.
+            </div>
+          </SectionGroup>
+          {sharedSections}
+        </>
       )}
     </div>
   );
@@ -1770,33 +1762,16 @@ function ColumnCard({
 }
 
 function HdpeCard({
-  cabCat,
   value,
   onChange,
 }: {
-  cabCat: CabCat[];
   value: HdpeInputs;
   onChange: (p: Partial<HdpeInputs>) => void;
 }) {
-  const complete = !!value.cabinetry_catalog_id && value.total_linear_feet !== "";
+  const complete = value.total_linear_feet !== "";
   return (
     <CardShell title="Cabinetry" complete={complete}>
       <div className="space-y-4">
-        <div className="flex flex-col gap-1.5">
-          <Label>Cabinetry Type</Label>
-          <select
-            value={value.cabinetry_catalog_id}
-            onChange={(e) => onChange({ cabinetry_catalog_id: e.target.value })}
-            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
-          >
-            <option value="">— Select —</option>
-            {cabCat.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.product_name} — ${Number(c.price_per_lf).toFixed(0)}/LF
-              </option>
-            ))}
-          </select>
-        </div>
         <div className="max-w-xs">
           <FormulaNumberInput
             label="Total Linear Feet"
@@ -1805,6 +1780,7 @@ function HdpeCard({
             onCommit={(v) => onChange({ total_linear_feet: v == null ? "" : String(v) })}
           />
         </div>
+
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <TextField label="Color" value={value.color} onChange={(v) => onChange({ color: v })} />
