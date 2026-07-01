@@ -65,7 +65,7 @@ type CabCatRow = { id: string; product_name: string; brand: string | null; price
 function TakeoffTestPage() {
   const [estimates, setEstimates] = useState<EstimateRef[]>([]);
   const [selectedEstimateId, setSelectedEstimateId] = useState<string>("");
-  const [jobType, setJobType] = useState<"framed_finished" | "hdpe_composite" | null>(null);
+  const [jobType, setJobType] = useState<"framed_finished" | "hdpe_composite" | "blank" | null>(null);
   const [cabCat, setCabCat] = useState<CabCatRow[]>([]);
   const [selectedCabinetryId, setSelectedCabinetryId] = useState<string>("");
   const [totalLinearFeet, setTotalLinearFeet] = useState<string>("");
