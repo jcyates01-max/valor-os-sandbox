@@ -119,11 +119,12 @@ function NewEstimate() {
           <select
             required
             value={jobType}
-            onChange={(e) => setJobType(e.target.value)}
+            onChange={(e) => setJobType(e.target.value as JobType)}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
-            <option value="framed_finished">Framed &amp; finished</option>
-            <option value="hdpe_composite">HDPE / composite cabinetry</option>
+            {JOB_TYPES.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
           </select>
         </div>
 
