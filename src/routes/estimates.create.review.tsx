@@ -624,27 +624,33 @@ function ReviewStep() {
       }
 
 
-      // Labor — no engine dependency; read job_labor for both job types.
+      // Labor — MANY rows per version; per-version adjustment lives on jobs.
       {
-        const { data: lRow, error: lErr } = await supabase
-          .from("job_labor")
-          .select("labor_days, day_rate, difficulty_travel_adjustment")
-          .eq("job_id", jid)
-          .maybeSingle();
+        const [{ data: lRows, error: lErr }, { data: adjRow, error: adjErr }] =
+          await Promise.all([
+            supabase
+              .from("job_labor")
+              .select("id, label, labor_days, day_rate, sort_order")
+              .eq("job_id", jid)
+              .order("sort_order"),
+            supabase
+              .from("jobs")
+              .select("labor_difficulty_travel_adjustment")
+              .eq("id", jid)
+              .maybeSingle(),
+          ]);
         if (lErr) throw new Error("job_labor read failed: " + lErr.message);
-        const laborDays = lRow?.labor_days == null ? 0 : Number(lRow.labor_days);
-        const dayRate = lRow?.day_rate == null ? 0 : Number(lRow.day_rate);
+        if (adjErr) throw new Error("jobs adjustment read failed: " + adjErr.message);
+        const laborRows = ((lRows ?? []) as Array<Record<string, unknown>>).map((r) => ({
+          id: r.id as string,
+          label: ((r.label as string | null) ?? "").trim() || "Labor",
+          laborDays: r.labor_days == null ? 0 : Number(r.labor_days),
+          dayRate: r.day_rate == null ? 0 : Number(r.day_rate),
+        }));
         const laborAdj =
-          lRow?.difficulty_travel_adjustment == null
-            ? 0
-            : Number(lRow.difficulty_travel_adjustment);
-        allLines.push(
-          ...priceLabor(
-            [{ id: "row", label: "Labor", laborDays, dayRate }],
-            laborAdj,
-            markups,
-          ),
-        );
+          (adjRow as { labor_difficulty_travel_adjustment: number | null } | null)
+            ?.labor_difficulty_travel_adjustment ?? 0;
+        allLines.push(...priceLabor(laborRows, Number(laborAdj), markups));
       }
 
 
