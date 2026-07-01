@@ -245,15 +245,43 @@ type JobApplianceRow = {
   quantity: number;
 };
 
-type LaborState = {
+type LaborRow = {
+  id: string;              // DB id, or a client-only "tmp-*" id for unsaved rows
+  label: string;
   labor_days: string;
   day_rate: string;
-  difficulty_travel_adjustment: string;
+  sort_order: number;
+  _isNew?: boolean;
+};
+
+type LaborState = {
+  rows: LaborRow[];
+  adjustment: string;
+  loadedIds: string[];     // ids as they existed in the DB at hydrate time
 };
 
 const PLUMBING_DEFAULT = 400;
 const LABOR_DAY_RATE_DEFAULT = 1500;
 const LABOR_ADJ_DEFAULT = 0;
+
+function laborSeedLabels(jt: JobType | string): string[] {
+  if (jt === "T&G Ceiling") return ["Install"];
+  if (jt === "Remodel" || jt === "Other") return ["Labor"];
+  return ["Build", "Install", "Finish"];
+}
+function makeTmpId(): string {
+  return "tmp-" + Math.random().toString(36).slice(2, 10);
+}
+function seedLaborRows(jt: JobType | string): LaborRow[] {
+  return laborSeedLabels(jt).map((label, i) => ({
+    id: makeTmpId(),
+    label,
+    labor_days: "",
+    day_rate: String(LABOR_DAY_RATE_DEFAULT),
+    sort_order: i,
+    _isNew: true,
+  }));
+}
 
 
 
