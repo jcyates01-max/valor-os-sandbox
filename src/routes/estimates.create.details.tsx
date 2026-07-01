@@ -1558,7 +1558,7 @@ function DetailsStep() {
         />
       </SectionGroup>
       <SectionGroup title="Labor">
-        <LaborCard value={labor} onChange={(p) => setLabor((l) => ({ ...l, ...p }))} />
+        <LaborCard value={labor} onChange={(updater) => setLabor(updater)} />
       </SectionGroup>
     </>
   );
