@@ -718,7 +718,7 @@ function ReviewStep() {
         }
 
         const stdLines = priceStandardItems({
-          jobType: jt,
+          jobType: jtPath,
           prices: stdPrices,
           markups,
           ...(hdpeInputs ? { hdpe: hdpeInputs } : {}),
