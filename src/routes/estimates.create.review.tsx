@@ -999,8 +999,10 @@ function ReviewStep() {
         <div className="space-y-1">
           <h1 className="font-display font-bold text-[28px] text-[#111]">Review</h1>
           <p className="text-[14px] text-[var(--brand-muted)]">
-            {jobType === "hdpe_composite"
+            {getJobPath(jobType) === "hdpe_composite"
               ? "HDPE cabinetry — flat per-LF pricing, plus backsplash if configured."
+              : getJobPath(jobType) === "blank"
+              ? "No structured takeoff for this project type — totals come from custom line items and shared sections."
               : "Computed materials from Details inputs. Recompute after any change."}
           </p>
         </div>
