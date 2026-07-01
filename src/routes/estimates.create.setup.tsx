@@ -2,13 +2,18 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCreateEstimate } from "./-create-estimate/context";
+import {
+  DEFAULT_JOB_TYPE,
+  JOB_TYPES,
+  getJobPath,
+  type JobType,
+} from "@/lib/job-type";
 
 export const Route = createFileRoute("/estimates/create/setup")({
   component: SetupStep,
 });
 
 type CustomerOption = { id: string; full_name: string | null; company: string | null };
-type JobType = "framed_finished" | "hdpe_composite";
 type BacksplashType = "none" | "A" | "B" | "C" | "D";
 
 const MONTHS = [
@@ -63,7 +68,7 @@ function SetupStep() {
   const [customerId, setCustomerId] = useState<string>("");
   const [name, setName] = useState("");
   const [nameDirty, setNameDirty] = useState(false);
-  const [jobType, setJobType] = useState<JobType>("framed_finished");
+  const [jobType, setJobType] = useState<JobType>(DEFAULT_JOB_TYPE);
   const [homeModel, setHomeModel] = useState("");
   const [gas, setGas] = useState(false);
   const [electric, setElectric] = useState(false);
@@ -102,7 +107,7 @@ function SetupStep() {
           setName((est.name as string) ?? "");
           setNameDirty(true); // existing name is "user's"
           setHomeModel((est.home_model as string) ?? "");
-          setJobType(((est.job_type as JobType) ?? "framed_finished"));
+          setJobType(((est.job_type as JobType) ?? DEFAULT_JOB_TYPE));
           setAppliancesText((est.notes as string) ?? "");
 
           // current job
@@ -258,15 +263,16 @@ function SetupStep() {
         if (jUErr) throw new Error("jobs update failed: " + jUErr.message);
       }
 
-      // 3) Structure rows — framed only; on HDPE, purge
-      if (jobType === "hdpe_composite") {
+      // 3) Structure rows — framed only; on HDPE and blank paths, purge
+      const path = getJobPath(jobType);
+      if (path !== "framed_finished") {
         const results = await Promise.all([
           supabase.from("job_cabinets").delete().eq("job_id", jobId),
           supabase.from("job_backwalls").delete().eq("job_id", jobId),
           supabase.from("job_columns").delete().eq("job_id", jobId),
         ]);
         for (const r of results) {
-          if (r.error) throw new Error("HDPE purge failed: " + r.error.message);
+          if (r.error) throw new Error("Structure purge failed: " + r.error.message);
         }
       } else {
         await reconcileCabinets(jobId, c22, c23);
@@ -380,8 +386,9 @@ function SetupStep() {
             onChange={(e) => setJobType(e.target.value as JobType)}
             className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
           >
-            <option value="framed_finished">Framed/Finished Kitchen</option>
-            <option value="hdpe_composite">HDPE/Composite Cabinetry</option>
+            {JOB_TYPES.map((jt) => (
+              <option key={jt} value={jt}>{jt}</option>
+            ))}
           </select>
         </FieldRow>
 
@@ -444,25 +451,27 @@ function SetupStep() {
         <Helper>In the customer's words — you'll pick exact models later.</Helper>
       </Section>
 
-      <Section title="Backsplash">
-        <FieldRow>
-          <FieldLabel>Backsplash type</FieldLabel>
-          <select
-            value={backsplashType}
-            onChange={(e) => setBacksplashType(e.target.value as BacksplashType)}
-            className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
-          >
-            <option value="none">None</option>
-            <option value="A">A — Granite</option>
-            <option value="B">B — Full tile</option>
-            <option value="C">C — Tile + accent behind grill</option>
-            <option value="D">D — Stone wall + granite behind grill</option>
-          </select>
-          <Helper>Pick the layout type; dimensions come on the next step.</Helper>
-        </FieldRow>
-      </Section>
+      {getJobPath(jobType) !== "blank" && (
+        <Section title="Backsplash">
+          <FieldRow>
+            <FieldLabel>Backsplash type</FieldLabel>
+            <select
+              value={backsplashType}
+              onChange={(e) => setBacksplashType(e.target.value as BacksplashType)}
+              className="h-9 rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+            >
+              <option value="none">None</option>
+              <option value="A">A — Granite</option>
+              <option value="B">B — Full tile</option>
+              <option value="C">C — Tile + accent behind grill</option>
+              <option value="D">D — Stone wall + granite behind grill</option>
+            </select>
+            <Helper>Pick the layout type; dimensions come on the next step.</Helper>
+          </FieldRow>
+        </Section>
+      )}
 
-      {jobType === "framed_finished" && (
+      {getJobPath(jobType) === "framed_finished" && (
         <Section title="Structure counts">
           <Helper>How many of each — you'll enter dimensions on the next step.</Helper>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-2">
@@ -471,6 +480,14 @@ function SetupStep() {
             <CountField label="# of 2×3 Backwalls" value={bw} onChange={setBw} />
             <CountField label="# of Columns" value={cols} onChange={setCols} />
           </div>
+        </Section>
+      )}
+
+      {getJobPath(jobType) === "blank" && (
+        <Section title="Structure">
+          <Helper>
+            No structured takeoff for this project type — build it from custom line items below.
+          </Helper>
         </Section>
       )}
 

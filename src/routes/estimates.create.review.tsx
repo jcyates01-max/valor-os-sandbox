@@ -26,7 +26,7 @@ export const Route = createFileRoute("/estimates/create/review")({
   component: ReviewStep,
 });
 
-type JobType = "framed_finished" | "hdpe_composite";
+import { DEFAULT_JOB_TYPE, getJobPath, type JobType } from "@/lib/job-type";
 
 type LineRow = {
   id: string;
@@ -90,7 +90,7 @@ function ReviewStep() {
 
   const [loaded, setLoaded] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
-  const [jobType, setJobType] = useState<JobType>("framed_finished");
+  const [jobType, setJobType] = useState<JobType>(DEFAULT_JOB_TYPE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lines, setLines] = useState<LineRow[]>([]);
@@ -126,7 +126,8 @@ function ReviewStep() {
         .eq("id", estimateId)
         .maybeSingle();
       if (estErr) throw new Error(estErr.message);
-      const jt = ((est?.job_type as JobType) ?? "framed_finished");
+      const jt = ((est?.job_type as JobType) ?? DEFAULT_JOB_TYPE);
+      const jtPath = getJobPath(jt);
       setJobType(jt);
 
       const { data: job, error: jErr } = await supabase
@@ -631,13 +632,16 @@ function ReviewStep() {
           .eq("job_id", jid)
           .maybeSingle();
         if (lErr) throw new Error("job_labor read failed: " + lErr.message);
+        const laborDays = lRow?.labor_days == null ? 0 : Number(lRow.labor_days);
+        const dayRate = lRow?.day_rate == null ? 0 : Number(lRow.day_rate);
+        const laborAdj =
+          lRow?.difficulty_travel_adjustment == null
+            ? 0
+            : Number(lRow.difficulty_travel_adjustment);
         allLines.push(
           ...priceLabor(
-            lRow?.labor_days == null ? 0 : Number(lRow.labor_days),
-            lRow?.day_rate == null ? 0 : Number(lRow.day_rate),
-            lRow?.difficulty_travel_adjustment == null
-              ? 0
-              : Number(lRow.difficulty_travel_adjustment),
+            [{ id: "row", label: "Labor", laborDays, dayRate }],
+            laborAdj,
             markups,
           ),
         );
