@@ -1106,30 +1106,73 @@ function DetailsStep() {
         if (e) throw new Error("job_plumbing update failed: " + e.message);
       }
 
-      // Labor — 1:1 upsert with version
+      // Labor — MANY rows per version + one per-version adjustment on jobs.
       {
         const numOrNull = (s: string) => (s === "" ? null : Number(s));
-        const payload = {
-          job_id: jobId,
-          labor_days: numOrNull(labor.labor_days),
-          day_rate: numOrNull(labor.day_rate),
-          difficulty_travel_adjustment: numOrNull(labor.difficulty_travel_adjustment),
-        };
-        const { data: lExisting } = await supabase
-          .from("job_labor")
-          .select("job_id")
-          .eq("job_id", jobId)
-          .maybeSingle();
-        if (!lExisting) {
-          const { error: e } = await supabase.from("job_labor").insert(payload);
-          if (e) throw new Error("job_labor insert failed: " + e.message);
-        } else {
+        // 1) delete rows previously loaded that the owner removed
+        const currentPersistedIds = new Set(
+          labor.rows.filter((r) => !r._isNew).map((r) => r.id),
+        );
+        const toDelete = labor.loadedIds.filter((id) => !currentPersistedIds.has(id));
+        if (toDelete.length > 0) {
           const { error: e } = await supabase
             .from("job_labor")
-            .update(payload)
-            .eq("job_id", jobId);
-          if (e) throw new Error("job_labor update failed: " + e.message);
+            .delete()
+            .in("id", toDelete);
+          if (e) throw new Error("job_labor delete failed: " + e.message);
         }
+        // 2) insert / update each current row
+        const insertedIdByTmp: Record<string, string> = {};
+        for (const r of labor.rows) {
+          const days = numOrNull(r.labor_days);
+          const rate = numOrNull(r.day_rate);
+          const total = days != null && rate != null ? days * rate : null;
+          const label = (r.label ?? "").trim() || "Labor";
+          const payload = {
+            job_id: jobId,
+            label,
+            labor_days: days,
+            day_rate: rate,
+            labor_total: total,
+            sort_order: r.sort_order,
+          };
+          if (r._isNew) {
+            const { data: ins, error: e } = await supabase
+              .from("job_labor")
+              .insert(payload)
+              .select("id")
+              .single();
+            if (e) throw new Error("job_labor insert failed: " + e.message);
+            if (ins?.id) insertedIdByTmp[r.id] = ins.id as string;
+          } else {
+            const { error: e } = await supabase
+              .from("job_labor")
+              .update(payload)
+              .eq("id", r.id);
+            if (e) throw new Error("job_labor update failed: " + e.message);
+          }
+        }
+        // 3) per-version adjustment on jobs
+        const { error: eAdj } = await supabase
+          .from("jobs")
+          .update({
+            labor_difficulty_travel_adjustment: numOrNull(labor.adjustment),
+          })
+          .eq("id", jobId);
+        if (eAdj) throw new Error("jobs adjustment update failed: " + eAdj.message);
+        // 4) sync local state — replace tmp ids with real ones and refresh loadedIds
+        setLabor((prev) => {
+          const next = prev.rows.map((r) =>
+            r._isNew
+              ? { ...r, id: insertedIdByTmp[r.id] ?? r.id, _isNew: false }
+              : r,
+          );
+          return {
+            rows: next,
+            adjustment: prev.adjustment,
+            loadedIds: next.map((r) => r.id),
+          };
+        });
       }
 
       return true;
