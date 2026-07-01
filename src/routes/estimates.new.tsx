@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { JOB_TYPES, DEFAULT_JOB_TYPE, type JobType } from "@/lib/job-type";
 import { AuthGate } from "@/components/AuthGate";
 
 export const Route = createFileRoute("/estimates/new")({
