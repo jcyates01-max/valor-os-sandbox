@@ -650,7 +650,8 @@ function ReviewStep() {
 
       // Standard items — universal nails catch-all (always) + HDPE inclusions
       // (HDPE only). No engine dependency; reads hdpe_job_inputs directly.
-      {
+      if (jtPath !== "blank") {
+        const stdJobType: "framed_finished" | "hdpe_composite" = jtPath;
         let hdpeInputs: {
           drawerCount?: number | null;
           trashPulloutCount?: number | null;
