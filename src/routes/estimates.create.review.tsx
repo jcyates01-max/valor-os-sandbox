@@ -274,7 +274,7 @@ function ReviewStep() {
             );
           }
         }
-      } else {
+      } else if (jtPath === "framed_finished") {
         // Framed: load all structure rows
         const [{ data: cabs }, { data: backs }, { data: cols }, { data: mi }] = await Promise.all([
           supabase
