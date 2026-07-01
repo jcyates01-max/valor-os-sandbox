@@ -197,7 +197,7 @@ function ReviewStep() {
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
 
-      if (jt === "hdpe_composite") {
+      if (jtPath === "hdpe_composite") {
         const { data: hi, error: hErr } = await supabase
           .from("hdpe_job_inputs")
           .select("total_linear_feet, price_per_lf_snapshot, cabinetry_catalog_id")
