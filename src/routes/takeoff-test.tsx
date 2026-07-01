@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { calculateTakeoff, STONE_CORNER_COVERAGE_SF } from "@/lib/takeoff";
 import { priceLineItems, priceStone, priceTile, priceBacksplash, priceSchluter, priceCabinetry, type PricedLine } from "@/lib/pricing";
 import { supabase } from "@/integrations/supabase/client";
-import { getJobPath } from "@/lib/job-type";
 import { AuthGate } from "@/components/AuthGate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,7 +65,7 @@ type CabCatRow = { id: string; product_name: string; brand: string | null; price
 function TakeoffTestPage() {
   const [estimates, setEstimates] = useState<EstimateRef[]>([]);
   const [selectedEstimateId, setSelectedEstimateId] = useState<string>("");
-  const [jobType, setJobType] = useState<"framed_finished" | "hdpe_composite" | "blank" | null>(null);
+  const [jobType, setJobType] = useState<"framed_finished" | "hdpe_composite" | null>(null);
   const [cabCat, setCabCat] = useState<CabCatRow[]>([]);
   const [selectedCabinetryId, setSelectedCabinetryId] = useState<string>("");
   const [totalLinearFeet, setTotalLinearFeet] = useState<string>("");
@@ -125,7 +124,7 @@ function TakeoffTestPage() {
         setError(estErr.message);
         return;
       }
-      const jt = getJobPath(est?.job_type as string | null);
+      const jt = est?.job_type as "framed_finished" | "hdpe_composite";
       setJobType(jt);
       if (jt === "hdpe_composite") {
         const { data: cc, error: ccErr } = await supabase
@@ -247,7 +246,7 @@ function TakeoffTestPage() {
         .eq("id", selectedEstimateId)
         .single();
       if (estErr) throw new Error("estimates read failed: " + estErr.message);
-      const currentJobType = getJobPath(est?.job_type as string | null);
+      const currentJobType = est?.job_type as "framed_finished" | "hdpe_composite";
 
       if (currentJobType === "hdpe_composite") {
         await computeAndSaveHdpe();

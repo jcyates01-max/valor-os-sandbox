@@ -26,7 +26,7 @@ export const Route = createFileRoute("/estimates/create/review")({
   component: ReviewStep,
 });
 
-import { DEFAULT_JOB_TYPE, getJobPath, type JobType } from "@/lib/job-type";
+type JobType = "framed_finished" | "hdpe_composite";
 
 type LineRow = {
   id: string;
@@ -90,7 +90,7 @@ function ReviewStep() {
 
   const [loaded, setLoaded] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
-  const [jobType, setJobType] = useState<JobType>(DEFAULT_JOB_TYPE);
+  const [jobType, setJobType] = useState<JobType>("framed_finished");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lines, setLines] = useState<LineRow[]>([]);
@@ -126,8 +126,7 @@ function ReviewStep() {
         .eq("id", estimateId)
         .maybeSingle();
       if (estErr) throw new Error(estErr.message);
-      const jt = ((est?.job_type as JobType) ?? DEFAULT_JOB_TYPE);
-      const jtPath = getJobPath(jt);
+      const jt = ((est?.job_type as JobType) ?? "framed_finished");
       setJobType(jt);
 
       const { data: job, error: jErr } = await supabase
@@ -197,7 +196,7 @@ function ReviewStep() {
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
 
-      if (jtPath === "hdpe_composite") {
+      if (jt === "hdpe_composite") {
         const { data: hi, error: hErr } = await supabase
           .from("hdpe_job_inputs")
           .select("total_linear_feet, price_per_lf_snapshot, cabinetry_catalog_id")
@@ -274,7 +273,7 @@ function ReviewStep() {
             );
           }
         }
-      } else if (jtPath === "framed_finished") {
+      } else {
         // Framed: load all structure rows
         const [{ data: cabs }, { data: backs }, { data: cols }, { data: mi }] = await Promise.all([
           supabase
@@ -632,16 +631,13 @@ function ReviewStep() {
           .eq("job_id", jid)
           .maybeSingle();
         if (lErr) throw new Error("job_labor read failed: " + lErr.message);
-        const laborDays = lRow?.labor_days == null ? 0 : Number(lRow.labor_days);
-        const dayRate = lRow?.day_rate == null ? 0 : Number(lRow.day_rate);
-        const laborAdj =
-          lRow?.difficulty_travel_adjustment == null
-            ? 0
-            : Number(lRow.difficulty_travel_adjustment);
         allLines.push(
           ...priceLabor(
-            [{ id: "row", label: "Labor", laborDays, dayRate }],
-            laborAdj,
+            lRow?.labor_days == null ? 0 : Number(lRow.labor_days),
+            lRow?.day_rate == null ? 0 : Number(lRow.day_rate),
+            lRow?.difficulty_travel_adjustment == null
+              ? 0
+              : Number(lRow.difficulty_travel_adjustment),
             markups,
           ),
         );
@@ -650,15 +646,14 @@ function ReviewStep() {
 
       // Standard items — universal nails catch-all (always) + HDPE inclusions
       // (HDPE only). No engine dependency; reads hdpe_job_inputs directly.
-      if (jtPath !== "blank") {
-        const stdJobType: "framed_finished" | "hdpe_composite" = jtPath;
+      {
         let hdpeInputs: {
           drawerCount?: number | null;
           trashPulloutCount?: number | null;
           pvcLedgerIncluded?: boolean | null;
           cabinetHardwareAllowanceAmount?: number | null;
         } | undefined;
-        if (jtPath === "hdpe_composite") {
+        if (jt === "hdpe_composite") {
           const { data: hi, error: hiErr } = await supabase
             .from("hdpe_job_inputs")
             .select("drawer_count, trash_pullout_count, pvc_ledger_included, cabinet_hardware_allowance_amount")
@@ -679,7 +674,7 @@ function ReviewStep() {
 
         // Collect names that priceStandardItems will look up (fixed-cost lines only).
         const stdNames: string[] = ["Nails, screws, hardware & misc material"];
-        if (jtPath === "hdpe_composite") {
+        if (jt === "hdpe_composite") {
           if ((hdpeInputs?.drawerCount ?? 0) > 0) stdNames.push("Drawer slides (stainless)");
           if ((hdpeInputs?.trashPulloutCount ?? 0) > 0) stdNames.push("Trash-pullout slides (stainless)");
           if (hdpeInputs?.pvcLedgerIncluded) stdNames.push("PVC ledger for cabinet mounting");
@@ -691,7 +686,7 @@ function ReviewStep() {
 
         // Allowance lines need material_id resolution but NOT a price lookup.
         const extraAllowNames: string[] = [];
-        if (jtPath === "hdpe_composite") extraAllowNames.push("Cabinet hardware allowance");
+        if (jt === "hdpe_composite") extraAllowNames.push("Cabinet hardware allowance");
         if (plumbingFixtures.faucetChoice === "allowance") extraAllowNames.push("Faucet allowance");
         const allNames = Array.from(new Set([...stdNames, ...extraAllowNames]));
 
@@ -719,7 +714,7 @@ function ReviewStep() {
         }
 
         const stdLines = priceStandardItems({
-          jobType: stdJobType,
+          jobType: jt,
           prices: stdPrices,
           markups,
           ...(hdpeInputs ? { hdpe: hdpeInputs } : {}),
@@ -999,10 +994,8 @@ function ReviewStep() {
         <div className="space-y-1">
           <h1 className="font-display font-bold text-[28px] text-[#111]">Review</h1>
           <p className="text-[14px] text-[var(--brand-muted)]">
-            {getJobPath(jobType) === "hdpe_composite"
+            {jobType === "hdpe_composite"
               ? "HDPE cabinetry — flat per-LF pricing, plus backsplash if configured."
-              : getJobPath(jobType) === "blank"
-              ? "No structured takeoff for this project type — totals come from custom line items and shared sections."
               : "Computed materials from Details inputs. Recompute after any change."}
           </p>
         </div>
