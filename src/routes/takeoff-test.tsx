@@ -247,7 +247,7 @@ function TakeoffTestPage() {
         .eq("id", selectedEstimateId)
         .single();
       if (estErr) throw new Error("estimates read failed: " + estErr.message);
-      const currentJobType = est?.job_type as "framed_finished" | "hdpe_composite";
+      const currentJobType = getJobPath(est?.job_type as string | null);
 
       if (currentJobType === "hdpe_composite") {
         await computeAndSaveHdpe();
