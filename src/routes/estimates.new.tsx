@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { JOB_TYPES, DEFAULT_JOB_TYPE, type JobType } from "@/lib/job-type";
 import { AuthGate } from "@/components/AuthGate";
 
 export const Route = createFileRoute("/estimates/new")({
@@ -21,7 +22,7 @@ function NewEstimate() {
 
   const [customerId, setCustomerId] = useState("");
   const [name, setName] = useState("");
-  const [jobType, setJobType] = useState("framed_finished");
+  const [jobType, setJobType] = useState<JobType>(DEFAULT_JOB_TYPE);
   const [homeModel, setHomeModel] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -118,11 +119,12 @@ function NewEstimate() {
           <select
             required
             value={jobType}
-            onChange={(e) => setJobType(e.target.value)}
+            onChange={(e) => setJobType(e.target.value as JobType)}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
-            <option value="framed_finished">Framed &amp; finished</option>
-            <option value="hdpe_composite">HDPE / composite cabinetry</option>
+            {JOB_TYPES.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
           </select>
         </div>
 
