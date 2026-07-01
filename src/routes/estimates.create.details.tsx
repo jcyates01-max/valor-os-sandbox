@@ -3201,55 +3201,143 @@ function LaborCard({
   onChange,
 }: {
   value: LaborState;
-  onChange: (p: Partial<LaborState>) => void;
+  onChange: (updater: (prev: LaborState) => LaborState) => void;
 }) {
-  const complete =
-    value.labor_days !== "" &&
-    value.day_rate !== "" &&
-    value.difficulty_travel_adjustment !== "";
+  const rowsHaveDays = value.rows.length > 0 && value.rows.every((r) => r.labor_days !== "");
+  const complete = rowsHaveDays && value.adjustment !== "";
+
+  const updateRow = (id: string, patch: Partial<LaborRow>) =>
+    onChange((prev) => ({
+      ...prev,
+      rows: prev.rows.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+    }));
+  const addRow = () =>
+    onChange((prev) => {
+      const nextSort =
+        prev.rows.reduce((m, r) => Math.max(m, r.sort_order), -1) + 1;
+      return {
+        ...prev,
+        rows: [
+          ...prev.rows,
+          {
+            id: makeTmpId(),
+            label: "",
+            labor_days: "",
+            day_rate: String(LABOR_DAY_RATE_DEFAULT),
+            sort_order: nextSort,
+            _isNew: true,
+          },
+        ],
+      };
+    });
+  const deleteRow = (id: string) =>
+    onChange((prev) => ({ ...prev, rows: prev.rows.filter((r) => r.id !== id) }));
+
   return (
     <CardShell title="Labor" complete={complete}>
       <div className="space-y-4">
-        <div className="max-w-xs">
-          <FormulaNumberInput
-            label="Labor days"
-            value={value.labor_days === "" ? null : Number(value.labor_days)}
-            opts={{ min: 0 }}
-            onCommit={(v) => onChange({ labor_days: v == null ? "" : String(v) })}
-          />
+        {value.rows.length === 0 && (
+          <p className="text-[13px] text-[var(--brand-muted)]">
+            No labor rows yet. Add one below.
+          </p>
+        )}
+        {value.rows.map((r) => {
+          const days = r.labor_days === "" ? null : Number(r.labor_days);
+          const rate = r.day_rate === "" ? null : Number(r.day_rate);
+          const rowTotal =
+            days != null && rate != null
+              ? Math.round(days * rate * 100) / 100
+              : null;
+          return (
+            <div
+              key={r.id}
+              className="rounded-[4px] border border-[var(--brand-border)] p-3"
+            >
+              <div className="flex items-end gap-3 flex-wrap">
+                <div className="flex-1 min-w-[160px]">
+                  <label className="block text-[12px] font-semibold text-[#111] mb-1">
+                    Label
+                  </label>
+                  <input
+                    type="text"
+                    value={r.label}
+                    onChange={(e) => updateRow(r.id, { label: e.target.value })}
+                    className="w-full rounded-[4px] border border-[var(--brand-border)] px-2 py-1.5 text-[14px]"
+                    placeholder="Labor"
+                  />
+                </div>
+                <div className="w-[120px]">
+                  <FormulaNumberInput
+                    label="Labor days"
+                    value={days}
+                    opts={{ min: 0 }}
+                    onCommit={(v) =>
+                      updateRow(r.id, { labor_days: v == null ? "" : String(v) })
+                    }
+                  />
+                </div>
+                <div className="w-[130px]">
+                  <FormulaNumberInput
+                    label="Day rate"
+                    value={rate}
+                    opts={{ min: 0 }}
+                    suffix="$"
+                    onCommit={(v) =>
+                      updateRow(r.id, { day_rate: v == null ? "" : String(v) })
+                    }
+                  />
+                </div>
+                <div className="w-[130px]">
+                  <label className="block text-[12px] font-semibold text-[#111] mb-1">
+                    Row total (cost)
+                  </label>
+                  <div className="rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)] px-2 py-1.5 text-[14px] text-[#111]">
+                    {rowTotal == null ? "—" : `$${rowTotal.toLocaleString()}`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => deleteRow(r.id)}
+                  className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--brand-border)] px-2 py-1.5 text-[12px] text-[#111] hover:bg-[var(--brand-bg)]"
+                  aria-label="Delete labor row"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        <div>
+          <button
+            type="button"
+            onClick={addRow}
+            className="rounded-[4px] border border-[#111] px-3 py-1.5 text-[13px] text-[#111] hover:bg-[var(--brand-bg)]"
+          >
+            + Add row
+          </button>
           <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
-            Manual day count — your judgment.
+            Day rate default $1,500 (2 lead guys), editable. Markup is applied on top.
           </p>
         </div>
-        <div className="max-w-xs">
-          <FormulaNumberInput
-            label="Day rate"
-            value={value.day_rate === "" ? null : Number(value.day_rate)}
-            opts={{ min: 0 }}
-            suffix="$"
-            onCommit={(v) => onChange({ day_rate: v == null ? "" : String(v) })}
-          />
-          <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
-            Crew cost per day — default $1,500 (2 lead guys), editable. Markup is applied on top.
-          </p>
-        </div>
-        <div className="max-w-xs">
-          <FormulaNumberInput
-            label="Difficulty / travel adjustment"
-            value={
-              value.difficulty_travel_adjustment === ""
-                ? null
-                : Number(value.difficulty_travel_adjustment)
-            }
-            opts={{}}
-            suffix="$"
-            onCommit={(v) =>
-              onChange({ difficulty_travel_adjustment: v == null ? "" : String(v) })
-            }
-          />
-          <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
-            Manual +/- dollars (difficult access, long travel, etc.). Applied flat — not marked up. Can be negative.
-          </p>
+
+        <div className="pt-4 border-t border-[var(--brand-border)]">
+          <div className="max-w-xs">
+            <FormulaNumberInput
+              label="Difficulty / travel adjustment"
+              value={value.adjustment === "" ? null : Number(value.adjustment)}
+              opts={{}}
+              suffix="$"
+              onCommit={(v) =>
+                onChange((prev) => ({
+                  ...prev,
+                  adjustment: v == null ? "" : String(v),
+                }))
+              }
+            />
+            <p className="mt-1.5 text-[12px] text-[var(--brand-muted)]">
+              One value for the whole job. Manual +/- dollars (difficult access, long travel, etc.). Applied flat — not marked up. Can be negative.
+            </p>
+          </div>
         </div>
       </div>
     </CardShell>
