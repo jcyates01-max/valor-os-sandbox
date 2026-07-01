@@ -657,7 +657,7 @@ function ReviewStep() {
           pvcLedgerIncluded?: boolean | null;
           cabinetHardwareAllowanceAmount?: number | null;
         } | undefined;
-        if (jt === "hdpe_composite") {
+        if (jtPath === "hdpe_composite") {
           const { data: hi, error: hiErr } = await supabase
             .from("hdpe_job_inputs")
             .select("drawer_count, trash_pullout_count, pvc_ledger_included, cabinet_hardware_allowance_amount")
@@ -678,7 +678,7 @@ function ReviewStep() {
 
         // Collect names that priceStandardItems will look up (fixed-cost lines only).
         const stdNames: string[] = ["Nails, screws, hardware & misc material"];
-        if (jt === "hdpe_composite") {
+        if (jtPath === "hdpe_composite") {
           if ((hdpeInputs?.drawerCount ?? 0) > 0) stdNames.push("Drawer slides (stainless)");
           if ((hdpeInputs?.trashPulloutCount ?? 0) > 0) stdNames.push("Trash-pullout slides (stainless)");
           if (hdpeInputs?.pvcLedgerIncluded) stdNames.push("PVC ledger for cabinet mounting");
@@ -690,7 +690,7 @@ function ReviewStep() {
 
         // Allowance lines need material_id resolution but NOT a price lookup.
         const extraAllowNames: string[] = [];
-        if (jt === "hdpe_composite") extraAllowNames.push("Cabinet hardware allowance");
+        if (jtPath === "hdpe_composite") extraAllowNames.push("Cabinet hardware allowance");
         if (plumbingFixtures.faucetChoice === "allowance") extraAllowNames.push("Faucet allowance");
         const allNames = Array.from(new Set([...stdNames, ...extraAllowNames]));
 
