@@ -988,6 +988,23 @@ function ReviewStep() {
     [],
   );
 
+  const commitLabel = useCallback(
+    async (row: LineRow, value: string) => {
+      const trimmed = value.trim();
+      const next = trimmed.length ? trimmed : null;
+      if ((row.display_label ?? null) === next) return;
+      setLines((prev) =>
+        prev.map((r) => (r.id === row.id ? { ...r, display_label: next } : r)),
+      );
+      const { error: uErr } = await supabase
+        .from("line_items")
+        .update({ display_label: next })
+        .eq("id", row.id);
+      if (uErr) setError("Save failed: " + uErr.message);
+    },
+    [],
+  );
+
   const addManualLine = useCallback(
     async (section: string, sortOrder: number) => {
       if (!jobId) return;
