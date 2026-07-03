@@ -1226,13 +1226,32 @@ function DetailsStep() {
         });
       }
 
+      // Vendor notes — five free-text fields on the current jobs row.
+      {
+        const norm = (s: string) => {
+          const t = s.trim();
+          return t === "" ? null : t;
+        };
+        const { error: eVN } = await supabase
+          .from("jobs")
+          .update({
+            vendor_note_granite: norm(vendorNotes.granite),
+            vendor_note_hdpe: norm(vendorNotes.hdpe),
+            vendor_note_gas: norm(vendorNotes.gas),
+            vendor_note_electric: norm(vendorNotes.electric),
+            vendor_note_plumbing: norm(vendorNotes.plumbing),
+          })
+          .eq("id", jobId);
+        if (eVN) throw new Error("jobs vendor notes update failed: " + eVN.message);
+      }
+
       return true;
     } catch (e) {
       const err = e as { message?: string };
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor, vendorNotes]);
 
   useEffect(() => {
     registerSaver(save);
