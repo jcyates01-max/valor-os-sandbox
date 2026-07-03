@@ -417,6 +417,13 @@ function DetailsStep() {
           lf_waste_extra_pieces:
             job.lf_waste_extra_pieces != null ? String(job.lf_waste_extra_pieces) : "",
         });
+        setVendorNotes({
+          granite: (job.vendor_note_granite as string | null) ?? "",
+          hdpe: (job.vendor_note_hdpe as string | null) ?? "",
+          gas: (job.vendor_note_gas as string | null) ?? "",
+          electric: (job.vendor_note_electric as string | null) ?? "",
+          plumbing: (job.vendor_note_plumbing as string | null) ?? "",
+        });
 
         // Backsplash row (both job types)
         const { data: bs, error: bsErr } = await supabase
