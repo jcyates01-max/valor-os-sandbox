@@ -1630,6 +1630,9 @@ function DetailsStep() {
       <SectionGroup title="Labor">
         <LaborCard value={labor} onChange={(updater) => setLabor(updater)} />
       </SectionGroup>
+      <SectionGroup title="Vendor notes">
+        <VendorNotesCard value={vendorNotes} onChange={setVendorNotes} />
+      </SectionGroup>
     </>
   );
 
