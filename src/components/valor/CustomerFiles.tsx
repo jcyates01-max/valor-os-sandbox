@@ -77,11 +77,11 @@ export function CustomerFiles({
   async function handleFileChosen(ev: React.ChangeEvent<HTMLInputElement>) {
     const file = ev.target.files?.[0];
     ev.target.value = "";
-    if (!file) return;
+    if (!file || active === ESTIMATES_TAB) return;
     setUploading(true);
     setError(null);
     try {
-      await uploadCustomerFile({ customerId, fileType: active, file });
+      await uploadCustomerFile({ customerId, fileType: active as CustomerFileType, file });
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -89,6 +89,7 @@ export function CustomerFiles({
       setUploading(false);
     }
   }
+
 
   async function handleDownload(f: FileRow) {
     try {
