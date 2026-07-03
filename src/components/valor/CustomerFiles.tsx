@@ -1,0 +1,224 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Download, Trash2, Upload } from "lucide-react";
+import {
+  deleteCustomerFile,
+  getCustomerFileUrl,
+  listCustomerFiles,
+  uploadCustomerFile,
+  type CustomerFileType,
+} from "@/lib/customerFiles";
+import { ActionButton, actionButtonClasses } from "./ActionButton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+type Tab = { key: CustomerFileType; label: string };
+
+const TABS: Tab[] = [
+  { key: "site_picture", label: "Site Pictures" },
+  { key: "frameplan", label: "Frameplan" },
+  { key: "render", label: "Renders" },
+  { key: "final_esign", label: "Final E-Sign" },
+];
+
+type FileRow = {
+  id: string;
+  file_name: string | null;
+  storage_path: string;
+  file_type: string;
+  created_at: string | null;
+};
+
+export function CustomerFiles({ customerId }: { customerId: string }) {
+  const [active, setActive] = useState<CustomerFileType>("site_picture");
+  const [files, setFiles] = useState<FileRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<FileRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const refresh = useCallback(async () => {
+    setFiles(null);
+    setError(null);
+    try {
+      const rows = await listCustomerFiles(customerId, active);
+      setFiles(rows as FileRow[]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setFiles([]);
+    }
+  }, [customerId, active]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  async function handleFileChosen(ev: React.ChangeEvent<HTMLInputElement>) {
+    const file = ev.target.files?.[0];
+    ev.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      await uploadCustomerFile({ customerId, fileType: active, file });
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleDownload(f: FileRow) {
+    try {
+      const url = await getCustomerFileUrl(f.storage_path);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deleteCustomerFile({
+        id: pendingDelete.id,
+        storagePath: pendingDelete.storage_path,
+      });
+      setPendingDelete(null);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
+          Customer Files
+        </h2>
+        <div>
+          <input
+            ref={inputRef}
+            type="file"
+            className="hidden"
+            onChange={handleFileChosen}
+          />
+          <ActionButton
+            type="button"
+            variant="primary"
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+          >
+            <Upload className="h-4 w-4" />
+            {uploading ? "Uploading…" : "Upload"}
+          </ActionButton>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {TABS.map((t) => {
+          const selected = t.key === active;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setActive(t.key)}
+              className={actionButtonClasses(selected ? "primary" : "secondary")}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {error && (
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+
+      {files === null ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : files.length === 0 ? (
+        <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          No files yet.
+        </p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {files.map((f) => (
+            <li
+              key={f.id}
+              className="flex items-center justify-between gap-3 py-2"
+            >
+              <span className="truncate text-sm text-foreground">
+                {f.file_name ?? f.storage_path.split("/").pop()}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label={`Download ${f.file_name ?? "file"}`}
+                  onClick={() => void handleDownload(f)}
+                  className="rounded p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                >
+                  <Download className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${f.file_name ?? "file"}`}
+                  onClick={() => setPendingDelete(f)}
+                  className="rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete "{pendingDelete?.file_name ?? "file"}"?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the file and can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(ev) => {
+                ev.preventDefault();
+                void handleConfirmDelete();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}
