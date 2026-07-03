@@ -303,11 +303,58 @@ export interface BacksplashResultInput {
   lines: { label: string; sf: number }[];
 }
 
-/** Price the backsplash. One line per engine line, material inferred from the label. */
+/** Backsplash dimensions (inches) for the owner's descriptive line names. All optional;
+ *  the app passes these straight from the backsplash INPUT (what it fed the engine).
+ *  totalWidth + backsplashHeight describe the main wall; grillWidth/grillHeight the
+ *  section behind the grill. */
+export interface BacksplashDims {
+  totalWidth?: number | null;
+  backsplashHeight?: number | null;   // wall backsplash height (owner's "total height")
+  grillWidth?: number | null;
+  grillHeight?: number | null;
+}
+
+/** Owner-specified descriptive name for a backsplash line, by type + role. For the
+ *  two-line types (C/D) the sentence is split: the main line vs the behind-grill line.
+ *  The behind-grill clause is omitted when there is no grill section (grill dims 0). */
+function backsplashDescription(
+  type: "A" | "B" | "C" | "D",
+  isBehindGrill: boolean,
+  d: BacksplashDims,
+): string {
+  const fmt = (n: number | null | undefined) => String(+(n ?? 0).toFixed(2));
+  const tw = fmt(d.totalWidth);
+  const bh = fmt(d.backsplashHeight);
+  const gw = fmt(d.grillWidth);
+  const gh = fmt(d.grillHeight);
+  const hasGrill = (d.grillWidth ?? 0) > 0 && (d.grillHeight ?? 0) > 0;
+
+  switch (type) {
+    case "A": // single granite line; behind-grill clause only when a grill section exists
+      return `Full granite backsplash ${tw}" wide and ${bh}" tall` +
+        (hasGrill ? ` with a ${gw}" Wide x ${gh}" Tall behind grill` : "");
+    case "B": // single full-tile line
+      return `${tw}" Wide x ${bh}" Tall Full Tile backsplash (not Large Format)`;
+    case "C":
+      return isBehindGrill
+        ? `Accent tile backsplash behind the grill` + (hasGrill ? ` ${gw}" Wide x ${gh}" Tall` : "")
+        : `Full tile backsplash ${tw}" Wide x ${bh}" Tall`;
+    case "D":
+      return isBehindGrill
+        ? `Granite backsplash behind the grill` + (hasGrill ? ` ${gw}" Wide by ${gh}" Tall` : "")
+        : `Stone backsplash ${tw}" Wide x ${bh}" Tall`;
+  }
+}
+
+/** Price the backsplash. One line per engine line, material inferred from the label.
+ *  When `dims` is provided, each line gets the owner's descriptive name (see
+ *  backsplashDescription); without it, the legacy "Backsplash — <label>" name is used
+ *  (existing callers unaffected). Names never change the math. */
 export function priceBacksplash(
   backsplash: BacksplashResultInput,
   rates: BacksplashRates,
   markups: MarkupConfig,
+  dims?: BacksplashDims | null,
 ): PricedLine[] {
   return backsplash.lines.map((line, i) => {
     const lc = line.label.toLowerCase();
@@ -324,11 +371,14 @@ export function priceBacksplash(
       rate = rates.tilePerSf;
     }
     const marginPct = resolveMarkup(materialName, "backsplash", markups);
-    const cleanLabel = line.label.replace(/^SF of /, "").replace(/ B\/S/, "");
+    // Description: owner's dimensional sentence when dims are supplied; else legacy label.
+    const description = dims
+      ? backsplashDescription(backsplash.type, lc.includes("behind grill"), dims)
+      : `Backsplash — ${line.label.replace(/^SF of /, "").replace(/ B\/S/, "")}`;
     return {
       calcReference: `backsplash:${i}`,
       materialName,
-      description: `Backsplash — ${cleanLabel}`,
+      description,
       section: "backsplash",
       sortOrder: 8 + i,
       unit: "sf",
