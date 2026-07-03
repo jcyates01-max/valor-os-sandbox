@@ -98,6 +98,35 @@ function LayoutInner() {
       setBusy(false);
     }
   };
+  const onCancel = async () => {
+    if (busy) return;
+    // Do NOT save. Resolve destination customer without creating anything.
+    let customerId: string | null = null;
+    try {
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        customerId = url.searchParams.get("customerId");
+        if (!customerId) {
+          const existingId = estimateId ?? url.searchParams.get("id");
+          if (existingId) {
+            const { data } = await supabase
+              .from("estimates")
+              .select("customer_id")
+              .eq("id", existingId)
+              .maybeSingle();
+            customerId = (data?.customer_id as string | null) ?? null;
+          }
+        }
+      }
+    } catch {
+      // ignore — fall through to default
+    }
+    if (customerId) {
+      navigate({ to: "/customers/$customerId", params: { customerId } });
+    } else {
+      navigate({ to: "/estimates" });
+    }
+  };
 
   const isLast = activeIndex === STEPS.length - 1;
   const isFirst = activeIndex === 0;
@@ -137,9 +166,14 @@ function LayoutInner() {
       {/* Footer button row */}
       <footer className="w-full bg-white border-t border-[var(--brand-border)]">
         <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
-          <TertiaryButton type="button" onClick={onSaveExit} disabled={busy}>
-            Save &amp; exit
-          </TertiaryButton>
+          <div className="flex items-center gap-4">
+            <TertiaryButton type="button" onClick={onCancel} disabled={busy}>
+              Cancel
+            </TertiaryButton>
+            <TertiaryButton type="button" onClick={onSaveExit} disabled={busy}>
+              Save &amp; exit
+            </TertiaryButton>
+          </div>
           <div className="flex items-center gap-3">
             <SecondaryButton type="button" onClick={onBack} disabled={isFirst || busy}>
               Back
