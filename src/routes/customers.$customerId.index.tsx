@@ -273,19 +273,18 @@ function CustomerOverview() {
 
       <CustomerFiles
         customerId={customerId}
+        estimatesAction={
+          <ActionLink
+            to="/estimates/create/setup"
+            search={{ customerId } as never}
+            variant="primary"
+          >
+            <Plus className="h-4 w-4" />
+            New Estimate
+          </ActionLink>
+        }
         estimatesSlot={
           <div className="space-y-4">
-            <div className="flex items-center justify-end gap-3">
-              <ActionLink
-                to="/estimates/create/setup"
-                search={{ customerId } as never}
-                variant="primary"
-              >
-                <Plus className="h-4 w-4" />
-                New Estimate
-              </ActionLink>
-            </div>
-
             {sortedEstimates.length > 0 && (
               <div className="flex items-center gap-2">
                 <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

@@ -43,9 +43,11 @@ type FileRow = {
 export function CustomerFiles({
   customerId,
   estimatesSlot,
+  estimatesAction,
 }: {
   customerId: string;
   estimatesSlot?: ReactNode;
+  estimatesAction?: ReactNode;
 }) {
   const [active, setActive] = useState<TabKey>("site_picture");
   const [files, setFiles] = useState<FileRow[] | null>(null);
@@ -123,7 +125,9 @@ export function CustomerFiles({
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
           {isEstimates ? "Estimates" : "Customer Files"}
         </h2>
-        {!isEstimates && (
+        {isEstimates ? (
+          estimatesAction ?? null
+        ) : (
           <div>
             <input
               ref={inputRef}
