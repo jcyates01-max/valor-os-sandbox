@@ -323,8 +323,9 @@ function CustomerOverview() {
               const jobTypeLabel = e.job_type
                 ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
                 : "—";
+              const isDraft = (e.status ?? "").toLowerCase() === "draft";
               return (
-                <li key={e.id}>
+                <li key={e.id} className="relative">
                   <Link
                     to="/estimates/$estimateId"
                     params={{ estimateId: e.id }}
@@ -344,12 +345,27 @@ function CustomerOverview() {
                         <span>Updated {fmtDate(e.updated_at)}</span>
                       </div>
                     </div>
-                    <div className="text-right text-sm font-semibold tabular-nums text-foreground sm:self-center">
+                    <div className={`text-right text-sm font-semibold tabular-nums text-foreground sm:self-center ${isDraft ? "sm:pr-10" : ""}`}>
                       {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
                     </div>
                   </Link>
+                  {isDraft && (
+                    <button
+                      type="button"
+                      aria-label={`Delete draft estimate ${e.name ?? "Untitled estimate"}`}
+                      onClick={(ev) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        setPendingDelete(e);
+                      }}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </li>
               );
+
 
             })}
           </ul>
