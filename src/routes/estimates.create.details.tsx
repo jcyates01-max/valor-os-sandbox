@@ -349,6 +349,13 @@ function DetailsStep() {
     adjustment: String(LABOR_ADJ_DEFAULT),
     loadedIds: [],
   });
+  const [vendorNotes, setVendorNotes] = useState<{
+    granite: string;
+    hdpe: string;
+    gas: string;
+    electric: string;
+    plumbing: string;
+  }>({ granite: "", hdpe: "", gas: "", electric: "", plumbing: "" });
 
 
   useEffect(() => {
