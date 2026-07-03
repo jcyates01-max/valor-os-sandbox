@@ -1021,6 +1021,53 @@ function ReviewStep() {
     }
   }, [lines]);
 
+  const userCategoryByName = useMemo(() => {
+    const m = new Map<string, { id: string; name: string }>();
+    for (const c of userCategories) m.set(c.name, c);
+    return m;
+  }, [userCategories]);
+
+  const isRemodelOrOther = jobType === "Remodel" || jobType === "Other";
+
+  const confirmDeleteCategory = useCallback(async () => {
+    if (!pendingCatDelete || !jobId) return;
+    setDeletingCat(true);
+    try {
+      const { name, id } = pendingCatDelete;
+      const { error: liErr } = await supabase
+        .from("line_items")
+        .delete()
+        .eq("job_id", jobId)
+        .eq("section", name);
+      if (liErr) throw new Error("Line delete failed: " + liErr.message);
+
+      if (isRemodelOrOther) {
+        const { error: lbErr } = await supabase
+          .from("job_labor")
+          .delete()
+          .eq("job_id", jobId)
+          .eq("label", name);
+        if (lbErr) throw new Error("Labor delete failed: " + lbErr.message);
+      }
+
+      const { error: cErr } = await supabase
+        .from("job_categories")
+        .delete()
+        .eq("id", id);
+      if (cErr) throw new Error("Category delete failed: " + cErr.message);
+
+      setLines((prev) => prev.filter((r) => r.section !== name));
+      setUserCategories((prev) => prev.filter((c) => c.id !== id));
+      setPendingCatDelete(null);
+    } catch (e) {
+      const err = e as { message?: string };
+      setError(err.message ?? "Delete failed");
+    } finally {
+      setDeletingCat(false);
+    }
+  }, [pendingCatDelete, jobId, isRemodelOrOther]);
+
+
 
 
 
