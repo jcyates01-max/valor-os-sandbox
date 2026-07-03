@@ -54,7 +54,16 @@ type LineRow = {
   computed_unit_cost: number | null;
   computed_margin_pct: number | null;
   line_source: "computed" | "manual";
+  show_price: boolean;
+  show_cost: boolean;
 };
+
+type DisplayMode = "price" | "cost" | "hidden";
+function displayModeOf(r: { show_price: boolean | null; show_cost: boolean | null }): DisplayMode {
+  if (r.show_cost) return "cost";
+  if (r.show_price) return "price";
+  return "hidden";
+}
 
 const DISCRETE_UNITS = new Set(["stick", "sheet", "count", "box", "each"]);
 
