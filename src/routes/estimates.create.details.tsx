@@ -1699,10 +1699,14 @@ function DetailsStep() {
 
       {path === "blank" && (
         <>
-          <SectionGroup title="Structure">
-            <div className="rounded-[4px] border border-dashed border-[var(--brand-border)] bg-white px-4 py-6 text-[14px] text-[var(--brand-muted)]">
-              No structured takeoff for this project type — build it from custom line items below.
-            </div>
+          <SectionGroup title="Custom categories">
+            {jobId ? (
+              <CategoryBuilder jobId={jobId} />
+            ) : (
+              <div className="rounded-[4px] border border-dashed border-[var(--brand-border)] bg-white px-4 py-6 text-[14px] text-[var(--brand-muted)]">
+                Loading…
+              </div>
+            )}
           </SectionGroup>
           {sharedSections}
         </>
