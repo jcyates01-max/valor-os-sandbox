@@ -1,14 +1,41 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Check, Home } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CreateEstimateProvider, useCreateEstimate } from "./-create-estimate/context";
+import { exitEstimatorToCustomer, resolveEstimatorCustomerId } from "./-create-estimate/exit";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
-import { supabase } from "@/integrations/supabase/client";
+
+function EstimatorErrorFallback({ error, reset }: { error: Error; reset: () => void }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    console.error("[create-estimate] error boundary caught:", error);
+    let cancelled = false;
+    (async () => {
+      const customerId = await resolveEstimatorCustomerId(null);
+      if (cancelled) return;
+      if (customerId) {
+        navigate({ to: "/customers/$customerId", params: { customerId }, replace: true });
+      } else {
+        navigate({ to: "/", replace: true });
+      }
+      reset();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [error, navigate, reset]);
+  return (
+    <main className="mx-auto max-w-2xl px-6 py-10">
+      <p className="text-sm text-muted-foreground">Something went wrong. Returning to the customer…</p>
+    </main>
+  );
+}
 
 export const Route = createFileRoute("/estimates/create")({
   head: () => ({ meta: [{ title: "New Estimate — Valor" }] }),
   component: CreateEstimateLayout,
+  errorComponent: EstimatorErrorFallback,
 });
 
 const STEPS = [
@@ -71,24 +98,7 @@ function LayoutInner() {
     try {
       const ok = await runSave();
       if (ok) {
-        let resolvedEstimateId = estimateId;
-        if (!resolvedEstimateId && typeof window !== "undefined") {
-          resolvedEstimateId = new URL(window.location.href).searchParams.get("id");
-        }
-        let customerId: string | null = null;
-        if (resolvedEstimateId) {
-          const { data } = await supabase
-            .from("estimates")
-            .select("customer_id")
-            .eq("id", resolvedEstimateId)
-            .maybeSingle();
-          customerId = (data?.customer_id as string | null) ?? null;
-        }
-        if (customerId) {
-          navigate({ to: "/customers/$customerId", params: { customerId } });
-        } else {
-          navigate({ to: "/estimates" });
-        }
+        await exitEstimatorToCustomer(navigate, estimateId);
       } else toast.error("Save failed — see the error banner above.");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -101,32 +111,9 @@ function LayoutInner() {
   const onCancel = async () => {
     if (busy) return;
     // Do NOT save. Resolve destination customer without creating anything.
-    let customerId: string | null = null;
-    try {
-      if (typeof window !== "undefined") {
-        const url = new URL(window.location.href);
-        customerId = url.searchParams.get("customerId");
-        if (!customerId) {
-          const existingId = estimateId ?? url.searchParams.get("id");
-          if (existingId) {
-            const { data } = await supabase
-              .from("estimates")
-              .select("customer_id")
-              .eq("id", existingId)
-              .maybeSingle();
-            customerId = (data?.customer_id as string | null) ?? null;
-          }
-        }
-      }
-    } catch {
-      // ignore — fall through to default
-    }
-    if (customerId) {
-      navigate({ to: "/customers/$customerId", params: { customerId } });
-    } else {
-      navigate({ to: "/estimates" });
-    }
+    await exitEstimatorToCustomer(navigate, estimateId);
   };
+
 
   const isLast = activeIndex === STEPS.length - 1;
   const isFirst = activeIndex === 0;
