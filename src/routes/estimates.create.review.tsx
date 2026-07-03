@@ -1084,7 +1084,7 @@ function ReviewStep() {
                         Unit cost
                       </th>
                       <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
-                        Margin
+                        Markup %
                       </th>
                       <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
                         Profit
@@ -1227,7 +1227,7 @@ function ReviewStep() {
                               value={Math.round(Number(r.margin_pct) * 10000) / 100}
                               opts={{ min: 0 }}
                               suffix="%"
-                              ariaLabel="Margin"
+                              ariaLabel="Markup %"
                               onCommit={(v) =>
                                 void commitEdit(
                                   r,
