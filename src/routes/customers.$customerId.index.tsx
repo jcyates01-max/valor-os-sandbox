@@ -51,18 +51,9 @@ type Customer = {
   estimates: { status: string | null }[] | null;
 };
 
-const JOB_TYPE_LABEL: Record<string, string> = {
-  framed_finished: "ODK Aluminum",
-  hdpe_composite: "ODK HDPE",
-  "ODK HDPE": "ODK HDPE",
-  "ODK Composite": "ODK Composite",
-  "ODK Aluminum": "ODK Aluminum",
-  "FP Gas": "FP Gas",
-  "FP Electric": "FP Electric",
-  Remodel: "Remodel",
-  "T&G Ceiling": "T&G Ceiling",
-  Other: "Other",
-};
+const ALL_JOB_TYPES = "__all__";
+
+
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
