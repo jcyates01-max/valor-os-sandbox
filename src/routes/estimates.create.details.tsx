@@ -755,9 +755,40 @@ function DetailsStep() {
               _isNew: false,
             }),
           );
-          if (rowsFromDb.length > 0) {
+
+          // Remodel/Other backfill: ensure a labor row exists for every category.
+          // Preserve any existing labor row (never wipe entered data).
+          let mergedRows = rowsFromDb;
+          if (jt === "Remodel" || jt === "Other") {
+            const { data: catRows } = await supabase
+              .from("job_categories")
+              .select("name, sort_order")
+              .eq("job_id", jid)
+              .order("sort_order", { ascending: true });
+            const existingLabels = new Set(rowsFromDb.map((r) => r.label));
+            const nextSortBase =
+              rowsFromDb.reduce((m, r) => Math.max(m, r.sort_order), -1) + 1;
+            const missing: LaborRow[] = [];
+            let n = 0;
+            for (const c of (catRows ?? []) as Array<{ name: string; sort_order: number | null }>) {
+              const name = (c.name ?? "").trim();
+              if (!name || existingLabels.has(name)) continue;
+              missing.push({
+                id: makeTmpId(),
+                label: name,
+                labor_days: "",
+                day_rate: String(LABOR_DAY_RATE_DEFAULT),
+                sort_order: nextSortBase + n,
+                _isNew: true,
+              });
+              n += 1;
+            }
+            if (missing.length > 0) mergedRows = [...rowsFromDb, ...missing];
+          }
+
+          if (mergedRows.length > 0 || rowsFromDb.length > 0) {
             setLabor({
-              rows: rowsFromDb,
+              rows: mergedRows,
               adjustment: adjStr,
               loadedIds: rowsFromDb.map((r) => r.id),
             });
