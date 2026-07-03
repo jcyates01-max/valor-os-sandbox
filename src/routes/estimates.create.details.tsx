@@ -349,6 +349,13 @@ function DetailsStep() {
     adjustment: String(LABOR_ADJ_DEFAULT),
     loadedIds: [],
   });
+  const [vendorNotes, setVendorNotes] = useState<{
+    granite: string;
+    hdpe: string;
+    gas: string;
+    electric: string;
+    plumbing: string;
+  }>({ granite: "", hdpe: "", gas: "", electric: "", plumbing: "" });
 
 
   useEffect(() => {
@@ -375,7 +382,7 @@ function DetailsStep() {
         const { data: job, error: jobErr } = await supabase
           .from("jobs")
           .select(
-            "id, finish_large_format_tile, finish_normal_tile, finish_stone, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces",
+            "id, finish_large_format_tile, finish_normal_tile, finish_stone, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces, vendor_note_granite, vendor_note_hdpe, vendor_note_gas, vendor_note_electric, vendor_note_plumbing",
           )
           .eq("estimate_id", estimateId)
           .eq("is_current_version", true)
@@ -409,6 +416,13 @@ function DetailsStep() {
             job.lf_tile_height_in != null ? String(job.lf_tile_height_in) : "",
           lf_waste_extra_pieces:
             job.lf_waste_extra_pieces != null ? String(job.lf_waste_extra_pieces) : "",
+        });
+        setVendorNotes({
+          granite: (job.vendor_note_granite as string | null) ?? "",
+          hdpe: (job.vendor_note_hdpe as string | null) ?? "",
+          gas: (job.vendor_note_gas as string | null) ?? "",
+          electric: (job.vendor_note_electric as string | null) ?? "",
+          plumbing: (job.vendor_note_plumbing as string | null) ?? "",
         });
 
         // Backsplash row (both job types)
@@ -1212,13 +1226,32 @@ function DetailsStep() {
         });
       }
 
+      // Vendor notes — five free-text fields on the current jobs row.
+      {
+        const norm = (s: string) => {
+          const t = s.trim();
+          return t === "" ? null : t;
+        };
+        const { error: eVN } = await supabase
+          .from("jobs")
+          .update({
+            vendor_note_granite: norm(vendorNotes.granite),
+            vendor_note_hdpe: norm(vendorNotes.hdpe),
+            vendor_note_gas: norm(vendorNotes.gas),
+            vendor_note_electric: norm(vendorNotes.electric),
+            vendor_note_plumbing: norm(vendorNotes.plumbing),
+          })
+          .eq("id", jobId);
+        if (eVN) throw new Error("jobs vendor notes update failed: " + eVN.message);
+      }
+
       return true;
     } catch (e) {
       const err = e as { message?: string };
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor]);
+  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor, vendorNotes]);
 
   useEffect(() => {
     registerSaver(save);
@@ -1596,6 +1629,9 @@ function DetailsStep() {
       </SectionGroup>
       <SectionGroup title="Labor">
         <LaborCard value={labor} onChange={(updater) => setLabor(updater)} />
+      </SectionGroup>
+      <SectionGroup title="Vendor notes">
+        <VendorNotesCard value={vendorNotes} onChange={setVendorNotes} />
       </SectionGroup>
     </>
   );
@@ -3275,6 +3311,47 @@ function JacketRowChip({
   );
 }
 
+
+type VendorNotesValue = {
+  granite: string;
+  hdpe: string;
+  gas: string;
+  electric: string;
+  plumbing: string;
+};
+
+function VendorNotesCard({
+  value,
+  onChange,
+}: {
+  value: VendorNotesValue;
+  onChange: (next: VendorNotesValue) => void;
+}) {
+  const fields: Array<{ key: keyof VendorNotesValue; label: string }> = [
+    { key: "granite", label: "Granite" },
+    { key: "hdpe", label: "HDPE" },
+    { key: "gas", label: "Gas" },
+    { key: "electric", label: "Electric" },
+    { key: "plumbing", label: "Plumbing" },
+  ];
+  return (
+    <CardShell title="Vendor notes" note="Free-form notes for each vendor. Saved with this estimate version and used later for vendor communication." complete={false}>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {fields.map((f) => (
+          <label key={f.key} className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-sans font-semibold text-[#111]">{f.label}</span>
+            <textarea
+              className="min-h-[80px] rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[14px] shadow-sm placeholder:text-[var(--brand-muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              value={value[f.key]}
+              placeholder={`Notes for ${f.label.toLowerCase()}…`}
+              onChange={(e) => onChange({ ...value, [f.key]: e.target.value })}
+            />
+          </label>
+        ))}
+      </div>
+    </CardShell>
+  );
+}
 
 function LaborCard({
   value,
