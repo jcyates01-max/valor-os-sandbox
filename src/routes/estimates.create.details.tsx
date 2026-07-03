@@ -1738,7 +1738,46 @@ function DetailsStep() {
         <>
           <SectionGroup title="Custom categories">
             {jobId ? (
-              <CategoryBuilder jobId={jobId} />
+              <CategoryBuilder
+                jobId={jobId}
+                jobType={jobType}
+                laborRows={labor.rows}
+                onLaborCategoryAdd={(name) =>
+                  setLabor((prev) => {
+                    if (prev.rows.some((r) => r.label === name)) return prev;
+                    const nextSort =
+                      prev.rows.reduce((m, r) => Math.max(m, r.sort_order), -1) + 1;
+                    return {
+                      ...prev,
+                      rows: [
+                        ...prev.rows,
+                        {
+                          id: makeTmpId(),
+                          label: name,
+                          labor_days: "",
+                          day_rate: String(LABOR_DAY_RATE_DEFAULT),
+                          sort_order: nextSort,
+                          _isNew: true,
+                        },
+                      ],
+                    };
+                  })
+                }
+                onLaborCategoryRename={(oldName, newName) =>
+                  setLabor((prev) => ({
+                    ...prev,
+                    rows: prev.rows.map((r) =>
+                      r.label === oldName ? { ...r, label: newName } : r,
+                    ),
+                  }))
+                }
+                onLaborCategoryDelete={(name) =>
+                  setLabor((prev) => ({
+                    ...prev,
+                    rows: prev.rows.filter((r) => r.label !== name),
+                  }))
+                }
+              />
             ) : (
               <div className="rounded-[4px] border border-dashed border-[var(--brand-border)] bg-white px-4 py-6 text-[14px] text-[var(--brand-muted)]">
                 Loading…
