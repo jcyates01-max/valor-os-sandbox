@@ -1008,7 +1008,7 @@ function ReviewStep() {
         .from("line_items")
         .insert(payload)
         .select(
-          "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source",
+          "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost",
         )
         .single();
       if (iErr) {
