@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
 import {
   deleteCustomerFile,
@@ -19,14 +19,18 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-type Tab = { key: CustomerFileType; label: string };
+const ESTIMATES_TAB = "__estimates__" as const;
+type TabKey = CustomerFileType | typeof ESTIMATES_TAB;
+type Tab = { key: TabKey; label: string };
 
 const TABS: Tab[] = [
   { key: "site_picture", label: "Site Pictures" },
   { key: "frameplan", label: "Frameplan" },
+  { key: ESTIMATES_TAB, label: "Estimates" },
   { key: "render", label: "Renders" },
   { key: "final_esign", label: "Final E-Sign" },
 ];
+
 
 type FileRow = {
   id: string;
