@@ -25,7 +25,26 @@ type LineItem = {
   unit_cost: number | null;
   margin_pct: number | null;
   line_total: number | null;
+  show_price: boolean | null;
+  show_cost: boolean | null;
 };
+
+type DisplayMode = "price" | "cost" | "hidden";
+function displayModeOf(r: { show_price: boolean | null; show_cost: boolean | null }): DisplayMode {
+  if (r.show_cost) return "cost";
+  if (r.show_price) return "price";
+  return "hidden";
+}
+function customerAmountOf(r: LineItem): number | null {
+  const mode = displayModeOf(r);
+  if (mode === "hidden") return null;
+  if (mode === "cost") {
+    if (r.quantity == null || r.unit_cost == null) return null;
+    const v = Number(r.quantity) * Number(r.unit_cost);
+    return Number.isFinite(v) ? v : null;
+  }
+  return r.line_total == null ? null : Number(r.line_total);
+}
 
 
 type EstimateRow = {
