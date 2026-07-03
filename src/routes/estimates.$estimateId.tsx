@@ -20,6 +20,7 @@ type LineItem = {
   section: string | null;
   sort_order: number | null;
   description: string | null;
+  display_label: string | null;
   quantity: number | null;
   unit: string | null;
   unit_cost: number | null;
@@ -110,7 +111,7 @@ function ViewEstimate() {
         if (jobId) {
           const liRes = await supabase
             .from("line_items")
-            .select("id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost")
+            .select("id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost")
             .eq("job_id", jobId)
             .order("section")
             .order("sort_order");
@@ -311,7 +312,7 @@ function ViewEstimate() {
                       const dash = <span className="text-muted-foreground">—</span>;
                       return (
                         <tr key={r.id} className="border-t border-[var(--brand-border)]">
-                          <td className="px-4 py-2.5 text-[#111]">{r.description ?? "—"}</td>
+                          <td className="px-4 py-2.5 text-[#111]">{(r.display_label && r.display_label.trim()) || r.description || "—"}</td>
                           <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
                             {hidden || qtyText == null ? dash : qtyText}
                           </td>
