@@ -104,6 +104,9 @@ function ReviewStep() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lines, setLines] = useState<LineRow[]>([]);
+  const [userCategories, setUserCategories] = useState<{ id: string; name: string }[]>([]);
+  const [pendingCatDelete, setPendingCatDelete] = useState<{ id: string; name: string; count: number } | null>(null);
+  const [deletingCat, setDeletingCat] = useState(false);
 
   // Saver: no-op true so Save & exit just navigates back
   useEffect(() => {
