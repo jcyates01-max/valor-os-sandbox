@@ -312,7 +312,7 @@ function ViewEstimate() {
                       const dash = <span className="text-muted-foreground">—</span>;
                       return (
                         <tr key={r.id} className="border-t border-[var(--brand-border)]">
-                          <td className="px-4 py-2.5 text-[#111]">{r.description ?? "—"}</td>
+                          <td className="px-4 py-2.5 text-[#111]">{(r.display_label && r.display_label.trim()) || r.description || "—"}</td>
                           <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
                             {hidden || qtyText == null ? dash : qtyText}
                           </td>
