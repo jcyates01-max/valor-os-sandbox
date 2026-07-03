@@ -3312,6 +3312,47 @@ function JacketRowChip({
 }
 
 
+type VendorNotesValue = {
+  granite: string;
+  hdpe: string;
+  gas: string;
+  electric: string;
+  plumbing: string;
+};
+
+function VendorNotesCard({
+  value,
+  onChange,
+}: {
+  value: VendorNotesValue;
+  onChange: (next: VendorNotesValue) => void;
+}) {
+  const fields: Array<{ key: keyof VendorNotesValue; label: string }> = [
+    { key: "granite", label: "Granite" },
+    { key: "hdpe", label: "HDPE" },
+    { key: "gas", label: "Gas" },
+    { key: "electric", label: "Electric" },
+    { key: "plumbing", label: "Plumbing" },
+  ];
+  return (
+    <CardShell title="Vendor notes" note="Free-form notes for each vendor. Saved with this estimate version and used later for vendor communication." complete={false}>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {fields.map((f) => (
+          <label key={f.key} className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-sans font-semibold text-[#111]">{f.label}</span>
+            <textarea
+              className="min-h-[80px] rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[14px] shadow-sm placeholder:text-[var(--brand-muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              value={value[f.key]}
+              placeholder={`Notes for ${f.label.toLowerCase()}…`}
+              onChange={(e) => onChange({ ...value, [f.key]: e.target.value })}
+            />
+          </label>
+        ))}
+      </div>
+    </CardShell>
+  );
+}
+
 function LaborCard({
   value,
   onChange,
