@@ -98,6 +98,35 @@ function LayoutInner() {
       setBusy(false);
     }
   };
+  const onCancel = async () => {
+    if (busy) return;
+    // Do NOT save. Resolve destination customer without creating anything.
+    let customerId: string | null = null;
+    try {
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        customerId = url.searchParams.get("customerId");
+        if (!customerId) {
+          const existingId = estimateId ?? url.searchParams.get("id");
+          if (existingId) {
+            const { data } = await supabase
+              .from("estimates")
+              .select("customer_id")
+              .eq("id", existingId)
+              .maybeSingle();
+            customerId = (data?.customer_id as string | null) ?? null;
+          }
+        }
+      }
+    } catch {
+      // ignore — fall through to default
+    }
+    if (customerId) {
+      navigate({ to: "/customers/$customerId", params: { customerId } });
+    } else {
+      navigate({ to: "/customers" });
+    }
+  };
 
   const isLast = activeIndex === STEPS.length - 1;
   const isFirst = activeIndex === 0;
