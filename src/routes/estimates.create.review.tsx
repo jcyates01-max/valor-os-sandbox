@@ -1324,7 +1324,36 @@ function ReviewStep() {
                                 Reset to computed
                               </button>
                             )}
+                            <div className="mt-2 inline-flex overflow-hidden rounded-[4px] border border-[var(--brand-border)]" role="group" aria-label="Customer display">
+                              {(["price", "cost", "hidden"] as const).map((m) => {
+                                const active = displayModeOf(r) === m;
+                                return (
+                                  <button
+                                    key={m}
+                                    type="button"
+                                    onClick={() => void setDisplayMode(r, m)}
+                                    aria-pressed={active}
+                                    className={
+                                      "px-2 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-[0.5px] border-r border-[var(--brand-border)] last:border-r-0 " +
+                                      (active
+                                        ? "bg-[#111] text-white"
+                                        : "bg-white text-[var(--brand-muted)] hover:text-[#111]")
+                                    }
+                                    title={
+                                      m === "price"
+                                        ? "Customer sees line total"
+                                        : m === "cost"
+                                          ? "Customer sees quantity × unit cost"
+                                          : "Customer sees description only"
+                                    }
+                                  >
+                                    {m === "price" ? "Price" : m === "cost" ? "Cost" : "Hidden"}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </td>
+
                           <td className="px-4 py-2 text-right font-mono tabular-nums w-[140px]">
                             <FormulaNumberInput
                               value={Number(r.quantity)}
