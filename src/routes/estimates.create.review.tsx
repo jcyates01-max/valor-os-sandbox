@@ -305,10 +305,10 @@ function ReviewStep() {
                 },
                 markups,
                 {
-                  totalWidth: bs.total_width == null ? undefined : Number(bs.total_width),
-                  backsplashHeight: bs.backsplash_height == null ? undefined : Number(bs.backsplash_height),
-                  grillWidth: bs.grill_width == null ? undefined : Number(bs.grill_width),
-                  grillHeight: bs.grill_height == null ? undefined : Number(bs.grill_height),
+                  totalWidth: bs?.total_width == null ? undefined : Number(bs.total_width),
+                  backsplashHeight: bs?.backsplash_height == null ? undefined : Number(bs.backsplash_height),
+                  grillWidth: bs?.grill_width == null ? undefined : Number(bs.grill_width),
+                  grillHeight: bs?.grill_height == null ? undefined : Number(bs.grill_height),
                 },
               ),
             );
