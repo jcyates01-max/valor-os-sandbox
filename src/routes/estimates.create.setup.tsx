@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCreateEstimate } from "./-create-estimate/context";
 import {
   DEFAULT_JOB_TYPE,
+  JOB_TYPE_LABEL,
   JOB_TYPES,
   getJobPath,
   type JobType,
@@ -21,10 +22,19 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-function suggestName(customerName: string | null) {
+function suggestName(
+  customerName: string | null,
+  jobType: string | null | undefined,
+) {
   if (!customerName) return "";
   const now = new Date();
-  return `${customerName} Outdoor Kitchen Project ${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+  const month = MONTHS[now.getMonth()];
+  const year = now.getFullYear();
+  if (jobType === "Other") {
+    return `${customerName} Project ${month} ${year}`;
+  }
+  const label = JOB_TYPE_LABEL[jobType ?? ""] ?? jobType ?? "";
+  return `${customerName} ${label} Project ${month} ${year}`;
 }
 
 async function uniqueName(base: string, currentEstimateId: string | null): Promise<string> {
@@ -157,7 +167,7 @@ function SetupStep() {
     if (!customerId) return;
     const cust = customers?.find((c) => c.id === customerId);
     if (!cust?.full_name) return;
-    const suggested = suggestName(cust.full_name);
+    const suggested = suggestName(cust.full_name, jobType);
     if (!name || name === lastSuggestedRef.current) {
       lastSuggestedRef.current = suggested;
       // try uniqueness asynchronously
@@ -169,7 +179,7 @@ function SetupStep() {
         }
       });
     }
-  }, [customerId, customers, nameDirty, name, estimateId]);
+  }, [customerId, customers, nameDirty, name, estimateId, jobType]);
 
   const onNameChange = (v: string) => {
     setName(v);
