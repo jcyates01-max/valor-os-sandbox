@@ -128,7 +128,7 @@ function ReviewStep() {
     const { data, error: e } = await supabase
       .from("line_items")
       .select(
-        "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost",
+        "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost",
       )
       .eq("job_id", jid)
       .order("section")
@@ -1009,7 +1009,7 @@ function ReviewStep() {
         .from("line_items")
         .insert(payload)
         .select(
-          "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost",
+          "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost",
         )
         .single();
       if (iErr) {
