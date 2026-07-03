@@ -231,13 +231,40 @@ function CustomerOverview() {
           </ActionLink>
         </div>
 
+        {sortedEstimates.length > 0 && (
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Project Type
+            </label>
+            <div className="w-56">
+              <Select value={jobTypeFilter} onValueChange={setJobTypeFilter}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_JOB_TYPES}>All</SelectItem>
+                  {JOB_TYPES.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {JOB_TYPE_LABEL[t] ?? t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+
         {sortedEstimates.length === 0 ? (
           <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
             No estimates yet.
           </p>
+        ) : filteredEstimates.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            No estimates match this project type.
+          </p>
         ) : (
           <ul className="divide-y divide-border">
-            {sortedEstimates.map((e) => {
+            {filteredEstimates.map((e) => {
               const jobTypeLabel = e.job_type
                 ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
                 : "—";
@@ -272,6 +299,7 @@ function CustomerOverview() {
             })}
           </ul>
         )}
+
       </section>
     </main>
   );
