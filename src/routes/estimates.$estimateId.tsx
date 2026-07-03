@@ -20,6 +20,7 @@ type LineItem = {
   section: string | null;
   sort_order: number | null;
   description: string | null;
+  display_label: string | null;
   quantity: number | null;
   unit: string | null;
   unit_cost: number | null;
