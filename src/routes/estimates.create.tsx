@@ -104,7 +104,14 @@ function LayoutInner() {
     <div className="min-h-screen flex flex-col bg-[var(--brand-bg)]">
       {/* Top bar */}
       <header className="w-full bg-black text-white">
-        <div className="mx-auto max-w-6xl px-6 h-12 flex items-center">
+        <div className="mx-auto max-w-6xl px-6 h-12 flex items-center gap-4">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm text-white/80 hover:text-white transition-colors"
+          >
+            <Home className="h-4 w-4" />
+            Home
+          </Link>
           <span className="font-display font-bold tracking-[0.08em] text-[16px]">VALOR</span>
         </div>
       </header>
