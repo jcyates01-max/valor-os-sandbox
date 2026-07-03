@@ -121,25 +121,27 @@ export function CustomerFiles({
     <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-          Customer Files
+          {isEstimates ? "Estimates" : "Customer Files"}
         </h2>
-        <div>
-          <input
-            ref={inputRef}
-            type="file"
-            className="hidden"
-            onChange={handleFileChosen}
-          />
-          <ActionButton
-            type="button"
-            variant="primary"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-          >
-            <Upload className="h-4 w-4" />
-            {uploading ? "Uploading…" : "Upload"}
-          </ActionButton>
-        </div>
+        {!isEstimates && (
+          <div>
+            <input
+              ref={inputRef}
+              type="file"
+              className="hidden"
+              onChange={handleFileChosen}
+            />
+            <ActionButton
+              type="button"
+              variant="primary"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+            >
+              <Upload className="h-4 w-4" />
+              {uploading ? "Uploading…" : "Upload"}
+            </ActionButton>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -158,13 +160,15 @@ export function CustomerFiles({
         })}
       </div>
 
-      {error && (
+      {error && !isEstimates && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
           {error}
         </p>
       )}
 
-      {files === null ? (
+      {isEstimates ? (
+        estimatesSlot ?? null
+      ) : files === null ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : files.length === 0 ? (
         <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
@@ -202,6 +206,7 @@ export function CustomerFiles({
           ))}
         </ul>
       )}
+
 
       <AlertDialog
         open={pendingDelete !== null}
