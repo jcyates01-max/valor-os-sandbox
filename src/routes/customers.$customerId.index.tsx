@@ -112,6 +112,15 @@ function CustomerOverview() {
     });
   }, [estimates]);
 
+  const filteredEstimates: EstimateSummary[] = useMemo(() => {
+    if (jobTypeFilter === ALL_JOB_TYPES) return sortedEstimates;
+    return sortedEstimates.filter((e) => {
+      const label = e.job_type ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type : null;
+      return label === jobTypeFilter;
+    });
+  }, [sortedEstimates, jobTypeFilter]);
+
+
   if (loading) {
     return (
       <main className="mx-auto max-w-2xl px-6 py-8">
