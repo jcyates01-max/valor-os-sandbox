@@ -98,24 +98,7 @@ function LayoutInner() {
     try {
       const ok = await runSave();
       if (ok) {
-        let resolvedEstimateId = estimateId;
-        if (!resolvedEstimateId && typeof window !== "undefined") {
-          resolvedEstimateId = new URL(window.location.href).searchParams.get("id");
-        }
-        let customerId: string | null = null;
-        if (resolvedEstimateId) {
-          const { data } = await supabase
-            .from("estimates")
-            .select("customer_id")
-            .eq("id", resolvedEstimateId)
-            .maybeSingle();
-          customerId = (data?.customer_id as string | null) ?? null;
-        }
-        if (customerId) {
-          navigate({ to: "/customers/$customerId", params: { customerId } });
-        } else {
-          navigate({ to: "/estimates" });
-        }
+        await exitEstimatorToCustomer(navigate, estimateId);
       } else toast.error("Save failed — see the error banner above.");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -128,32 +111,9 @@ function LayoutInner() {
   const onCancel = async () => {
     if (busy) return;
     // Do NOT save. Resolve destination customer without creating anything.
-    let customerId: string | null = null;
-    try {
-      if (typeof window !== "undefined") {
-        const url = new URL(window.location.href);
-        customerId = url.searchParams.get("customerId");
-        if (!customerId) {
-          const existingId = estimateId ?? url.searchParams.get("id");
-          if (existingId) {
-            const { data } = await supabase
-              .from("estimates")
-              .select("customer_id")
-              .eq("id", existingId)
-              .maybeSingle();
-            customerId = (data?.customer_id as string | null) ?? null;
-          }
-        }
-      }
-    } catch {
-      // ignore — fall through to default
-    }
-    if (customerId) {
-      navigate({ to: "/customers/$customerId", params: { customerId } });
-    } else {
-      navigate({ to: "/estimates" });
-    }
+    await exitEstimatorToCustomer(navigate, estimateId);
   };
+
 
   const isLast = activeIndex === STEPS.length - 1;
   const isFirst = activeIndex === 0;
