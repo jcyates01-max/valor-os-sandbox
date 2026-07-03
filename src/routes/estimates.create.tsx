@@ -124,7 +124,7 @@ function LayoutInner() {
     if (customerId) {
       navigate({ to: "/customers/$customerId", params: { customerId } });
     } else {
-      navigate({ to: "/customers" });
+      navigate({ to: "/estimates" });
     }
   };
 
