@@ -3347,3 +3347,503 @@ function LaborCard({
     </CardShell>
   );
 }
+
+/* ---------------- Blank-path builder: categories + manual lines ---------------- */
+
+type CategoryRow = { id: string; name: string; sort_order: number };
+type ManualLineRow = {
+  id: string;
+  section: string;
+  sort_order: number;
+  description: string;
+  unit: string;
+  quantity: number;
+  unit_cost: number;
+  margin_pct: number;
+  line_total: number;
+};
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+function lineTotalOf(q: number, uc: number, mp: number): number {
+  return round2((Number(q) || 0) * (Number(uc) || 0) * (1 + (Number(mp) || 0)));
+}
+function fmtUSD(n: number): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n || 0);
+}
+
+function CategoryBuilder({ jobId }: { jobId: string }) {
+  const [cats, setCats] = useState<CategoryRow[]>([]);
+  const [lines, setLines] = useState<ManualLineRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [newName, setNewName] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      const [{ data: cData, error: cErr }, { data: lData, error: lErr }] = await Promise.all([
+        supabase
+          .from("job_categories")
+          .select("id, name, sort_order")
+          .eq("job_id", jobId)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("line_items")
+          .select("id, section, sort_order, description, unit, quantity, unit_cost, margin_pct, line_total")
+          .eq("job_id", jobId)
+          .eq("line_source", "manual"),
+      ]);
+      if (cancelled) return;
+      if (cErr) setErr(cErr.message);
+      if (lErr) setErr(lErr.message);
+      setCats((cData ?? []) as CategoryRow[]);
+      setLines(
+        ((lData ?? []) as ManualLineRow[]).map((r) => ({
+          ...r,
+          quantity: Number(r.quantity) || 0,
+          unit_cost: Number(r.unit_cost) || 0,
+          margin_pct: Number(r.margin_pct) || 0,
+          line_total: Number(r.line_total) || 0,
+        })),
+      );
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId]);
+
+  const linesByCat = useMemo(() => {
+    const m = new Map<string, ManualLineRow[]>();
+    for (const l of lines) {
+      const arr = m.get(l.section) ?? [];
+      arr.push(l);
+      m.set(l.section, arr);
+    }
+    for (const arr of m.values()) arr.sort((a, b) => a.sort_order - b.sort_order);
+    return m;
+  }, [lines]);
+
+  const addCategory = async () => {
+    const name = newName.trim();
+    if (!name) return;
+    if (cats.some((c) => c.name === name)) {
+      setErr("A category with that name already exists.");
+      return;
+    }
+    const maxSort = cats.reduce((m, c) => Math.max(m, Number(c.sort_order) || 0), 0);
+    const { data, error } = await supabase
+      .from("job_categories")
+      .insert({ job_id: jobId, name, sort_order: maxSort + 1 })
+      .select("id, name, sort_order")
+      .single();
+    if (error) {
+      setErr(error.message);
+      return;
+    }
+    setCats((prev) => [...prev, data as CategoryRow]);
+    setNewName("");
+    setErr(null);
+  };
+
+  const renameCategory = async (cat: CategoryRow, next: string) => {
+    const name = next.trim();
+    if (!name || name === cat.name) return;
+    if (cats.some((c) => c.id !== cat.id && c.name === name)) {
+      setErr("A category with that name already exists.");
+      return;
+    }
+    const { error: cErr } = await supabase
+      .from("job_categories")
+      .update({ name })
+      .eq("id", cat.id);
+    if (cErr) {
+      setErr(cErr.message);
+      return;
+    }
+    const { error: lErr } = await supabase
+      .from("line_items")
+      .update({ section: name })
+      .eq("job_id", jobId)
+      .eq("line_source", "manual")
+      .eq("section", cat.name);
+    if (lErr) {
+      setErr(lErr.message);
+      return;
+    }
+    setCats((prev) => prev.map((c) => (c.id === cat.id ? { ...c, name } : c)));
+    setLines((prev) => prev.map((l) => (l.section === cat.name ? { ...l, section: name } : l)));
+    setErr(null);
+  };
+
+  const deleteCategory = async (cat: CategoryRow) => {
+    const hasLines = (linesByCat.get(cat.name) ?? []).length > 0;
+    if (hasLines) {
+      setErr(`"${cat.name}": Remove or move its line items first`);
+      return;
+    }
+    const { error } = await supabase.from("job_categories").delete().eq("id", cat.id);
+    if (error) {
+      setErr(error.message);
+      return;
+    }
+    setCats((prev) => prev.filter((c) => c.id !== cat.id));
+    setErr(null);
+  };
+
+  const moveCategory = async (cat: CategoryRow, dir: -1 | 1) => {
+    const sorted = [...cats].sort((a, b) => a.sort_order - b.sort_order);
+    const idx = sorted.findIndex((c) => c.id === cat.id);
+    const swap = sorted[idx + dir];
+    if (!swap) return;
+    const a = Number(cat.sort_order);
+    const b = Number(swap.sort_order);
+    const [uA, uB] = await Promise.all([
+      supabase.from("job_categories").update({ sort_order: b }).eq("id", cat.id),
+      supabase.from("job_categories").update({ sort_order: a }).eq("id", swap.id),
+    ]);
+    if (uA.error || uB.error) {
+      setErr((uA.error || uB.error)!.message);
+      return;
+    }
+    setCats((prev) =>
+      prev.map((c) =>
+        c.id === cat.id ? { ...c, sort_order: b } : c.id === swap.id ? { ...c, sort_order: a } : c,
+      ),
+    );
+  };
+
+  const addLine = async (cat: CategoryRow) => {
+    const catLines = linesByCat.get(cat.name) ?? [];
+    const maxSort = catLines.reduce((m, l) => Math.max(m, Number(l.sort_order) || 0), 0);
+    const { data, error } = await supabase
+      .from("line_items")
+      .insert({
+        job_id: jobId,
+        section: cat.name,
+        sort_order: maxSort + 1,
+        line_source: "manual",
+        is_overridden: false,
+        description: "New line",
+        unit: "each",
+        quantity: 1,
+        unit_cost: 0,
+        margin_pct: 0,
+        line_total: 0,
+        calc_reference: null,
+      })
+      .select("id, section, sort_order, description, unit, quantity, unit_cost, margin_pct, line_total")
+      .single();
+    if (error) {
+      setErr(error.message);
+      return;
+    }
+    setLines((prev) => [...prev, data as ManualLineRow]);
+  };
+
+  const patchLine = async (
+    row: ManualLineRow,
+    patch: Partial<Pick<ManualLineRow, "description" | "unit" | "quantity" | "unit_cost" | "margin_pct">>,
+  ) => {
+    const q = patch.quantity ?? row.quantity;
+    const uc = patch.unit_cost ?? row.unit_cost;
+    const mp = patch.margin_pct ?? row.margin_pct;
+    const lt = lineTotalOf(Number(q) || 0, Number(uc) || 0, Number(mp) || 0);
+    const next: ManualLineRow = { ...row, ...patch, line_total: lt };
+    setLines((prev) => prev.map((l) => (l.id === row.id ? next : l)));
+    const { error } = await supabase
+      .from("line_items")
+      .update({ ...patch, line_total: lt })
+      .eq("id", row.id);
+    if (error) setErr(error.message);
+  };
+
+  const deleteLine = async (row: ManualLineRow) => {
+    const prev = lines;
+    setLines((p) => p.filter((l) => l.id !== row.id));
+    const { error } = await supabase.from("line_items").delete().eq("id", row.id);
+    if (error) {
+      setErr(error.message);
+      setLines(prev);
+    }
+  };
+
+  const moveLine = async (row: ManualLineRow, dir: -1 | 1) => {
+    const arr = linesByCat.get(row.section) ?? [];
+    const idx = arr.findIndex((l) => l.id === row.id);
+    const swap = arr[idx + dir];
+    if (!swap) return;
+    const a = Number(row.sort_order);
+    const b = Number(swap.sort_order);
+    const [uA, uB] = await Promise.all([
+      supabase.from("line_items").update({ sort_order: b }).eq("id", row.id),
+      supabase.from("line_items").update({ sort_order: a }).eq("id", swap.id),
+    ]);
+    if (uA.error || uB.error) {
+      setErr((uA.error || uB.error)!.message);
+      return;
+    }
+    setLines((prev) =>
+      prev.map((l) =>
+        l.id === row.id ? { ...l, sort_order: b } : l.id === swap.id ? { ...l, sort_order: a } : l,
+      ),
+    );
+  };
+
+  if (loading) {
+    return (
+      <div className="rounded-[4px] border border-dashed border-[var(--brand-border)] bg-white px-4 py-6 text-[14px] text-[var(--brand-muted)]">
+        Loading…
+      </div>
+    );
+  }
+
+  const sortedCats = [...cats].sort((a, b) => a.sort_order - b.sort_order);
+  const grandTotal = lines.reduce((s, l) => s + (Number(l.line_total) || 0), 0);
+
+  return (
+    <div className="space-y-4">
+      {err && (
+        <div className="rounded-[4px] border border-[#d64545]/40 bg-[#d64545]/10 px-4 py-2 text-[13px] text-[#a52a2a] flex items-center justify-between">
+          <span>{err}</span>
+          <button type="button" onClick={() => setErr(null)} className="text-[11px] uppercase tracking-[0.5px]">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="rounded-[6px] border border-[var(--brand-border)] bg-white p-4 shadow-[var(--shadow-card)]">
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <label className="block text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] mb-1">
+              Add category
+            </label>
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void addCategory();
+              }}
+              placeholder="e.g. Demolition, Electrical, Framing…"
+              className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => void addCategory()}
+            disabled={!newName.trim()}
+            className="inline-flex items-center gap-2 rounded-[4px] border-[1.5px] border-[#04bcbc] bg-transparent px-4 py-2 text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[#111] hover:bg-[rgba(4,188,188,0.10)] disabled:opacity-50"
+          >
+            Add
+          </button>
+        </div>
+      </div>
+
+      {sortedCats.length === 0 && (
+        <div className="rounded-[4px] border border-dashed border-[var(--brand-border)] bg-white px-4 py-6 text-[14px] text-[var(--brand-muted)]">
+          No categories yet. Add one to start building line items.
+        </div>
+      )}
+
+      {sortedCats.map((cat, ci) => {
+        const catLines = linesByCat.get(cat.name) ?? [];
+        const subtotal = catLines.reduce((s, l) => s + (Number(l.line_total) || 0), 0);
+        return (
+          <section
+            key={cat.id}
+            className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden"
+          >
+            <header className="flex items-center justify-between gap-3 border-b border-[var(--brand-border)] px-4 py-2.5">
+              <input
+                type="text"
+                defaultValue={cat.name}
+                aria-label="Category name"
+                onBlur={(e) => {
+                  const v = e.currentTarget.value;
+                  if (v !== cat.name) void renameCategory(cat, v);
+                }}
+                className="h-8 flex-1 rounded-[4px] border border-transparent hover:border-[var(--brand-border)] focus:border-[var(--brand-border)] bg-transparent px-2 text-[14px] font-display font-bold text-[#111]"
+              />
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void moveCategory(cat, -1)}
+                  disabled={ci === 0}
+                  aria-label="Move category up"
+                  className="h-7 w-7 rounded-[4px] border border-[var(--brand-border)] text-[12px] disabled:opacity-30"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void moveCategory(cat, 1)}
+                  disabled={ci === sortedCats.length - 1}
+                  aria-label="Move category down"
+                  className="h-7 w-7 rounded-[4px] border border-[var(--brand-border)] text-[12px] disabled:opacity-30"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void deleteCategory(cat)}
+                  aria-label="Delete category"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-transparent text-[var(--brand-muted)] hover:text-[#d64545] hover:border-[#d64545]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </header>
+
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="bg-black text-white">
+                  <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2">Description</th>
+                  <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[120px]">Qty</th>
+                  <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[90px]">Unit</th>
+                  <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[140px]">Unit cost</th>
+                  <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[110px]">Margin</th>
+                  <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[130px]">Line total</th>
+                  <th className="px-3 py-2 w-[90px]" />
+                </tr>
+              </thead>
+              <tbody>
+                {catLines.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-3 py-4 text-center text-[var(--brand-muted)] text-[13px]">
+                      No line items in this category yet.
+                    </td>
+                  </tr>
+                )}
+                {catLines.map((row, li) => (
+                  <tr key={row.id} className="border-t border-[var(--brand-border)] align-top">
+                    <td className="px-3 py-2">
+                      <input
+                        type="text"
+                        defaultValue={row.description}
+                        aria-label="Description"
+                        onBlur={(e) => {
+                          const v = e.currentTarget.value;
+                          if (v !== row.description) void patchLine(row, { description: v });
+                        }}
+                        className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                      <FormulaNumberInput
+                        value={Number(row.quantity)}
+                        opts={{ min: 0 }}
+                        ariaLabel="Quantity"
+                        onCommit={(v) => void patchLine(row, { quantity: v ?? 0 })}
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="text"
+                        defaultValue={row.unit}
+                        aria-label="Unit"
+                        onBlur={(e) => {
+                          const v = e.currentTarget.value;
+                          if (v !== row.unit) void patchLine(row, { unit: v });
+                        }}
+                        className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-2 text-[14px]"
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                      <FormulaNumberInput
+                        value={Number(row.unit_cost)}
+                        opts={{}}
+                        ariaLabel="Unit cost"
+                        onCommit={(v) => void patchLine(row, { unit_cost: v ?? 0 })}
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                      <FormulaNumberInput
+                        value={Math.round(Number(row.margin_pct) * 10000) / 100}
+                        opts={{ min: 0 }}
+                        suffix="%"
+                        ariaLabel="Margin"
+                        onCommit={(v) =>
+                          void patchLine(row, {
+                            margin_pct: v == null ? 0 : Math.round((v / 100) * 10000) / 10000,
+                          })
+                        }
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold">
+                      {fmtUSD(row.line_total)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void moveLine(row, -1)}
+                          disabled={li === 0}
+                          aria-label="Move line up"
+                          className="h-7 w-7 rounded-[4px] border border-[var(--brand-border)] text-[12px] disabled:opacity-30"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void moveLine(row, 1)}
+                          disabled={li === catLines.length - 1}
+                          aria-label="Move line down"
+                          className="h-7 w-7 rounded-[4px] border border-[var(--brand-border)] text-[12px] disabled:opacity-30"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void deleteLine(row)}
+                          aria-label={`Delete ${row.description}`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-transparent text-[var(--brand-muted)] hover:text-[#d64545] hover:border-[#d64545]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                <tr className="border-t border-[var(--brand-border)]">
+                  <td colSpan={7} className="px-3 py-2 text-left">
+                    <button
+                      type="button"
+                      onClick={() => void addLine(cat)}
+                      className="text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[#04bcbc] hover:underline"
+                    >
+                      + Add line
+                    </button>
+                  </td>
+                </tr>
+                <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg)]">
+                  <td colSpan={5} className="px-3 py-2 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[var(--brand-muted)]">
+                    Category subtotal
+                  </td>
+                  <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold">
+                    {fmtUSD(subtotal)}
+                  </td>
+                  <td />
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        );
+      })}
+
+      {sortedCats.length > 0 && (
+        <div className="rounded-[6px] border border-[var(--brand-border)] bg-white px-4 py-3 shadow-[var(--shadow-card)] flex items-center justify-between">
+          <span className="font-sans font-semibold uppercase tracking-[0.08em] text-[12px] text-[var(--brand-muted)]">
+            Categories total
+          </span>
+          <span className="font-display font-bold tabular-nums text-[#04bcbc] text-[20px]">
+            {fmtUSD(grandTotal)}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
