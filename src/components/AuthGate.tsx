@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { Home } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 
@@ -35,7 +37,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3 text-sm">
-          <span className="font-semibold">Valor OS</span>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-foreground hover:text-primary transition-colors"
+            >
+              <Home className="h-4 w-4" />
+              Home
+            </Link>
+            <span className="font-semibold">Valor OS</span>
+          </div>
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground">{session.user.email}</span>
             <button
