@@ -71,12 +71,16 @@ function LayoutInner() {
     try {
       const ok = await runSave();
       if (ok) {
+        let resolvedEstimateId = estimateId;
+        if (!resolvedEstimateId && typeof window !== "undefined") {
+          resolvedEstimateId = new URL(window.location.href).searchParams.get("id");
+        }
         let customerId: string | null = null;
-        if (estimateId) {
+        if (resolvedEstimateId) {
           const { data } = await supabase
             .from("estimates")
             .select("customer_id")
-            .eq("id", estimateId)
+            .eq("id", resolvedEstimateId)
             .maybeSingle();
           customerId = (data?.customer_id as string | null) ?? null;
         }
