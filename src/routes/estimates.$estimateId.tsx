@@ -110,7 +110,7 @@ function ViewEstimate() {
         if (jobId) {
           const liRes = await supabase
             .from("line_items")
-            .select("id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total")
+            .select("id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost")
             .eq("job_id", jobId)
             .order("section")
             .order("sort_order");
