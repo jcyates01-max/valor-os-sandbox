@@ -266,7 +266,7 @@ function ViewEstimate() {
                         Unit cost
                       </th>
                       <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
-                        Margin
+                        Markup %
                       </th>
                       <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
                         Profit

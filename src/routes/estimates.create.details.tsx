@@ -3809,7 +3809,7 @@ function CategoryBuilder({
                   <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[120px]">Qty</th>
                   <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[90px]">Unit</th>
                   <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[140px]">Unit cost</th>
-                  <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[110px]">Margin</th>
+                  <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[110px]">Markup %</th>
                   <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-3 py-2 w-[130px]">Line total</th>
                   <th className="px-3 py-2 w-[90px]" />
                 </tr>
@@ -3869,7 +3869,7 @@ function CategoryBuilder({
                         value={Math.round(Number(row.margin_pct) * 10000) / 100}
                         opts={{ min: 0 }}
                         suffix="%"
-                        ariaLabel="Margin"
+                        ariaLabel="Markup %"
                         onCommit={(v) =>
                           void patchLine(row, {
                             margin_pct: v == null ? 0 : Math.round((v / 100) * 10000) / 10000,
