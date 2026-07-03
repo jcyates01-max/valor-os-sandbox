@@ -1161,6 +1161,26 @@ function ReviewStep() {
         </div>
       ) : (
         <div className="space-y-8">
+          <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-[var(--brand-border)] bg-white px-4 py-3 shadow-[var(--shadow-card)]">
+            <span className="text-[11px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)]">
+              Customer view — apply to all
+            </span>
+            <button
+              type="button"
+              onClick={() => void bulkSetDisplayMode("price")}
+              className="rounded-[4px] border border-[var(--brand-border)] px-3 py-1 text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[#111] hover:bg-[rgba(4,188,188,0.10)] hover:border-[#04bcbc]"
+            >
+              Show all as Price
+            </button>
+            <button
+              type="button"
+              onClick={() => void bulkSetDisplayMode("cost")}
+              className="rounded-[4px] border border-[var(--brand-border)] px-3 py-1 text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[#111] hover:bg-[rgba(4,188,188,0.10)] hover:border-[#04bcbc]"
+            >
+              Show all as Cost
+            </button>
+          </div>
+
           {grouped.map(([section, rows]) => {
             const subtotal = rows.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
             const sectionCost = rows.reduce(
