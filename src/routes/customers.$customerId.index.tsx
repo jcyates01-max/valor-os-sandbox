@@ -271,110 +271,107 @@ function CustomerOverview() {
         </p>
       </section>
 
-      <CustomerFiles customerId={customerId} />
-
-      <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
-
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-            Estimates
-          </h2>
-          <ActionLink
-            to="/estimates/create/setup"
-            search={{ customerId } as never}
-            variant="primary"
-          >
-            <Plus className="h-4 w-4" />
-            New Estimate
-          </ActionLink>
-        </div>
-
-        {sortedEstimates.length > 0 && (
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Project Type
-            </label>
-            <div className="w-56">
-              <Select value={jobTypeFilter} onValueChange={setJobTypeFilter}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_JOB_TYPES}>All</SelectItem>
-                  {JOB_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {JOB_TYPE_LABEL[t] ?? t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      <CustomerFiles
+        customerId={customerId}
+        estimatesSlot={
+          <div className="space-y-4">
+            <div className="flex items-center justify-end gap-3">
+              <ActionLink
+                to="/estimates/create/setup"
+                search={{ customerId } as never}
+                variant="primary"
+              >
+                <Plus className="h-4 w-4" />
+                New Estimate
+              </ActionLink>
             </div>
+
+            {sortedEstimates.length > 0 && (
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Project Type
+                </label>
+                <div className="w-56">
+                  <Select value={jobTypeFilter} onValueChange={setJobTypeFilter}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL_JOB_TYPES}>All</SelectItem>
+                      {JOB_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {JOB_TYPE_LABEL[t] ?? t}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+
+            {sortedEstimates.length === 0 ? (
+              <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                No estimates yet.
+              </p>
+            ) : filteredEstimates.length === 0 ? (
+              <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                No estimates match this project type.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {filteredEstimates.map((e) => {
+                  const jobTypeLabel = e.job_type
+                    ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
+                    : "—";
+                  const isDraft = (e.status ?? "").toLowerCase() === "draft";
+                  return (
+                    <li key={e.id} className="relative">
+                      <Link
+                        to="/estimates/$estimateId"
+                        params={{ estimateId: e.id }}
+                        className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-semibold text-foreground">
+                            {e.name ?? "Untitled estimate"}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <span>{jobTypeLabel}</span>
+                            <span>•</span>
+                            <span>{estimateStatusLabel(e.status)}</span>
+                            <span>•</span>
+                            <span>Created {fmtDate(e.created_at)}</span>
+                            <span>•</span>
+                            <span>Updated {fmtDate(e.updated_at)}</span>
+                          </div>
+                        </div>
+                        <div className={`text-right text-sm font-semibold tabular-nums text-foreground sm:self-center ${isDraft ? "sm:pr-10" : ""}`}>
+                          {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
+                        </div>
+                      </Link>
+                      {isDraft && (
+                        <button
+                          type="button"
+                          aria-label={`Delete draft estimate ${e.name ?? "Untitled estimate"}`}
+                          onClick={(ev) => {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            setPendingDelete(e);
+                          }}
+                          className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
-        )}
+        }
+      />
 
-        {sortedEstimates.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            No estimates yet.
-          </p>
-        ) : filteredEstimates.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            No estimates match this project type.
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {filteredEstimates.map((e) => {
-              const jobTypeLabel = e.job_type
-                ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
-                : "—";
-              const isDraft = (e.status ?? "").toLowerCase() === "draft";
-              return (
-                <li key={e.id} className="relative">
-                  <Link
-                    to="/estimates/$estimateId"
-                    params={{ estimateId: e.id }}
-                    className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-foreground">
-                        {e.name ?? "Untitled estimate"}
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                        <span>{jobTypeLabel}</span>
-                        <span>•</span>
-                        <span>{estimateStatusLabel(e.status)}</span>
-                        <span>•</span>
-                        <span>Created {fmtDate(e.created_at)}</span>
-                        <span>•</span>
-                        <span>Updated {fmtDate(e.updated_at)}</span>
-                      </div>
-                    </div>
-                    <div className={`text-right text-sm font-semibold tabular-nums text-foreground sm:self-center ${isDraft ? "sm:pr-10" : ""}`}>
-                      {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
-                    </div>
-                  </Link>
-                  {isDraft && (
-                    <button
-                      type="button"
-                      aria-label={`Delete draft estimate ${e.name ?? "Untitled estimate"}`}
-                      onClick={(ev) => {
-                        ev.preventDefault();
-                        ev.stopPropagation();
-                        setPendingDelete(e);
-                      }}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </li>
-              );
-
-
-            })}
-          </ul>
-        )}
-
-      </section>
 
       <AlertDialog
         open={pendingDelete !== null}

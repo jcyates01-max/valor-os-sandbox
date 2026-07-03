@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
 import {
   deleteCustomerFile,
@@ -19,14 +19,18 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-type Tab = { key: CustomerFileType; label: string };
+const ESTIMATES_TAB = "__estimates__" as const;
+type TabKey = CustomerFileType | typeof ESTIMATES_TAB;
+type Tab = { key: TabKey; label: string };
 
 const TABS: Tab[] = [
   { key: "site_picture", label: "Site Pictures" },
   { key: "frameplan", label: "Frameplan" },
+  { key: ESTIMATES_TAB, label: "Estimates" },
   { key: "render", label: "Renders" },
   { key: "final_esign", label: "Final E-Sign" },
 ];
+
 
 type FileRow = {
   id: string;
@@ -36,16 +40,24 @@ type FileRow = {
   created_at: string | null;
 };
 
-export function CustomerFiles({ customerId }: { customerId: string }) {
-  const [active, setActive] = useState<CustomerFileType>("site_picture");
+export function CustomerFiles({
+  customerId,
+  estimatesSlot,
+}: {
+  customerId: string;
+  estimatesSlot?: ReactNode;
+}) {
+  const [active, setActive] = useState<TabKey>("site_picture");
   const [files, setFiles] = useState<FileRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<FileRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const isEstimates = active === ESTIMATES_TAB;
 
   const refresh = useCallback(async () => {
+    if (active === ESTIMATES_TAB) return;
     setFiles(null);
     setError(null);
     try {
@@ -61,14 +73,15 @@ export function CustomerFiles({ customerId }: { customerId: string }) {
     void refresh();
   }, [refresh]);
 
+
   async function handleFileChosen(ev: React.ChangeEvent<HTMLInputElement>) {
     const file = ev.target.files?.[0];
     ev.target.value = "";
-    if (!file) return;
+    if (!file || active === ESTIMATES_TAB) return;
     setUploading(true);
     setError(null);
     try {
-      await uploadCustomerFile({ customerId, fileType: active, file });
+      await uploadCustomerFile({ customerId, fileType: active as CustomerFileType, file });
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -76,6 +89,7 @@ export function CustomerFiles({ customerId }: { customerId: string }) {
       setUploading(false);
     }
   }
+
 
   async function handleDownload(f: FileRow) {
     try {
@@ -107,25 +121,27 @@ export function CustomerFiles({ customerId }: { customerId: string }) {
     <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-          Customer Files
+          {isEstimates ? "Estimates" : "Customer Files"}
         </h2>
-        <div>
-          <input
-            ref={inputRef}
-            type="file"
-            className="hidden"
-            onChange={handleFileChosen}
-          />
-          <ActionButton
-            type="button"
-            variant="primary"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-          >
-            <Upload className="h-4 w-4" />
-            {uploading ? "Uploading…" : "Upload"}
-          </ActionButton>
-        </div>
+        {!isEstimates && (
+          <div>
+            <input
+              ref={inputRef}
+              type="file"
+              className="hidden"
+              onChange={handleFileChosen}
+            />
+            <ActionButton
+              type="button"
+              variant="primary"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+            >
+              <Upload className="h-4 w-4" />
+              {uploading ? "Uploading…" : "Upload"}
+            </ActionButton>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -144,13 +160,15 @@ export function CustomerFiles({ customerId }: { customerId: string }) {
         })}
       </div>
 
-      {error && (
+      {error && !isEstimates && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
           {error}
         </p>
       )}
 
-      {files === null ? (
+      {isEstimates ? (
+        estimatesSlot ?? null
+      ) : files === null ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : files.length === 0 ? (
         <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
@@ -188,6 +206,7 @@ export function CustomerFiles({ customerId }: { customerId: string }) {
           ))}
         </ul>
       )}
+
 
       <AlertDialog
         open={pendingDelete !== null}
