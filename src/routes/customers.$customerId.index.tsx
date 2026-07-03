@@ -6,6 +6,15 @@ import { AuthGate } from "@/components/AuthGate";
 import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
+import { JOB_TYPES, JOB_TYPE_LABEL } from "@/lib/job-type";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 
 export const Route = createFileRoute("/customers/$customerId/")({
   head: () => ({ meta: [{ title: "Customer — Valor Estimator" }] }),
