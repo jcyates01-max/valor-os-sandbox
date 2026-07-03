@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { Download, Trash2, Upload } from "lucide-react";
 import {
   deleteCustomerFile,
