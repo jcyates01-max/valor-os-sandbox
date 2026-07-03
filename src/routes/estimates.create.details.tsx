@@ -266,7 +266,8 @@ const LABOR_ADJ_DEFAULT = 0;
 
 function laborSeedLabels(jt: JobType | string): string[] {
   if (jt === "T&G Ceiling") return ["Install"];
-  if (jt === "Remodel" || jt === "Other") return ["Labor"];
+  // Remodel / Other: no seeded labor rows — labor rows come from categories.
+  if (jt === "Remodel" || jt === "Other") return [];
   return ["Build", "Install", "Finish"];
 }
 function makeTmpId(): string {
@@ -754,9 +755,40 @@ function DetailsStep() {
               _isNew: false,
             }),
           );
-          if (rowsFromDb.length > 0) {
+
+          // Remodel/Other backfill: ensure a labor row exists for every category.
+          // Preserve any existing labor row (never wipe entered data).
+          let mergedRows = rowsFromDb;
+          if (jt === "Remodel" || jt === "Other") {
+            const { data: catRows } = await supabase
+              .from("job_categories")
+              .select("name, sort_order")
+              .eq("job_id", jid)
+              .order("sort_order", { ascending: true });
+            const existingLabels = new Set(rowsFromDb.map((r) => r.label));
+            const nextSortBase =
+              rowsFromDb.reduce((m, r) => Math.max(m, r.sort_order), -1) + 1;
+            const missing: LaborRow[] = [];
+            let n = 0;
+            for (const c of (catRows ?? []) as Array<{ name: string; sort_order: number | null }>) {
+              const name = (c.name ?? "").trim();
+              if (!name || existingLabels.has(name)) continue;
+              missing.push({
+                id: makeTmpId(),
+                label: name,
+                labor_days: "",
+                day_rate: String(LABOR_DAY_RATE_DEFAULT),
+                sort_order: nextSortBase + n,
+                _isNew: true,
+              });
+              n += 1;
+            }
+            if (missing.length > 0) mergedRows = [...rowsFromDb, ...missing];
+          }
+
+          if (mergedRows.length > 0 || rowsFromDb.length > 0) {
             setLabor({
-              rows: rowsFromDb,
+              rows: mergedRows,
               adjustment: adjStr,
               loadedIds: rowsFromDb.map((r) => r.id),
             });
@@ -1706,7 +1738,46 @@ function DetailsStep() {
         <>
           <SectionGroup title="Custom categories">
             {jobId ? (
-              <CategoryBuilder jobId={jobId} />
+              <CategoryBuilder
+                jobId={jobId}
+                jobType={jobType}
+                laborRows={labor.rows}
+                onLaborCategoryAdd={(name) =>
+                  setLabor((prev) => {
+                    if (prev.rows.some((r) => r.label === name)) return prev;
+                    const nextSort =
+                      prev.rows.reduce((m, r) => Math.max(m, r.sort_order), -1) + 1;
+                    return {
+                      ...prev,
+                      rows: [
+                        ...prev.rows,
+                        {
+                          id: makeTmpId(),
+                          label: name,
+                          labor_days: "",
+                          day_rate: String(LABOR_DAY_RATE_DEFAULT),
+                          sort_order: nextSort,
+                          _isNew: true,
+                        },
+                      ],
+                    };
+                  })
+                }
+                onLaborCategoryRename={(oldName, newName) =>
+                  setLabor((prev) => ({
+                    ...prev,
+                    rows: prev.rows.map((r) =>
+                      r.label === oldName ? { ...r, label: newName } : r,
+                    ),
+                  }))
+                }
+                onLaborCategoryDelete={(name) =>
+                  setLabor((prev) => ({
+                    ...prev,
+                    rows: prev.rows.filter((r) => r.label !== name),
+                  }))
+                }
+              />
             ) : (
               <div className="rounded-[4px] border border-dashed border-[var(--brand-border)] bg-white px-4 py-6 text-[14px] text-[var(--brand-muted)]">
                 Loading…
@@ -3378,7 +3449,22 @@ function fmtUSD(n: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n || 0);
 }
 
-function CategoryBuilder({ jobId }: { jobId: string }) {
+function CategoryBuilder({
+  jobId,
+  jobType,
+  laborRows,
+  onLaborCategoryAdd,
+  onLaborCategoryRename,
+  onLaborCategoryDelete,
+}: {
+  jobId: string;
+  jobType?: JobType | string;
+  laborRows?: LaborRow[];
+  onLaborCategoryAdd?: (name: string) => void;
+  onLaborCategoryRename?: (oldName: string, newName: string) => void;
+  onLaborCategoryDelete?: (name: string) => void;
+}) {
+  const syncLabor = jobType === "Remodel" || jobType === "Other";
   const [cats, setCats] = useState<CategoryRow[]>([]);
   const [lines, setLines] = useState<ManualLineRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -3452,6 +3538,7 @@ function CategoryBuilder({ jobId }: { jobId: string }) {
     setCats((prev) => [...prev, data as CategoryRow]);
     setNewName("");
     setErr(null);
+    if (syncLabor) onLaborCategoryAdd?.(name);
   };
 
   const renameCategory = async (cat: CategoryRow, next: string) => {
@@ -3482,6 +3569,7 @@ function CategoryBuilder({ jobId }: { jobId: string }) {
     setCats((prev) => prev.map((c) => (c.id === cat.id ? { ...c, name } : c)));
     setLines((prev) => prev.map((l) => (l.section === cat.name ? { ...l, section: name } : l)));
     setErr(null);
+    if (syncLabor) onLaborCategoryRename?.(cat.name, name);
   };
 
   const deleteCategory = async (cat: CategoryRow) => {
@@ -3490,6 +3578,15 @@ function CategoryBuilder({ jobId }: { jobId: string }) {
       setErr(`"${cat.name}": Remove or move its line items first`);
       return;
     }
+    if (syncLabor) {
+      const row = (laborRows ?? []).find((r) => r.label === cat.name);
+      if (row && row.labor_days !== "" && typeof window !== "undefined") {
+        const ok = window.confirm(
+          `Delete category "${cat.name}"? This also removes its labor row and entered days.`,
+        );
+        if (!ok) return;
+      }
+    }
     const { error } = await supabase.from("job_categories").delete().eq("id", cat.id);
     if (error) {
       setErr(error.message);
@@ -3497,7 +3594,9 @@ function CategoryBuilder({ jobId }: { jobId: string }) {
     }
     setCats((prev) => prev.filter((c) => c.id !== cat.id));
     setErr(null);
+    if (syncLabor) onLaborCategoryDelete?.(cat.name);
   };
+
 
   const moveCategory = async (cat: CategoryRow, dir: -1 | 1) => {
     const sorted = [...cats].sort((a, b) => a.sort_order - b.sort_order);
