@@ -98,7 +98,7 @@ export function CustomerFiles({
     ev.target.value = "";
     if (!file || active === ESTIMATES_TAB) return;
     const ext = getExtension(file.name);
-    const expected = TAB_ACCEPT_CONFIG[active as Exclude<TabKey, typeof ESTIMATES_TAB>];
+    const expected = TAB_ACCEPT_CONFIG[active as UploadTabKey];
     if (expected && !expected.includes(ext)) {
       const label = TABS.find((t) => t.key === active)?.label ?? "this type of";
       setWarning(`This doesn't look like a ${label} file — uploading anyway.`);
@@ -162,7 +162,7 @@ export function CustomerFiles({
                 isEstimates
                   ? undefined
                   : TAB_ACCEPT_CONFIG[
-                      active as Exclude<TabKey, typeof ESTIMATES_TAB>
+                      active as UploadTabKey
                     ].join(",")
               }
               onChange={handleFileChosen}
