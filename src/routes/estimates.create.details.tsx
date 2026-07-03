@@ -382,7 +382,7 @@ function DetailsStep() {
         const { data: job, error: jobErr } = await supabase
           .from("jobs")
           .select(
-            "id, finish_large_format_tile, finish_normal_tile, finish_stone, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces",
+            "id, finish_large_format_tile, finish_normal_tile, finish_stone, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces, vendor_note_granite, vendor_note_hdpe, vendor_note_gas, vendor_note_electric, vendor_note_plumbing",
           )
           .eq("estimate_id", estimateId)
           .eq("is_current_version", true)
