@@ -70,6 +70,8 @@ function CustomerOverview() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [estimates, setEstimates] = useState<EstimateSummary[]>([]);
   const [notFound, setNotFound] = useState(false);
+  const [jobTypeFilter, setJobTypeFilter] = useState<string>(ALL_JOB_TYPES);
+
 
   useEffect(() => {
     let cancelled = false;
