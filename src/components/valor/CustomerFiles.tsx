@@ -31,6 +31,15 @@ const TABS: Tab[] = [
   { key: "final_esign", label: "Final E-Sign" },
 ];
 
+const TAB_ACCEPT_CONFIG: Record<
+  Exclude<TabKey, typeof ESTIMATES_TAB>,
+  string[]
+> = {
+  site_picture: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif"],
+  frameplan: [".pln", ".pdf"],
+  render: [".png", ".jpg", ".jpeg", ".webp", ".skb"],
+  final_esign: [".pdf"],
+};
 
 type FileRow = {
   id: string;
@@ -52,6 +61,7 @@ export function CustomerFiles({
   const [active, setActive] = useState<TabKey>("site_picture");
   const [files, setFiles] = useState<FileRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<FileRow | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -75,15 +85,32 @@ export function CustomerFiles({
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    setWarning(null);
+  }, [active]);
+
+  function getExtension(name: string): string {
+    const idx = name.lastIndexOf(".");
+    return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+  }
 
   async function handleFileChosen(ev: React.ChangeEvent<HTMLInputElement>) {
     const file = ev.target.files?.[0];
     ev.target.value = "";
     if (!file || active === ESTIMATES_TAB) return;
+    const ext = getExtension(file.name);
+    const expected = TAB_ACCEPT_CONFIG[active as Exclude<TabKey, typeof ESTIMATES_TAB>];
+    if (expected && !expected.includes(ext)) {
+      const label = TABS.find((t) => t.key === active)?.label ?? "this type of";
+      setWarning(`This doesn't look like a ${label} file — uploading anyway.`);
+    } else {
+      setWarning(null);
+    }
     setUploading(true);
     setError(null);
     try {
       await uploadCustomerFile({ customerId, fileType: active as CustomerFileType, file });
+      setWarning(null);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -91,7 +118,6 @@ export function CustomerFiles({
       setUploading(false);
     }
   }
-
 
   async function handleDownload(f: FileRow) {
     try {
@@ -133,6 +159,13 @@ export function CustomerFiles({
               ref={inputRef}
               type="file"
               className="hidden"
+              accept={
+                isEstimates
+                  ? undefined
+                  : TAB_ACCEPT_CONFIG[
+                      active as Exclude<TabKey, typeof ESTIMATES_TAB>
+                    ].join(",")
+              }
               onChange={handleFileChosen}
             />
             <ActionButton
@@ -163,6 +196,12 @@ export function CustomerFiles({
           );
         })}
       </div>
+
+      {warning && !isEstimates && (
+        <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
+          {warning}
+        </p>
+      )}
 
       {error && !isEstimates && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
@@ -210,7 +249,6 @@ export function CustomerFiles({
           ))}
         </ul>
       )}
-
 
       <AlertDialog
         open={pendingDelete !== null}
