@@ -266,7 +266,8 @@ const LABOR_ADJ_DEFAULT = 0;
 
 function laborSeedLabels(jt: JobType | string): string[] {
   if (jt === "T&G Ceiling") return ["Install"];
-  if (jt === "Remodel" || jt === "Other") return ["Labor"];
+  // Remodel / Other: no seeded labor rows — labor rows come from categories.
+  if (jt === "Remodel" || jt === "Other") return [];
   return ["Build", "Install", "Finish"];
 }
 function makeTmpId(): string {
