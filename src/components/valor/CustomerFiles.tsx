@@ -31,10 +31,9 @@ const TABS: Tab[] = [
   { key: "final_esign", label: "Final E-Sign" },
 ];
 
-const TAB_ACCEPT_CONFIG: Record<
-  Exclude<TabKey, typeof ESTIMATES_TAB>,
-  string[]
-> = {
+type UploadTabKey = "site_picture" | "frameplan" | "render" | "final_esign";
+
+const TAB_ACCEPT_CONFIG: Record<UploadTabKey, string[]> = {
   site_picture: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif"],
   frameplan: [".pln", ".pdf"],
   render: [".png", ".jpg", ".jpeg", ".webp", ".skb"],
