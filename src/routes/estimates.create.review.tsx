@@ -1133,9 +1133,26 @@ function ReviewStep() {
                 key={section}
                 className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden"
               >
-                <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
-                  {section}
-                </h2>
+                <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--brand-border)]">
+                  <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111]">
+                    {section}
+                  </h2>
+                  {userCategoryByName.has(section) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cat = userCategoryByName.get(section)!;
+                        setPendingCatDelete({ id: cat.id, name: cat.name, count: rows.length });
+                      }}
+                      className="inline-flex items-center gap-1 text-[12px] text-[#a52a2a] hover:text-[#d64545]"
+                      aria-label={`Delete category ${section}`}
+                      title={`Delete category ${section}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Delete category
+                    </button>
+                  )}
+                </div>
                 <table className="w-full text-[13px]">
                   <thead>
                     <tr className="bg-black text-white">
