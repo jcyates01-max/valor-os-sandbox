@@ -1030,6 +1030,37 @@ function ReviewStep() {
     }
   }, [lines]);
 
+  const setDisplayMode = useCallback(
+    async (row: LineRow, mode: DisplayMode) => {
+      const show_price = mode === "price";
+      const show_cost = mode === "cost";
+      setLines((prev) =>
+        prev.map((r) => (r.id === row.id ? { ...r, show_price, show_cost } : r)),
+      );
+      const { error: uErr } = await supabase
+        .from("line_items")
+        .update({ show_price, show_cost })
+        .eq("id", row.id);
+      if (uErr) setError("Save failed: " + uErr.message);
+    },
+    [],
+  );
+
+  const bulkSetDisplayMode = useCallback(
+    async (mode: "price" | "cost") => {
+      if (!jobId) return;
+      const show_price = mode === "price";
+      const show_cost = mode === "cost";
+      setLines((prev) => prev.map((r) => ({ ...r, show_price, show_cost })));
+      const { error: uErr } = await supabase
+        .from("line_items")
+        .update({ show_price, show_cost })
+        .eq("job_id", jobId);
+      if (uErr) setError("Bulk update failed: " + uErr.message);
+    },
+    [jobId],
+  );
+
   const userCategoryByName = useMemo(() => {
     const m = new Map<string, { id: string; name: string }>();
     for (const c of userCategories) m.set(c.name, c);
