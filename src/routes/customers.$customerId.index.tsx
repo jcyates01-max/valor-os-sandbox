@@ -82,6 +82,50 @@ function CustomerOverview() {
   const [estimates, setEstimates] = useState<EstimateSummary[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [jobTypeFilter, setJobTypeFilter] = useState<string>(ALL_JOB_TYPES);
+  const [pendingDelete, setPendingDelete] = useState<EstimateSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
+    if ((pendingDelete.status ?? "").toLowerCase() !== "draft") {
+      setPendingDelete(null);
+      return;
+    }
+    setDeleting(true);
+    const { error: delErr } = await supabase
+      .from("estimates")
+      .delete()
+      .eq("id", pendingDelete.id)
+      .eq("status", "draft");
+    setDeleting(false);
+    if (delErr) {
+      setError(delErr.message);
+      setPendingDelete(null);
+      return;
+    }
+    setEstimates((prev) => prev.filter((x) => x.id !== pendingDelete.id));
+    setCustomer((prev) =>
+      prev
+        ? {
+            ...prev,
+            estimates: (prev.estimates ?? []).filter(
+              (_, idx, arr) => idx !== arr.findIndex((s) => s.status === pendingDelete.status),
+            ),
+          }
+        : prev,
+    );
+    // Refetch customer estimates status list for accurate stage
+    const { data: refreshed } = await supabase
+      .from("customers")
+      .select("estimates(status)")
+      .eq("id", customerId)
+      .maybeSingle();
+    if (refreshed) {
+      setCustomer((prev) => (prev ? { ...prev, estimates: refreshed.estimates ?? [] } : prev));
+    }
+    setPendingDelete(null);
+  }
+
 
 
   useEffect(() => {
