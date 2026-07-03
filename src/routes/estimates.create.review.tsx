@@ -157,6 +157,14 @@ function ReviewStep() {
       setJobId(jid);
       const jobMarkupOverride = (job as { markup_override_pct: number | null }).markup_override_pct;
 
+      // Load user-defined categories for this job (blank/remodel/other paths)
+      const { data: catRows } = await supabase
+        .from("job_categories")
+        .select("id, name")
+        .eq("job_id", jid);
+      setUserCategories(((catRows ?? []) as { id: string; name: string }[]));
+
+
       // Common: backsplash row
       const { data: bs } = await supabase
         .from("job_backsplashes")
