@@ -20,6 +20,16 @@ import {
 } from "@/lib/pricing";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 
 export const Route = createFileRoute("/estimates/create/review")({
@@ -94,6 +104,9 @@ function ReviewStep() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lines, setLines] = useState<LineRow[]>([]);
+  const [userCategories, setUserCategories] = useState<{ id: string; name: string }[]>([]);
+  const [pendingCatDelete, setPendingCatDelete] = useState<{ id: string; name: string; count: number } | null>(null);
+  const [deletingCat, setDeletingCat] = useState(false);
 
   // Saver: no-op true so Save & exit just navigates back
   useEffect(() => {
@@ -143,6 +156,14 @@ function ReviewStep() {
       const jid = job.id as string;
       setJobId(jid);
       const jobMarkupOverride = (job as { markup_override_pct: number | null }).markup_override_pct;
+
+      // Load user-defined categories for this job (blank/remodel/other paths)
+      const { data: catRows } = await supabase
+        .from("job_categories")
+        .select("id, name")
+        .eq("job_id", jid);
+      setUserCategories(((catRows ?? []) as { id: string; name: string }[]));
+
 
       // Common: backsplash row
       const { data: bs } = await supabase
@@ -1000,6 +1021,53 @@ function ReviewStep() {
     }
   }, [lines]);
 
+  const userCategoryByName = useMemo(() => {
+    const m = new Map<string, { id: string; name: string }>();
+    for (const c of userCategories) m.set(c.name, c);
+    return m;
+  }, [userCategories]);
+
+  const isRemodelOrOther = jobType === "Remodel" || jobType === "Other";
+
+  const confirmDeleteCategory = useCallback(async () => {
+    if (!pendingCatDelete || !jobId) return;
+    setDeletingCat(true);
+    try {
+      const { name, id } = pendingCatDelete;
+      const { error: liErr } = await supabase
+        .from("line_items")
+        .delete()
+        .eq("job_id", jobId)
+        .eq("section", name);
+      if (liErr) throw new Error("Line delete failed: " + liErr.message);
+
+      if (isRemodelOrOther) {
+        const { error: lbErr } = await supabase
+          .from("job_labor")
+          .delete()
+          .eq("job_id", jobId)
+          .eq("label", name);
+        if (lbErr) throw new Error("Labor delete failed: " + lbErr.message);
+      }
+
+      const { error: cErr } = await supabase
+        .from("job_categories")
+        .delete()
+        .eq("id", id);
+      if (cErr) throw new Error("Category delete failed: " + cErr.message);
+
+      setLines((prev) => prev.filter((r) => r.section !== name));
+      setUserCategories((prev) => prev.filter((c) => c.id !== id));
+      setPendingCatDelete(null);
+    } catch (e) {
+      const err = e as { message?: string };
+      setError(err.message ?? "Delete failed");
+    } finally {
+      setDeletingCat(false);
+    }
+  }, [pendingCatDelete, jobId, isRemodelOrOther]);
+
+
 
 
 
@@ -1065,9 +1133,26 @@ function ReviewStep() {
                 key={section}
                 className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden"
               >
-                <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
-                  {section}
-                </h2>
+                <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--brand-border)]">
+                  <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111]">
+                    {section}
+                  </h2>
+                  {userCategoryByName.has(section) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cat = userCategoryByName.get(section)!;
+                        setPendingCatDelete({ id: cat.id, name: cat.name, count: rows.length });
+                      }}
+                      className="inline-flex items-center gap-1 text-[12px] text-[#a52a2a] hover:text-[#d64545]"
+                      aria-label={`Delete category ${section}`}
+                      title={`Delete category ${section}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Delete category
+                    </button>
+                  )}
+                </div>
                 <table className="w-full text-[13px]">
                   <thead>
                     <tr className="bg-black text-white">
@@ -1366,6 +1451,37 @@ function ReviewStep() {
           })()}
         </div>
       )}
+
+      <AlertDialog
+        open={pendingCatDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingCat) setPendingCatDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete category "{pendingCatDelete?.name ?? ""}" and its {pendingCatDelete?.count ?? 0} line item{(pendingCatDelete?.count ?? 0) === 1 ? "" : "s"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingCat}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingCat}
+              onClick={(ev) => {
+                ev.preventDefault();
+                void confirmDeleteCategory();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletingCat ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
