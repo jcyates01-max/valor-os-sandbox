@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer-stage";
@@ -14,6 +14,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
 
 
 export const Route = createFileRoute("/customers/$customerId/")({
@@ -71,6 +82,50 @@ function CustomerOverview() {
   const [estimates, setEstimates] = useState<EstimateSummary[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [jobTypeFilter, setJobTypeFilter] = useState<string>(ALL_JOB_TYPES);
+  const [pendingDelete, setPendingDelete] = useState<EstimateSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
+    if ((pendingDelete.status ?? "").toLowerCase() !== "draft") {
+      setPendingDelete(null);
+      return;
+    }
+    setDeleting(true);
+    const { error: delErr } = await supabase
+      .from("estimates")
+      .delete()
+      .eq("id", pendingDelete.id)
+      .eq("status", "draft");
+    setDeleting(false);
+    if (delErr) {
+      setError(delErr.message);
+      setPendingDelete(null);
+      return;
+    }
+    setEstimates((prev) => prev.filter((x) => x.id !== pendingDelete.id));
+    setCustomer((prev) =>
+      prev
+        ? {
+            ...prev,
+            estimates: (prev.estimates ?? []).filter(
+              (_, idx, arr) => idx !== arr.findIndex((s) => s.status === pendingDelete.status),
+            ),
+          }
+        : prev,
+    );
+    // Refetch customer estimates status list for accurate stage
+    const { data: refreshed } = await supabase
+      .from("customers")
+      .select("estimates(status)")
+      .eq("id", customerId)
+      .maybeSingle();
+    if (refreshed) {
+      setCustomer((prev) => (prev ? { ...prev, estimates: refreshed.estimates ?? [] } : prev));
+    }
+    setPendingDelete(null);
+  }
+
 
 
   useEffect(() => {
@@ -268,8 +323,9 @@ function CustomerOverview() {
               const jobTypeLabel = e.job_type
                 ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
                 : "—";
+              const isDraft = (e.status ?? "").toLowerCase() === "draft";
               return (
-                <li key={e.id}>
+                <li key={e.id} className="relative">
                   <Link
                     to="/estimates/$estimateId"
                     params={{ estimateId: e.id }}
@@ -289,20 +345,67 @@ function CustomerOverview() {
                         <span>Updated {fmtDate(e.updated_at)}</span>
                       </div>
                     </div>
-                    <div className="text-right text-sm font-semibold tabular-nums text-foreground sm:self-center">
+                    <div className={`text-right text-sm font-semibold tabular-nums text-foreground sm:self-center ${isDraft ? "sm:pr-10" : ""}`}>
                       {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
                     </div>
                   </Link>
+                  {isDraft && (
+                    <button
+                      type="button"
+                      aria-label={`Delete draft estimate ${e.name ?? "Untitled estimate"}`}
+                      onClick={(ev) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        setPendingDelete(e);
+                      }}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </li>
               );
+
 
             })}
           </ul>
         )}
 
       </section>
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete draft estimate "{pendingDelete?.name ?? "Untitled estimate"}"?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes it and can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(ev) => {
+                ev.preventDefault();
+                void handleConfirmDelete();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
+
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
