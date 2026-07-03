@@ -43,6 +43,7 @@ type LineRow = {
   section: string;
   sort_order: number;
   description: string;
+  display_label: string | null;
   quantity: number;
   unit: string;
   unit_cost: number;
