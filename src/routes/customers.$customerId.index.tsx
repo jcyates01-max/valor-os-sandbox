@@ -6,6 +6,15 @@ import { AuthGate } from "@/components/AuthGate";
 import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
+import { JOB_TYPES, JOB_TYPE_LABEL } from "@/lib/job-type";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 
 export const Route = createFileRoute("/customers/$customerId/")({
   head: () => ({ meta: [{ title: "Customer — Valor Estimator" }] }),
@@ -42,18 +51,9 @@ type Customer = {
   estimates: { status: string | null }[] | null;
 };
 
-const JOB_TYPE_LABEL: Record<string, string> = {
-  framed_finished: "ODK Aluminum",
-  hdpe_composite: "ODK HDPE",
-  "ODK HDPE": "ODK HDPE",
-  "ODK Composite": "ODK Composite",
-  "ODK Aluminum": "ODK Aluminum",
-  "FP Gas": "FP Gas",
-  "FP Electric": "FP Electric",
-  Remodel: "Remodel",
-  "T&G Ceiling": "T&G Ceiling",
-  Other: "Other",
-};
+const ALL_JOB_TYPES = "__all__";
+
+
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -70,6 +70,8 @@ function CustomerOverview() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [estimates, setEstimates] = useState<EstimateSummary[]>([]);
   const [notFound, setNotFound] = useState(false);
+  const [jobTypeFilter, setJobTypeFilter] = useState<string>(ALL_JOB_TYPES);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -109,6 +111,15 @@ function CustomerOverview() {
       return bt.localeCompare(at);
     });
   }, [estimates]);
+
+  const filteredEstimates: EstimateSummary[] = useMemo(() => {
+    if (jobTypeFilter === ALL_JOB_TYPES) return sortedEstimates;
+    return sortedEstimates.filter((e) => {
+      const label = e.job_type ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type : null;
+      return label === jobTypeFilter;
+    });
+  }, [sortedEstimates, jobTypeFilter]);
+
 
   if (loading) {
     return (
@@ -220,13 +231,40 @@ function CustomerOverview() {
           </ActionLink>
         </div>
 
+        {sortedEstimates.length > 0 && (
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Project Type
+            </label>
+            <div className="w-56">
+              <Select value={jobTypeFilter} onValueChange={setJobTypeFilter}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_JOB_TYPES}>All</SelectItem>
+                  {JOB_TYPES.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {JOB_TYPE_LABEL[t] ?? t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+
         {sortedEstimates.length === 0 ? (
           <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
             No estimates yet.
           </p>
+        ) : filteredEstimates.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            No estimates match this project type.
+          </p>
         ) : (
           <ul className="divide-y divide-border">
-            {sortedEstimates.map((e) => {
+            {filteredEstimates.map((e) => {
               const jobTypeLabel = e.job_type
                 ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
                 : "—";
@@ -261,6 +299,7 @@ function CustomerOverview() {
             })}
           </ul>
         )}
+
       </section>
     </main>
   );

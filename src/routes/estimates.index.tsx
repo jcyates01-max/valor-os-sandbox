@@ -1,7 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
+import { JOB_TYPES, JOB_TYPE_LABEL } from "@/lib/job-type";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export const Route = createFileRoute("/estimates/")({
   head: () => ({ meta: [{ title: "Estimates — Valor Estimator" }] }),
@@ -22,9 +30,12 @@ type Estimate = {
   customers: CustomerRef;
 };
 
+const ALL = "__all__";
+
 function EstimatesList() {
   const [rows, setRows] = useState<Estimate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [jobTypeFilter, setJobTypeFilter] = useState<string>(ALL);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +52,15 @@ function EstimatesList() {
       cancelled = true;
     };
   }, []);
+
+  const filtered = useMemo(() => {
+    if (!rows) return rows;
+    if (jobTypeFilter === ALL) return rows;
+    return rows.filter((r) => {
+      const label = r.job_type ? JOB_TYPE_LABEL[r.job_type] ?? r.job_type : null;
+      return label === jobTypeFilter;
+    });
+  }, [rows, jobTypeFilter]);
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-8">
@@ -64,6 +84,29 @@ function EstimatesList() {
         <p className="text-sm text-muted-foreground">Loading…</p>
       )}
 
+      {rows && rows.length > 0 && (
+        <div className="mb-4 flex items-center gap-2">
+          <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Project Type
+          </label>
+          <div className="w-56">
+            <Select value={jobTypeFilter} onValueChange={setJobTypeFilter}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>All</SelectItem>
+                {JOB_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {JOB_TYPE_LABEL[t] ?? t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      )}
+
       {rows && rows.length === 0 && (
         <div className="rounded-md border border-dashed border-border p-10 text-center">
           <p className="text-sm text-muted-foreground">No estimates yet.</p>
@@ -76,24 +119,34 @@ function EstimatesList() {
         </div>
       )}
 
-      {rows && rows.length > 0 && (
+      {filtered && filtered.length === 0 && rows && rows.length > 0 && (
+        <div className="rounded-md border border-dashed border-border p-10 text-center">
+          <p className="text-sm text-muted-foreground">
+            No estimates match this project type.
+          </p>
+        </div>
+      )}
+
+      {filtered && filtered.length > 0 && (
         <div className="overflow-hidden rounded-md border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Name</th>
                 <th className="px-3 py-2">Customer</th>
-                <th className="px-3 py-2">Job type</th>
+                <th className="px-3 py-2">Project Type</th>
                 <th className="px-3 py-2">Status</th>
                 <th className="px-3 py-2">Created</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((e) => (
+              {filtered.map((e) => (
                 <tr key={e.id}>
                   <td className="px-3 py-2">{e.name ?? "—"}</td>
                   <td className="px-3 py-2">{e.customers?.full_name ?? "—"}</td>
-                  <td className="px-3 py-2">{e.job_type ?? "—"}</td>
+                  <td className="px-3 py-2">
+                    {e.job_type ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type : "—"}
+                  </td>
                   <td className="px-3 py-2">{e.status ?? "—"}</td>
                   <td className="px-3 py-2">
                     {e.created_at ? new Date(e.created_at).toLocaleDateString() : "—"}
