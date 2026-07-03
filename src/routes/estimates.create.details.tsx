@@ -834,6 +834,11 @@ function DetailsStep() {
                   : "",
               pvc_ledger_included: !!row.pvc_ledger_included,
             });
+          } else {
+            setHdpe((prev) => ({
+              ...prev,
+              cabinet_hardware_allowance_amount: "300",
+            }));
           }
         }
       } catch (e) {
