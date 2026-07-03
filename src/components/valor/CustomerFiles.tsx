@@ -40,16 +40,24 @@ type FileRow = {
   created_at: string | null;
 };
 
-export function CustomerFiles({ customerId }: { customerId: string }) {
-  const [active, setActive] = useState<CustomerFileType>("site_picture");
+export function CustomerFiles({
+  customerId,
+  estimatesSlot,
+}: {
+  customerId: string;
+  estimatesSlot?: ReactNode;
+}) {
+  const [active, setActive] = useState<TabKey>("site_picture");
   const [files, setFiles] = useState<FileRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<FileRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const isEstimates = active === ESTIMATES_TAB;
 
   const refresh = useCallback(async () => {
+    if (active === ESTIMATES_TAB) return;
     setFiles(null);
     setError(null);
     try {
@@ -64,6 +72,7 @@ export function CustomerFiles({ customerId }: { customerId: string }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
 
   async function handleFileChosen(ev: React.ChangeEvent<HTMLInputElement>) {
     const file = ev.target.files?.[0];
