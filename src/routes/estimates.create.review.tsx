@@ -1298,32 +1298,40 @@ function ReviewStep() {
                           }
                         >
                           <td className="px-4 py-2.5">
-                            {isManual ? (
-                              <input
-                                type="text"
-                                defaultValue={r.description}
-                                aria-label="Description"
-                                onBlur={(e) => {
-                                  const v = e.currentTarget.value;
-                                  if (v !== r.description) void commitText(r, "description", v);
-                                }}
-                                className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
-                              />
-                            ) : (
-                              <div className="flex items-center gap-2">
-                                <span>{r.description}</span>
-                                {overridden && (
-                                  <span className="inline-flex items-center rounded-full border border-[#04bcbc]/40 bg-[rgba(4,188,188,0.10)] px-2 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-[0.5px] text-[#04bcbc]">
-                                    Edited
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                            {isManual && (
-                              <div className="mt-1 flex items-center gap-3">
+                            <input
+                              key={`lbl-${r.id}-${r.display_label ?? ""}`}
+                              type="text"
+                              defaultValue={r.display_label ?? ""}
+                              placeholder={r.description || "Line name"}
+                              aria-label="Line name"
+                              onBlur={(e) => void commitLabel(r, e.currentTarget.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") e.currentTarget.blur();
+                              }}
+                              className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
+                            />
+                            <div className="mt-1 flex flex-wrap items-center gap-2">
+                              {overridden && (
+                                <span className="inline-flex items-center rounded-full border border-[#04bcbc]/40 bg-[rgba(4,188,188,0.10)] px-2 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-[0.5px] text-[#04bcbc]">
+                                  Edited
+                                </span>
+                              )}
+                              {isManual && (
                                 <span className="inline-flex items-center rounded-full border border-[#f4b400]/40 bg-[rgba(244,180,0,0.10)] px-2 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-[0.5px] text-[#8a6500]">
                                   Manual
                                 </span>
+                              )}
+                              {r.display_label && r.display_label.trim() !== "" && (
+                                <button
+                                  type="button"
+                                  onClick={() => void commitLabel(r, "")}
+                                  className="text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#04bcbc] hover:underline"
+                                  title={`Reset to default: ${r.description}`}
+                                >
+                                  Reset name
+                                </button>
+                              )}
+                              {isManual && (
                                 <button
                                   type="button"
                                   onClick={() => void deleteRow(r)}
@@ -1331,17 +1339,17 @@ function ReviewStep() {
                                 >
                                   Remove
                                 </button>
-                              </div>
-                            )}
-                            {overridden && !isManual && (
-                              <button
-                                type="button"
-                                onClick={() => void resetRow(r)}
-                                className="mt-1 text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#04bcbc] hover:underline"
-                              >
-                                Reset to computed
-                              </button>
-                            )}
+                              )}
+                              {overridden && !isManual && (
+                                <button
+                                  type="button"
+                                  onClick={() => void resetRow(r)}
+                                  className="text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#04bcbc] hover:underline"
+                                >
+                                  Reset to computed
+                                </button>
+                              )}
+                            </div>
                             <div className="mt-2 inline-flex overflow-hidden rounded-[4px] border border-[var(--brand-border)]" role="group" aria-label="Customer display">
                               {(["price", "cost", "hidden"] as const).map((m) => {
                                 const active = displayModeOf(r) === m;
