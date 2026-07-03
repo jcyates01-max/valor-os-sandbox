@@ -1451,6 +1451,37 @@ function ReviewStep() {
           })()}
         </div>
       )}
+
+      <AlertDialog
+        open={pendingCatDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingCat) setPendingCatDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete category "{pendingCatDelete?.name ?? ""}" and its {pendingCatDelete?.count ?? 0} line item{(pendingCatDelete?.count ?? 0) === 1 ? "" : "s"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingCat}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingCat}
+              onClick={(ev) => {
+                ev.preventDefault();
+                void confirmDeleteCategory();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletingCat ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
