@@ -54,7 +54,16 @@ type LineRow = {
   computed_unit_cost: number | null;
   computed_margin_pct: number | null;
   line_source: "computed" | "manual";
+  show_price: boolean;
+  show_cost: boolean;
 };
+
+type DisplayMode = "price" | "cost" | "hidden";
+function displayModeOf(r: { show_price: boolean | null; show_cost: boolean | null }): DisplayMode {
+  if (r.show_cost) return "cost";
+  if (r.show_price) return "price";
+  return "hidden";
+}
 
 const DISCRETE_UNITS = new Set(["stick", "sheet", "count", "box", "each"]);
 
@@ -118,7 +127,7 @@ function ReviewStep() {
     const { data, error: e } = await supabase
       .from("line_items")
       .select(
-        "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source",
+        "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost",
       )
       .eq("job_id", jid)
       .order("section")
@@ -999,7 +1008,7 @@ function ReviewStep() {
         .from("line_items")
         .insert(payload)
         .select(
-          "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source",
+          "id, section, sort_order, description, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost",
         )
         .single();
       if (iErr) {
@@ -1020,6 +1029,37 @@ function ReviewStep() {
       setLines(prevLines);
     }
   }, [lines]);
+
+  const setDisplayMode = useCallback(
+    async (row: LineRow, mode: DisplayMode) => {
+      const show_price = mode === "price";
+      const show_cost = mode === "cost";
+      setLines((prev) =>
+        prev.map((r) => (r.id === row.id ? { ...r, show_price, show_cost } : r)),
+      );
+      const { error: uErr } = await supabase
+        .from("line_items")
+        .update({ show_price, show_cost })
+        .eq("id", row.id);
+      if (uErr) setError("Save failed: " + uErr.message);
+    },
+    [],
+  );
+
+  const bulkSetDisplayMode = useCallback(
+    async (mode: "price" | "cost") => {
+      if (!jobId) return;
+      const show_price = mode === "price";
+      const show_cost = mode === "cost";
+      setLines((prev) => prev.map((r) => ({ ...r, show_price, show_cost })));
+      const { error: uErr } = await supabase
+        .from("line_items")
+        .update({ show_price, show_cost })
+        .eq("job_id", jobId);
+      if (uErr) setError("Bulk update failed: " + uErr.message);
+    },
+    [jobId],
+  );
 
   const userCategoryByName = useMemo(() => {
     const m = new Map<string, { id: string; name: string }>();
@@ -1121,6 +1161,26 @@ function ReviewStep() {
         </div>
       ) : (
         <div className="space-y-8">
+          <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-[var(--brand-border)] bg-white px-4 py-3 shadow-[var(--shadow-card)]">
+            <span className="text-[11px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)]">
+              Customer view — apply to all
+            </span>
+            <button
+              type="button"
+              onClick={() => void bulkSetDisplayMode("price")}
+              className="rounded-[4px] border border-[var(--brand-border)] px-3 py-1 text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[#111] hover:bg-[rgba(4,188,188,0.10)] hover:border-[#04bcbc]"
+            >
+              Show all as Price
+            </button>
+            <button
+              type="button"
+              onClick={() => void bulkSetDisplayMode("cost")}
+              className="rounded-[4px] border border-[var(--brand-border)] px-3 py-1 text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[#111] hover:bg-[rgba(4,188,188,0.10)] hover:border-[#04bcbc]"
+            >
+              Show all as Cost
+            </button>
+          </div>
+
           {grouped.map(([section, rows]) => {
             const subtotal = rows.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
             const sectionCost = rows.reduce(
@@ -1264,7 +1324,36 @@ function ReviewStep() {
                                 Reset to computed
                               </button>
                             )}
+                            <div className="mt-2 inline-flex overflow-hidden rounded-[4px] border border-[var(--brand-border)]" role="group" aria-label="Customer display">
+                              {(["price", "cost", "hidden"] as const).map((m) => {
+                                const active = displayModeOf(r) === m;
+                                return (
+                                  <button
+                                    key={m}
+                                    type="button"
+                                    onClick={() => void setDisplayMode(r, m)}
+                                    aria-pressed={active}
+                                    className={
+                                      "px-2 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-[0.5px] border-r border-[var(--brand-border)] last:border-r-0 " +
+                                      (active
+                                        ? "bg-[#111] text-white"
+                                        : "bg-white text-[var(--brand-muted)] hover:text-[#111]")
+                                    }
+                                    title={
+                                      m === "price"
+                                        ? "Customer sees line total"
+                                        : m === "cost"
+                                          ? "Customer sees quantity × unit cost"
+                                          : "Customer sees description only"
+                                    }
+                                  >
+                                    {m === "price" ? "Price" : m === "cost" ? "Cost" : "Hidden"}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </td>
+
                           <td className="px-4 py-2 text-right font-mono tabular-nums w-[140px]">
                             <FormulaNumberInput
                               value={Number(r.quantity)}
