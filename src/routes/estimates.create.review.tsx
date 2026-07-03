@@ -189,10 +189,25 @@ function ReviewStep() {
       if (miCt?.riser_width_in != null) manualCt.riserWidthIn = Number(miCt.riser_width_in);
       if (miCt?.riser_height_in != null) manualCt.riserHeightIn = Number(miCt.riser_height_in);
 
+      const [cmRes, mdRes] = await Promise.all([
+        supabase.from("category_markups").select("category, markup_pct"),
+        supabase.from("materials").select("name, default_markup_pct").not("default_markup_pct", "is", null),
+      ]);
+      if (cmRes.error) throw new Error(cmRes.error.message);
+      if (mdRes.error) throw new Error(mdRes.error.message);
+      const categoryMarkups: Record<string, number> = {};
+      for (const r of cmRes.data ?? []) {
+        if (r.category != null && r.markup_pct != null) categoryMarkups[String(r.category)] = Number(r.markup_pct);
+      }
+      const materialDefaults: Record<string, number> = {};
+      for (const r of mdRes.data ?? []) {
+        if (r.name != null && r.default_markup_pct != null) materialDefaults[String(r.name)] = Number(r.default_markup_pct);
+      }
       const markups = {
         systemDefaultPct: 0.3,
-        categoryMarkups: { trades: 0.3 },
-        customerOverridePct: jobMarkupOverride == null ? null : Number(jobMarkupOverride),
+        categoryMarkups,
+        materialDefaults,
+        customerOverridePct: jobMarkupOverride == null ? undefined : Number(jobMarkupOverride),
       };
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
