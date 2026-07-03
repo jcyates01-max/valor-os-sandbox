@@ -3449,7 +3449,22 @@ function fmtUSD(n: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n || 0);
 }
 
-function CategoryBuilder({ jobId }: { jobId: string }) {
+function CategoryBuilder({
+  jobId,
+  jobType,
+  laborRows,
+  onLaborCategoryAdd,
+  onLaborCategoryRename,
+  onLaborCategoryDelete,
+}: {
+  jobId: string;
+  jobType?: JobType | string;
+  laborRows?: LaborRow[];
+  onLaborCategoryAdd?: (name: string) => void;
+  onLaborCategoryRename?: (oldName: string, newName: string) => void;
+  onLaborCategoryDelete?: (name: string) => void;
+}) {
+  const syncLabor = jobType === "Remodel" || jobType === "Other";
   const [cats, setCats] = useState<CategoryRow[]>([]);
   const [lines, setLines] = useState<ManualLineRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -3523,6 +3538,7 @@ function CategoryBuilder({ jobId }: { jobId: string }) {
     setCats((prev) => [...prev, data as CategoryRow]);
     setNewName("");
     setErr(null);
+    if (syncLabor) onLaborCategoryAdd?.(name);
   };
 
   const renameCategory = async (cat: CategoryRow, next: string) => {
@@ -3553,6 +3569,7 @@ function CategoryBuilder({ jobId }: { jobId: string }) {
     setCats((prev) => prev.map((c) => (c.id === cat.id ? { ...c, name } : c)));
     setLines((prev) => prev.map((l) => (l.section === cat.name ? { ...l, section: name } : l)));
     setErr(null);
+    if (syncLabor) onLaborCategoryRename?.(cat.name, name);
   };
 
   const deleteCategory = async (cat: CategoryRow) => {
@@ -3561,6 +3578,15 @@ function CategoryBuilder({ jobId }: { jobId: string }) {
       setErr(`"${cat.name}": Remove or move its line items first`);
       return;
     }
+    if (syncLabor) {
+      const row = (laborRows ?? []).find((r) => r.label === cat.name);
+      if (row && row.labor_days !== "" && typeof window !== "undefined") {
+        const ok = window.confirm(
+          `Delete category "${cat.name}"? This also removes its labor row and entered days.`,
+        );
+        if (!ok) return;
+      }
+    }
     const { error } = await supabase.from("job_categories").delete().eq("id", cat.id);
     if (error) {
       setErr(error.message);
@@ -3568,7 +3594,9 @@ function CategoryBuilder({ jobId }: { jobId: string }) {
     }
     setCats((prev) => prev.filter((c) => c.id !== cat.id));
     setErr(null);
+    if (syncLabor) onLaborCategoryDelete?.(cat.name);
   };
+
 
   const moveCategory = async (cat: CategoryRow, dir: -1 | 1) => {
     const sorted = [...cats].sort((a, b) => a.sort_order - b.sort_order);
