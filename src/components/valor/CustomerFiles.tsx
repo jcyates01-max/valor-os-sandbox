@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Download, Trash2, Upload } from "lucide-react";
+import { Download, File, Trash2, Upload } from "lucide-react";
 import {
   deleteCustomerFile,
   getCustomerFileUrl,
@@ -48,6 +48,51 @@ type FileRow = {
   created_at: string | null;
 };
 
+const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp"];
+
+function getExtension(name: string): string {
+  const idx = name.lastIndexOf(".");
+  return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+}
+
+function FileThumbnail({ file }: { file: FileRow }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [broken, setBroken] = useState(false);
+
+  const ext = file.file_name ? getExtension(file.file_name) : "";
+  const isImage = IMAGE_EXTENSIONS.includes(ext);
+
+  useEffect(() => {
+    if (!isImage) return;
+    let cancelled = false;
+    getCustomerFileUrl(file.storage_path)
+      .then((u) => {
+        if (!cancelled) setUrl(u);
+      })
+      .catch(() => {
+        if (!cancelled) setBroken(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [file.storage_path, isImage]);
+
+  if (!isImage || broken) {
+    return <File className="h-8 w-8 text-muted-foreground" />;
+  }
+  if (!url) {
+    return <div className="h-8 w-8 rounded bg-muted" />;
+  }
+  return (
+    <img
+      src={url}
+      alt={file.file_name ?? "File"}
+      className="h-8 w-8 rounded object-cover"
+      onError={() => setBroken(true)}
+    />
+  );
+}
+
 export function CustomerFiles({
   customerId,
   estimatesSlot,
@@ -87,11 +132,6 @@ export function CustomerFiles({
   useEffect(() => {
     setWarning(null);
   }, [active]);
-
-  function getExtension(name: string): string {
-    const idx = name.lastIndexOf(".");
-    return idx >= 0 ? name.slice(idx).toLowerCase() : "";
-  }
 
   async function handleFileChosen(ev: React.ChangeEvent<HTMLInputElement>) {
     const file = ev.target.files?.[0];
@@ -221,9 +261,10 @@ export function CustomerFiles({
           {files.map((f) => (
             <li
               key={f.id}
-              className="flex items-center justify-between gap-3 py-2"
+              className="flex items-center gap-3 py-2"
             >
-              <span className="truncate text-sm text-foreground">
+              <FileThumbnail file={f} />
+              <span className="flex-1 truncate text-sm text-foreground">
                 {f.file_name ?? f.storage_path.split("/").pop()}
               </span>
               <div className="flex items-center gap-2">
