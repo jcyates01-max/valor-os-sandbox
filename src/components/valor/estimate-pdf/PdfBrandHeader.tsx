@@ -22,7 +22,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "#111",
     paddingBottom: 6,
   },
-  logo: { height: 40, width: 120, objectFit: "contain" },
+  logo: { height: 40 },
   right: { textAlign: "right" },
   name: { fontSize: 11, fontFamily: "Helvetica-Bold" },
   addr: { fontSize: 9 },
