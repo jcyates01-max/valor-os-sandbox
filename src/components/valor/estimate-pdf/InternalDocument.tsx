@@ -140,7 +140,7 @@ export function InternalDocument({
 
         {grouped.map(([section, rows]) => (
           <View key={section} wrap={false}>
-            <Text style={styles.sectionTitle}>{section}</Text>
+            <Text style={styles.sectionTitle}>{sectionLabel(section)}</Text>
             <View style={styles.tableHeader}>
               <Text style={[styles.th, styles.colDesc]}>Description</Text>
               <Text style={[styles.th, styles.colQty, styles.right]}>Qty</Text>
