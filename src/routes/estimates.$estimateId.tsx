@@ -191,8 +191,17 @@ function ViewEstimate() {
     for (const arr of map.values()) {
       arr.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     }
-    return Array.from(map.entries());
+    const entries = Array.from(map.entries());
+    const ctIdx = entries.findIndex(([k]) => k === "countertop");
+    if (ctIdx !== -1) {
+      const [ct] = entries.splice(ctIdx, 1);
+      const bsIdx = entries.findIndex(([k]) => k === "backsplash");
+      if (bsIdx !== -1) entries.splice(bsIdx, 0, ct);
+      else entries.push(ct);
+    }
+    return entries;
   }, [lines]);
+
 
   const computedGrand = useMemo(
     () => lines.reduce((s, r) => s + (Number(r.line_total) || 0), 0),
