@@ -30,6 +30,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { EstimatePdfViewsLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+
+
 
 
 export const Route = createFileRoute("/estimates/create/review")({
@@ -1576,6 +1579,10 @@ function ReviewStep() {
               </section>
             );
           })()}
+
+          {estimateId && lines.length > 0 && (
+            <EstimatePdfViewsLoader estimateId={estimateId} lines={lines} />
+          )}
         </div>
       )}
 
