@@ -1423,6 +1423,35 @@ function ReviewStep() {
                                 );
                               })}
                             </div>
+                            {r.extra_details && !extraEditing[r.id] && (
+                              <div className="mt-2 whitespace-pre-wrap text-[12px] italic font-light text-[var(--brand-muted)]">
+                                {r.extra_details}
+                              </div>
+                            )}
+                            <div className="mt-2">
+                              {extraEditing[r.id] ? (
+                                <ExtraDetailsEditor
+                                  initial={r.extra_details ?? ""}
+                                  onCancel={() =>
+                                    setExtraEditing((s) => ({ ...s, [r.id]: false }))
+                                  }
+                                  onSave={async (v) => {
+                                    await commitExtraDetails(r, v);
+                                    setExtraEditing((s) => ({ ...s, [r.id]: false }));
+                                  }}
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExtraEditing((s) => ({ ...s, [r.id]: true }))
+                                  }
+                                  className="text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#04bcbc] hover:underline"
+                                >
+                                  {r.extra_details ? "Edit extra details" : "+ Extra Details"}
+                                </button>
+                              )}
+                            </div>
                           </td>
 
                           <td className="px-4 py-2 text-right font-mono tabular-nums w-[140px]">
