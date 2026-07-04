@@ -351,7 +351,10 @@ function ViewEstimate() {
             No line items yet for this estimate.
           </p>
         </div>
+      ) : view === "customer" ? (
+        <CustomerView grouped={grouped} grandTotal={grandTotal} />
       ) : (
+
         <div className="space-y-8">
           {grouped.map(([section, rows]) => {
             const subtotal = rows.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
