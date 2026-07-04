@@ -30,7 +30,35 @@ type LineItem = {
   line_total: number | null;
   show_price: boolean | null;
   show_cost: boolean | null;
+  calc_reference: string | null;
 };
+
+const ALLOWANCE_FINISH_REFS = new Set([
+  "stone_flats",
+  "stone_corners",
+  "tile_normal",
+  "tile_large_format",
+]);
+
+function isCountertopAllowance(r: { section: string | null }): boolean {
+  return (r.section ?? "") === "countertop";
+}
+function isFinishAllowance(r: { calc_reference: string | null }): boolean {
+  return !!r.calc_reference && ALLOWANCE_FINISH_REFS.has(r.calc_reference);
+}
+function isAllowanceLine(r: LineItem): boolean {
+  return isCountertopAllowance(r) || isFinishAllowance(r);
+}
+function allowanceBasisText(r: LineItem): string {
+  const label = (r.display_label && r.display_label.trim()) || r.description || "Allowance";
+  const qty = r.quantity == null ? "—" : String(Number(r.quantity));
+  if (isFinishAllowance(r)) {
+    const rate = r.unit_cost == null ? "—" : usd.format(Number(r.unit_cost));
+    return `${label} ${rate}/SF allowance up to ${qty} SF`;
+  }
+  return `${label}, ${qty} SF`;
+}
+
 
 type DisplayMode = "price" | "cost" | "hidden";
 function displayModeOf(r: { show_price: boolean | null; show_cost: boolean | null }): DisplayMode {
