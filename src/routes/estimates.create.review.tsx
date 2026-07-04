@@ -1591,9 +1591,7 @@ function ReviewStep() {
             );
           })()}
 
-          {estimateId && lines.length > 0 && (
-            <EstimatePdfViewsLoader estimateId={estimateId} lines={lines} />
-          )}
+
         </div>
       )}
 
