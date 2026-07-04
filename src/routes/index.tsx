@@ -49,12 +49,13 @@ function CustomerList() {
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-8">
-      <h1
-        className="mt-8 mb-6 text-center font-display text-5xl font-bold tracking-[-0.01em]"
-        style={{ color: "#111111", fontWeight: 700, letterSpacing: "0.01em" }}
-      >
-        Valor Home
-      </h1>
+      <div className="mt-8 mb-6 flex justify-center">
+        <img
+          src="/valor-logo.png"
+          alt="Valor Construction"
+          className="h-16 w-auto"
+        />
+      </div>
       <hr className="mb-6 border-0 border-t border-border" />
 
       <PipelinePreview />
