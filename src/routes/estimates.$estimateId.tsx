@@ -367,46 +367,58 @@ function ViewEstimate() {
         );
       })()}
 
-      {lines.length > 0 && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {VIEWS.map((v) => {
-              const selected = v.key === view;
-              return (
-                <button
-                  key={v.key}
-                  type="button"
-                  onClick={() => setView(v.key)}
-                  className={actionButtonClasses(selected ? "primary" : "secondary")}
-                >
-                  {v.label}
-                </button>
-              );
-            })}
+      {lines.length > 0 && (() => {
+        const pdfLines = lines.map((l) => ({
+          id: l.id,
+          section: l.section,
+          sort_order: l.sort_order,
+          description: l.description,
+          display_label: l.display_label,
+          quantity: l.quantity,
+          unit: l.unit,
+          unit_cost: l.unit_cost,
+          margin_pct: l.margin_pct,
+          line_total: l.line_total,
+          show_price: l.show_price,
+          show_cost: l.show_cost,
+          calc_reference: l.calc_reference,
+          line_source: l.line_source,
+        }));
+        const activeVendors = VENDOR_ORDER.filter((v) =>
+          vendorHasLines(v, pdfLines, appliances),
+        );
+        const allViews: { key: ViewKey; label: string }[] = [
+          ...BASE_VIEWS,
+          ...activeVendors.map((v) => ({ key: v as ViewKey, label: VENDOR_LABELS[v] })),
+        ];
+        return (
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {allViews.map((v) => {
+                const selected = v.key === view;
+                return (
+                  <button
+                    key={v.key}
+                    type="button"
+                    onClick={() => setView(v.key)}
+                    className={actionButtonClasses(selected ? "primary" : "secondary")}
+                  >
+                    {v.label}
+                  </button>
+                );
+              })}
+            </div>
+            <EstimatePdfDownloadLoader
+              view={view}
+              estimateName={estimate.name ?? "Estimate"}
+              customer={estimate.customers ?? null}
+              lines={pdfLines}
+              appliances={appliances}
+              vendorNotes={vendorNotes}
+            />
           </div>
-          <EstimatePdfDownloadLoader
-            view={view}
-            estimateName={estimate.name ?? "Estimate"}
-            customer={estimate.customers ?? null}
-            lines={lines.map((l) => ({
-              id: l.id,
-              section: l.section,
-              sort_order: l.sort_order,
-              description: l.description,
-              display_label: l.display_label,
-              quantity: l.quantity,
-              unit: l.unit,
-              unit_cost: l.unit_cost,
-              margin_pct: l.margin_pct,
-              line_total: l.line_total,
-              show_price: l.show_price,
-              show_cost: l.show_cost,
-              calc_reference: l.calc_reference,
-            }))}
-          />
-
-        </div>
-      )}
+        );
+      })()}
 
 
       {lines.length === 0 ? (
