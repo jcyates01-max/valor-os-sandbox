@@ -122,6 +122,7 @@ export function InternalDocument({
   return (
     <Document>
       <Page size="LETTER" style={styles.page}>
+        <PdfBrandHeader />
         <View style={styles.headerRow}>
           <View>
             <Text style={styles.brand}>Valor Construction</Text>
