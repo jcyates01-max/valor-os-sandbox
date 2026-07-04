@@ -196,7 +196,16 @@ function CustomerList() {
                     <td className="px-3 py-2">
                       <StagePill label={deriveCustomerPipelineStage(c.estimates)} />
                     </td>
-                    <td className="px-3 py-2 text-muted-foreground/60">—</td>
+                    <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        disabled={busyId === c.id}
+                        onClick={() => toggleArchive(c)}
+                        className="rounded-md border border-input px-2 py-1 text-xs hover:bg-accent disabled:opacity-50"
+                      >
+                        {c.archived_at ? "Unarchive" : "Archive"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {visibleRows.length === 0 && (
