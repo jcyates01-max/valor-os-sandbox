@@ -361,8 +361,9 @@ function ViewEstimate() {
                 className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden"
               >
                 <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
-                  {section}
+                  {sectionLabel(section)}
                 </h2>
+
                 <table className="w-full text-[13px]">
                   <thead>
                     <tr className="bg-black text-white">
