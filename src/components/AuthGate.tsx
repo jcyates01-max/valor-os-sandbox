@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Home } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 
@@ -42,7 +41,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               to="/"
               className="inline-flex items-center gap-1.5 text-foreground hover:text-primary transition-colors"
             >
-              <Home className="h-4 w-4" />
+              <img src="/valor-icon.png" alt="" className="h-5 w-auto" />
               Home
             </Link>
             <span className="font-semibold">Valor OS</span>
