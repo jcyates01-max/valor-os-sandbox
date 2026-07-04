@@ -325,7 +325,8 @@ function ViewEstimate() {
               );
             })}
           </div>
-          <InternalPdfDownloadLoader
+          <EstimatePdfDownloadLoader
+            view={view}
             estimateName={estimate.name ?? "Estimate"}
             customer={estimate.customers ?? null}
             lines={lines.map((l) => ({
@@ -339,8 +340,12 @@ function ViewEstimate() {
               unit_cost: l.unit_cost,
               margin_pct: l.margin_pct,
               line_total: l.line_total,
+              show_price: l.show_price,
+              show_cost: l.show_cost,
+              calc_reference: l.calc_reference,
             }))}
           />
+
         </div>
       )}
 
