@@ -510,3 +510,63 @@ function ViewEstimate() {
     </main>
   );
 }
+
+function CustomerView({
+  grouped,
+  grandTotal,
+}: {
+  grouped: Array<[string, LineItem[]]>;
+  grandTotal: number;
+}) {
+  return (
+    <div className="space-y-8">
+      {grouped.map(([section, rows]) => (
+        <section
+          key={section}
+          className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden"
+        >
+          <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
+            {sectionLabel(section)}
+          </h2>
+          <ul className="divide-y divide-[var(--brand-border)]">
+            {rows.map((r) => {
+              const label =
+                (r.display_label && r.display_label.trim()) || r.description || "—";
+              if (isAllowanceLine(r)) {
+                return (
+                  <li key={r.id} className="flex items-center justify-between px-5 py-3 text-[13px] text-[#111]">
+                    <span>{allowanceBasisText(r)}</span>
+                  </li>
+                );
+              }
+              const amt = customerAmountOf(r);
+              return (
+                <li
+                  key={r.id}
+                  className="flex items-center justify-between gap-4 px-5 py-3 text-[13px] text-[#111]"
+                >
+                  <span>{label}</span>
+                  {amt != null && (
+                    <span className="tabular-nums font-semibold">{usd.format(amt)}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      <section className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-5">
+          <span className="font-display font-bold text-[18px] uppercase tracking-[0.06em] text-[#111]">
+            Grand total
+          </span>
+          <span className="font-display font-bold text-[24px] tabular-nums text-[#111]">
+            {usd.format(grandTotal)}
+          </span>
+        </div>
+      </section>
+    </div>
+  );
+}
+
