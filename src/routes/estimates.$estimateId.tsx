@@ -84,6 +84,8 @@ function ViewEstimate() {
   const [estimate, setEstimate] = useState<EstimateRow | null>(null);
   const [lines, setLines] = useState<LineItem[]>([]);
   const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
+  const [view, setView] = useState<ViewKey>("internal");
+
 
   useEffect(() => {
     let cancelled = false;
