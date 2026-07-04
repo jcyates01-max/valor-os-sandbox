@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     marginTop: 10,
   },
-  th: { fontFamily: "Helvetica-Bold", fontSize: 8, textTransform: "uppercase" },
+  th: { fontFamily: "DM Sans", fontWeight: 700, fontSize: 8, textTransform: "uppercase" },
   row: {
     flexDirection: "row",
     borderBottomWidth: 0.5,
