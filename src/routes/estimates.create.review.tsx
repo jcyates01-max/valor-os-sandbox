@@ -1031,6 +1031,24 @@ function ReviewStep() {
     [],
   );
 
+  const [extraEditing, setExtraEditing] = useState<Record<string, boolean>>({});
+  const commitExtraDetails = useCallback(
+    async (row: LineRow, value: string) => {
+      const trimmed = value.replace(/\s+$/g, "");
+      const next = trimmed.length ? trimmed : null;
+      if ((row.extra_details ?? null) === next) return;
+      setLines((prev) =>
+        prev.map((r) => (r.id === row.id ? { ...r, extra_details: next } : r)),
+      );
+      const { error: uErr } = await supabase
+        .from("line_items")
+        .update({ extra_details: next })
+        .eq("id", row.id);
+      if (uErr) setError("Save failed: " + uErr.message);
+    },
+    [],
+  );
+
   const addManualLine = useCallback(
     async (section: string, sortOrder: number) => {
       if (!jobId) return;
