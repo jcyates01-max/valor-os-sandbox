@@ -11,7 +11,11 @@ export type PdfLine = {
   unit_cost: number | null;
   margin_pct: number | null;
   line_total: number | null;
+  show_price: boolean | null;
+  show_cost: boolean | null;
+  calc_reference: string | null;
 };
+
 
 export type PdfCustomer = {
   full_name: string | null;
