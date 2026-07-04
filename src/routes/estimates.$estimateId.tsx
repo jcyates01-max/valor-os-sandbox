@@ -4,7 +4,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
-import { InternalPdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+import { EstimatePdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
 
 
 
