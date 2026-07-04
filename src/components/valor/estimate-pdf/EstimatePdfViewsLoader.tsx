@@ -1,27 +1,21 @@
 import { useEffect, useState, type ComponentType } from "react";
-import type { PdfLine } from "./InternalDocument";
+import type { PdfCustomer, PdfLine } from "./InternalDocument";
 
-type Props = { estimateId: string; lines: PdfLine[] };
+type Props = { estimateName: string; customer: PdfCustomer; lines: PdfLine[] };
 
-export function EstimatePdfViewsLoader(props: Props) {
+export function InternalPdfDownloadLoader(props: Props) {
   const [Comp, setComp] = useState<ComponentType<Props> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     import("./EstimatePdfViews").then((m) => {
-      if (!cancelled) setComp(() => m.EstimatePdfViews);
+      if (!cancelled) setComp(() => m.InternalPdfDownload);
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (!Comp) {
-    return (
-      <section className="mt-8 rounded-md border border-border bg-card p-5">
-        <div className="h-[800px] w-full rounded border border-border bg-muted" />
-      </section>
-    );
-  }
+  if (!Comp) return null;
   return <Comp {...props} />;
 }

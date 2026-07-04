@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { ActionLink } from "@/components/valor/ActionButton";
+import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
+import { InternalPdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+
 
 
 export const Route = createFileRoute("/estimates/$estimateId")({
@@ -75,6 +77,10 @@ const usd = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
+type ViewKey = "internal";
+const VIEWS: { key: ViewKey; label: string }[] = [{ key: "internal", label: "Internal" }];
+
+
 function ViewEstimate() {
   const { estimateId } = Route.useParams();
   const [loading, setLoading] = useState(true);
@@ -82,6 +88,8 @@ function ViewEstimate() {
   const [estimate, setEstimate] = useState<EstimateRow | null>(null);
   const [lines, setLines] = useState<LineItem[]>([]);
   const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
+  const [view, setView] = useState<ViewKey>("internal");
+
 
   useEffect(() => {
     let cancelled = false;
@@ -254,6 +262,43 @@ function ViewEstimate() {
           </div>
         );
       })()}
+
+      {lines.length > 0 && (
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {VIEWS.map((v) => {
+              const selected = v.key === view;
+              return (
+                <button
+                  key={v.key}
+                  type="button"
+                  onClick={() => setView(v.key)}
+                  className={actionButtonClasses(selected ? "primary" : "secondary")}
+                >
+                  {v.label}
+                </button>
+              );
+            })}
+          </div>
+          <InternalPdfDownloadLoader
+            estimateName={estimate.name ?? "Estimate"}
+            customer={estimate.customers ?? null}
+            lines={lines.map((l) => ({
+              id: l.id,
+              section: l.section,
+              sort_order: l.sort_order,
+              description: l.description,
+              display_label: l.display_label,
+              quantity: l.quantity,
+              unit: l.unit,
+              unit_cost: l.unit_cost,
+              margin_pct: l.margin_pct,
+              line_total: l.line_total,
+            }))}
+          />
+        </div>
+      )}
+
 
       {lines.length === 0 ? (
         <div className="rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">

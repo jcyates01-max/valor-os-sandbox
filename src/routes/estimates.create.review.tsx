@@ -30,7 +30,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { EstimatePdfViewsLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+
 
 
 
@@ -1591,9 +1591,7 @@ function ReviewStep() {
             );
           })()}
 
-          {estimateId && lines.length > 0 && (
-            <EstimatePdfViewsLoader estimateId={estimateId} lines={lines} />
-          )}
+
         </div>
       )}
 
