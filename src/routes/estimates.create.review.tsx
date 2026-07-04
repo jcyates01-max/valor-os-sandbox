@@ -60,6 +60,7 @@ type LineRow = {
   line_source: "computed" | "manual";
   show_price: boolean;
   show_cost: boolean;
+  extra_details: string | null;
 };
 
 type DisplayMode = "price" | "cost" | "hidden";
@@ -101,6 +102,55 @@ function fmtPct(n: number | null | undefined) {
   return `${Math.round(n * 100)}%`;
 }
 
+function ExtraDetailsEditor({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  onSave: (v: string) => void | Promise<void>;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <div className="space-y-2">
+      <textarea
+        autoFocus
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        rows={2}
+        placeholder="Extra details for this line…"
+        className="w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[13px] italic"
+      />
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => void onSave(value)}
+          className="rounded-[4px] border border-[#04bcbc] bg-[#04bcbc] px-2 py-1 text-[11px] font-sans font-semibold uppercase tracking-[0.5px] text-white hover:opacity-90"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-[4px] border border-[var(--brand-border)] bg-white px-2 py-1 text-[11px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+        >
+          Cancel
+        </button>
+        {initial && (
+          <button
+            type="button"
+            onClick={() => void onSave("")}
+            className="ml-auto text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#d64545] hover:underline"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ReviewStep() {
   const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
 
@@ -131,7 +181,7 @@ function ReviewStep() {
     const { data, error: e } = await supabase
       .from("line_items")
       .select(
-        "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost",
+        "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost, extra_details",
       )
       .eq("job_id", jid)
       .order("section")
@@ -1030,6 +1080,24 @@ function ReviewStep() {
     [],
   );
 
+  const [extraEditing, setExtraEditing] = useState<Record<string, boolean>>({});
+  const commitExtraDetails = useCallback(
+    async (row: LineRow, value: string) => {
+      const trimmed = value.replace(/\s+$/g, "");
+      const next = trimmed.length ? trimmed : null;
+      if ((row.extra_details ?? null) === next) return;
+      setLines((prev) =>
+        prev.map((r) => (r.id === row.id ? { ...r, extra_details: next } : r)),
+      );
+      const { error: uErr } = await supabase
+        .from("line_items")
+        .update({ extra_details: next })
+        .eq("id", row.id);
+      if (uErr) setError("Save failed: " + uErr.message);
+    },
+    [],
+  );
+
   const addManualLine = useCallback(
     async (section: string, sortOrder: number) => {
       if (!jobId) return;
@@ -1051,7 +1119,7 @@ function ReviewStep() {
         .from("line_items")
         .insert(payload)
         .select(
-          "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost",
+          "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, calc_reference, is_overridden, computed_quantity, computed_unit_cost, computed_margin_pct, line_source, show_price, show_cost, extra_details",
         )
         .single();
       if (iErr) {
@@ -1403,6 +1471,35 @@ function ReviewStep() {
                                   </button>
                                 );
                               })}
+                            </div>
+                            {r.extra_details && !extraEditing[r.id] && (
+                              <div className="mt-2 whitespace-pre-wrap text-[12px] italic font-light text-[var(--brand-muted)]">
+                                {r.extra_details}
+                              </div>
+                            )}
+                            <div className="mt-2">
+                              {extraEditing[r.id] ? (
+                                <ExtraDetailsEditor
+                                  initial={r.extra_details ?? ""}
+                                  onCancel={() =>
+                                    setExtraEditing((s) => ({ ...s, [r.id]: false }))
+                                  }
+                                  onSave={async (v) => {
+                                    await commitExtraDetails(r, v);
+                                    setExtraEditing((s) => ({ ...s, [r.id]: false }));
+                                  }}
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExtraEditing((s) => ({ ...s, [r.id]: true }))
+                                  }
+                                  className="text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#04bcbc] hover:underline"
+                                >
+                                  {r.extra_details ? "Edit extra details" : "+ Extra Details"}
+                                </button>
+                              )}
                             </div>
                           </td>
 
