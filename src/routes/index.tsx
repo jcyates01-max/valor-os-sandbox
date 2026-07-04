@@ -30,6 +30,7 @@ type Customer = {
 function CustomerList() {
   const [rows, setRows] = useState<Customer[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<string>("All");
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +47,27 @@ function CustomerList() {
       cancelled = true;
     };
   }, []);
+
+  const FILTERS = [
+    "All",
+    "New Lead",
+    "Site Visited",
+    "Design Process",
+    "Signed Job",
+    "Active Job",
+    "Completed",
+  ] as const;
+
+  const visibleRows = (rows ?? []).filter((c) => {
+    if (filter === "All") return true;
+    if (filter === "Completed") {
+      return (c.estimates ?? []).some(
+        (e) => String(e.status ?? "").toLowerCase() === "completed",
+      );
+    }
+    return deriveCustomerPipelineStage(c.estimates) === filter;
+  });
+
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-8">
@@ -90,6 +112,26 @@ function CustomerList() {
           >
             Customer List
           </h2>
+          <div className="mb-4 flex flex-wrap gap-2">
+            {FILTERS.map((f) => {
+              const active = filter === f;
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilter(f)}
+                  className={
+                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
+                    (active
+                      ? "border-transparent bg-primary text-primary-foreground"
+                      : "border-border bg-background text-foreground hover:bg-accent")
+                  }
+                >
+                  {f}
+                </button>
+              );
+            })}
+          </div>
           <div className="overflow-hidden rounded-md border border-border">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -102,7 +144,7 @@ function CustomerList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {rows.map((c) => (
+                {visibleRows.map((c) => (
                   <tr
                     key={c.id}
                     className="cursor-pointer hover:bg-muted/40"
@@ -128,6 +170,13 @@ function CustomerList() {
                     <td className="px-3 py-2 text-muted-foreground/60">—</td>
                   </tr>
                 ))}
+                {visibleRows.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-6 text-center text-sm text-muted-foreground">
+                      No customers match this filter.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
