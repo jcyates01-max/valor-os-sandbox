@@ -5,6 +5,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
 import { EstimatePdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+import {
+  filterForVendor,
+  gasTypeFor,
+  graniteDimensionSummary,
+  vendorHasLines,
+  VENDOR_LABELS,
+  type AppliancesById,
+  type VendorKey,
+} from "@/components/valor/estimate-pdf/vendorFilters";
 
 
 
