@@ -927,8 +927,18 @@ function ReviewStep() {
       map.get(k)!.push(r);
     }
     for (const arr of map.values()) arr.sort((a, b) => a.sort_order - b.sort_order);
-    return Array.from(map.entries());
+    const entries = Array.from(map.entries());
+    // Position "countertop" immediately before "backsplash" in display order.
+    const ctIdx = entries.findIndex(([k]) => k === "countertop");
+    if (ctIdx !== -1) {
+      const [ct] = entries.splice(ctIdx, 1);
+      const bsIdx = entries.findIndex(([k]) => k === "backsplash");
+      if (bsIdx !== -1) entries.splice(bsIdx, 0, ct);
+      else entries.push(ct);
+    }
+    return entries;
   }, [lines]);
+
 
   const grandTotal = useMemo(
     () => lines.reduce((s, r) => s + (Number(r.line_total) || 0), 0),
@@ -1228,8 +1238,9 @@ function ReviewStep() {
               >
                 <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--brand-border)]">
                   <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111]">
-                    {section}
+                    {section === "countertop" ? "Countertops" : section}
                   </h2>
+
                   {userCategoryByName.has(section) && (
                     <button
                       type="button"

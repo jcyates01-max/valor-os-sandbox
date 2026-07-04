@@ -68,8 +68,21 @@ function groupLines(lines: PdfLine[]): Array<[string, PdfLine[]]> {
     map.get(k)!.push(l);
   }
   for (const arr of map.values()) arr.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  return Array.from(map.entries());
+  const entries = Array.from(map.entries());
+  const ctIdx = entries.findIndex(([k]) => k === "countertop");
+  if (ctIdx !== -1) {
+    const [ct] = entries.splice(ctIdx, 1);
+    const bsIdx = entries.findIndex(([k]) => k === "backsplash");
+    if (bsIdx !== -1) entries.splice(bsIdx, 0, ct);
+    else entries.push(ct);
+  }
+  return entries;
 }
+
+function sectionLabel(key: string): string {
+  return key === "countertop" ? "Countertops" : key;
+}
+
 
 export function InternalDocument({
   estimateName,
@@ -127,7 +140,7 @@ export function InternalDocument({
 
         {grouped.map(([section, rows]) => (
           <View key={section} wrap={false}>
-            <Text style={styles.sectionTitle}>{section}</Text>
+            <Text style={styles.sectionTitle}>{sectionLabel(section)}</Text>
             <View style={styles.tableHeader}>
               <Text style={[styles.th, styles.colDesc]}>Description</Text>
               <Text style={[styles.th, styles.colQty, styles.right]}>Qty</Text>
