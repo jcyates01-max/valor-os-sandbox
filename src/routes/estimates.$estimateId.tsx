@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { ActionLink } from "@/components/valor/ActionButton";
+import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
+import { InternalPdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+
 
 
 export const Route = createFileRoute("/estimates/$estimateId")({
