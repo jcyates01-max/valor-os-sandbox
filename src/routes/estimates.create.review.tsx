@@ -102,6 +102,55 @@ function fmtPct(n: number | null | undefined) {
   return `${Math.round(n * 100)}%`;
 }
 
+function ExtraDetailsEditor({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  onSave: (v: string) => void | Promise<void>;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <div className="space-y-2">
+      <textarea
+        autoFocus
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        rows={2}
+        placeholder="Extra details for this line…"
+        className="w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[13px] italic"
+      />
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => void onSave(value)}
+          className="rounded-[4px] border border-[#04bcbc] bg-[#04bcbc] px-2 py-1 text-[11px] font-sans font-semibold uppercase tracking-[0.5px] text-white hover:opacity-90"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-[4px] border border-[var(--brand-border)] bg-white px-2 py-1 text-[11px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+        >
+          Cancel
+        </button>
+        {initial && (
+          <button
+            type="button"
+            onClick={() => void onSave("")}
+            className="ml-auto text-[11px] font-sans uppercase tracking-[0.5px] text-[var(--brand-muted)] underline-offset-2 hover:text-[#d64545] hover:underline"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ReviewStep() {
   const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
 
