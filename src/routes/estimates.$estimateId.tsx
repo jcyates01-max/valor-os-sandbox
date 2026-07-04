@@ -257,6 +257,43 @@ function ViewEstimate() {
         );
       })()}
 
+      {lines.length > 0 && (
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {VIEWS.map((v) => {
+              const selected = v.key === view;
+              return (
+                <button
+                  key={v.key}
+                  type="button"
+                  onClick={() => setView(v.key)}
+                  className={actionButtonClasses(selected ? "primary" : "secondary")}
+                >
+                  {v.label}
+                </button>
+              );
+            })}
+          </div>
+          <InternalPdfDownloadLoader
+            estimateName={estimate.name ?? "Estimate"}
+            customer={estimate.customers ?? null}
+            lines={lines.map((l) => ({
+              id: l.id,
+              section: l.section,
+              sort_order: l.sort_order,
+              description: l.description,
+              display_label: l.display_label,
+              quantity: l.quantity,
+              unit: l.unit,
+              unit_cost: l.unit_cost,
+              margin_pct: l.margin_pct,
+              line_total: l.line_total,
+            }))}
+          />
+        </div>
+      )}
+
+
       {lines.length === 0 ? (
         <div className="rounded-[6px] border border-[var(--brand-border)] bg-white p-10 text-center shadow-[var(--shadow-card)]">
           <p className="text-[14px] text-[var(--brand-muted)]">
