@@ -37,7 +37,7 @@ const usd = new Intl.NumberFormat("en-US", {
 const DASH = "—";
 
 const styles = StyleSheet.create({
-  page: { paddingTop: 36, paddingBottom: 40, paddingHorizontal: 36, fontSize: 9, fontFamily: "Helvetica", color: "#111" },
+  page: { paddingTop: BRAND_HEADER_HEIGHT + 18, paddingBottom: 40, paddingHorizontal: 36, fontSize: 9, fontFamily: "Helvetica", color: "#111" },
   headerRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },
   brand: { fontSize: 16, fontFamily: "Helvetica-Bold" },
   jobName: { fontSize: 11, fontFamily: "Helvetica-Bold", marginTop: 2 },
