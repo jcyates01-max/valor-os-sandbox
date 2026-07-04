@@ -40,9 +40,13 @@ const ALLOWANCE_FINISH_REFS = new Set([
   "tile_large_format",
 ]);
 
+function sectionLabel(key: string): string {
+  return key === "countertop" ? "Countertops" : key;
+}
 function isCountertopAllowance(r: { section: string | null }): boolean {
   return (r.section ?? "") === "countertop";
 }
+
 function isFinishAllowance(r: { calc_reference: string | null }): boolean {
   return !!r.calc_reference && ALLOWANCE_FINISH_REFS.has(r.calc_reference);
 }
