@@ -114,9 +114,9 @@ export function CustomerDocument({
   return (
     <Document>
       <Page size="LETTER" style={styles.page}>
+        <PdfBrandHeader />
         <View style={styles.headerRow}>
           <View>
-            <Text style={styles.brand}>Valor Construction</Text>
             <Text style={styles.jobName}>{estimateName}</Text>
           </View>
           <View>
@@ -124,14 +124,6 @@ export function CustomerDocument({
               {date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
             </Text>
           </View>
-        </View>
-        <View style={styles.hr} />
-
-        <View style={styles.partyBlock}>
-          <Text style={styles.partyLabel}>From</Text>
-          <Text style={styles.partyName}>Valor Construction</Text>
-          <Text>12404 Country Day Cir</Text>
-          <Text>Fort Myers, FL 33913</Text>
         </View>
         <View style={styles.hr} />
         <View style={styles.partyBlock}>
