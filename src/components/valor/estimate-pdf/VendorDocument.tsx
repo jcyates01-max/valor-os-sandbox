@@ -40,8 +40,10 @@ const styles = StyleSheet.create({
     color: "#666",
     marginBottom: 2,
     textTransform: "uppercase",
+    fontFamily: "DM Sans",
+    fontWeight: 500,
   },
-  partyName: { fontSize: 10, fontFamily: "Helvetica-Bold" },
+  partyName: { fontSize: 10, fontFamily: "DM Sans", fontWeight: 700 },
   callout: {
     marginTop: 10,
     padding: 8,
