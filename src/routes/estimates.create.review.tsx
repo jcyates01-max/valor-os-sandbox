@@ -1238,8 +1238,9 @@ function ReviewStep() {
               >
                 <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--brand-border)]">
                   <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111]">
-                    {section}
+                    {section === "countertop" ? "Countertops" : section}
                   </h2>
+
                   {userCategoryByName.has(section) && (
                     <button
                       type="button"
