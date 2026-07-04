@@ -1609,6 +1609,27 @@ function DetailsStep() {
             onUpdateElectricAddonAmount={updateElectricAddonAmount}
             onRemoveElectricAddon={removeElectricAddon}
           />
+          {electric && (
+            <VendorNoteCard
+              title="Electric vendor note"
+              value={vendorNotes.electric}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, electric: v })}
+            />
+          )}
+          {gas && (
+            <VendorNoteCard
+              title="Gas vendor note"
+              value={vendorNotes.gas}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, gas: v })}
+            />
+          )}
+          {plumbing && (
+            <VendorNoteCard
+              title="Plumbing vendor note"
+              value={vendorNotes.plumbing}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, plumbing: v })}
+            />
+          )}
         </SectionGroup>
       )}
       <SectionGroup title="Appliances">
@@ -1630,9 +1651,7 @@ function DetailsStep() {
       <SectionGroup title="Labor">
         <LaborCard value={labor} onChange={(updater) => setLabor(updater)} />
       </SectionGroup>
-      <SectionGroup title="Vendor notes">
-        <VendorNotesCard value={vendorNotes} onChange={setVendorNotes} />
-      </SectionGroup>
+
     </>
   );
 
