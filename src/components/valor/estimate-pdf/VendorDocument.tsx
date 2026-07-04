@@ -81,13 +81,14 @@ const styles = StyleSheet.create({
     backgroundColor: "#f2f2f2",
   },
   subLabel: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "DM Sans",
+    fontWeight: 700,
     fontSize: 8,
     textTransform: "uppercase",
     textAlign: "right",
   },
   noteBox: { marginTop: 14, padding: 8, borderTopWidth: 1, borderTopColor: "#111" },
-  noteLabel: { fontSize: 8, fontFamily: "Helvetica-Bold", textTransform: "uppercase" },
+  noteLabel: { fontSize: 8, fontFamily: "DM Sans", fontWeight: 700, textTransform: "uppercase" },
   noteBody: { marginTop: 4 },
 });
 
