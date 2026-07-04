@@ -1,4 +1,5 @@
 import { Image, Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./pdfFonts";
 
 /**
  * Fixed react-pdf header rendered at the top of every page of every
