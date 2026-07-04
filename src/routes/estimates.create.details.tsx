@@ -1609,6 +1609,27 @@ function DetailsStep() {
             onUpdateElectricAddonAmount={updateElectricAddonAmount}
             onRemoveElectricAddon={removeElectricAddon}
           />
+          {electric && (
+            <VendorNoteCard
+              title="Electric vendor note"
+              value={vendorNotes.electric}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, electric: v })}
+            />
+          )}
+          {gas && (
+            <VendorNoteCard
+              title="Gas vendor note"
+              value={vendorNotes.gas}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, gas: v })}
+            />
+          )}
+          {plumbing && (
+            <VendorNoteCard
+              title="Plumbing vendor note"
+              value={vendorNotes.plumbing}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, plumbing: v })}
+            />
+          )}
         </SectionGroup>
       )}
       <SectionGroup title="Appliances">
@@ -1630,9 +1651,7 @@ function DetailsStep() {
       <SectionGroup title="Labor">
         <LaborCard value={labor} onChange={(updater) => setLabor(updater)} />
       </SectionGroup>
-      <SectionGroup title="Vendor notes">
-        <VendorNotesCard value={vendorNotes} onChange={setVendorNotes} />
-      </SectionGroup>
+
     </>
   );
 
@@ -1738,7 +1757,13 @@ function DetailsStep() {
               manual={manualCt}
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
+            <VendorNoteCard
+              title="Granite vendor note"
+              value={vendorNotes.granite}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, granite: v })}
+            />
           </SectionGroup>
+
           {sharedSections}
         </>
       )}
@@ -1748,6 +1773,11 @@ function DetailsStep() {
           <HdpeCard
             value={hdpe}
             onChange={(patch) => setHdpe((h) => ({ ...h, ...patch }))}
+          />
+          <VendorNoteCard
+            title="HDPE vendor note"
+            value={vendorNotes.hdpe}
+            onChange={(v) => setVendorNotes({ ...vendorNotes, hdpe: v })}
           />
           {backsplash && (
             <SectionGroup title="Backsplash dimensions">
@@ -1765,7 +1795,13 @@ function DetailsStep() {
               manual={manualCt}
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
+            <VendorNoteCard
+              title="Granite vendor note"
+              value={vendorNotes.granite}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, granite: v })}
+            />
           </SectionGroup>
+
           {sharedSections}
         </>
       )}
@@ -3320,38 +3356,27 @@ type VendorNotesValue = {
   plumbing: string;
 };
 
-function VendorNotesCard({
+function VendorNoteCard({
+  title,
   value,
   onChange,
 }: {
-  value: VendorNotesValue;
-  onChange: (next: VendorNotesValue) => void;
+  title: string;
+  value: string;
+  onChange: (next: string) => void;
 }) {
-  const fields: Array<{ key: keyof VendorNotesValue; label: string }> = [
-    { key: "granite", label: "Granite" },
-    { key: "hdpe", label: "HDPE" },
-    { key: "gas", label: "Gas" },
-    { key: "electric", label: "Electric" },
-    { key: "plumbing", label: "Plumbing" },
-  ];
   return (
-    <CardShell title="Vendor notes" note="Free-form notes for each vendor. Saved with this estimate version and used later for vendor communication." complete={false}>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {fields.map((f) => (
-          <label key={f.key} className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-sans font-semibold text-[#111]">{f.label}</span>
-            <textarea
-              className="min-h-[80px] rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[14px] shadow-sm placeholder:text-[var(--brand-muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              value={value[f.key]}
-              placeholder={`Notes for ${f.label.toLowerCase()}…`}
-              onChange={(e) => onChange({ ...value, [f.key]: e.target.value })}
-            />
-          </label>
-        ))}
-      </div>
+    <CardShell title={title} complete={false}>
+      <textarea
+        className="min-h-[80px] w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[14px] shadow-sm placeholder:text-[var(--brand-muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        value={value}
+        placeholder="Notes for this vendor…"
+        onChange={(e) => onChange(e.target.value)}
+      />
     </CardShell>
   );
 }
+
 
 function LaborCard({
   value,
