@@ -1,4 +1,5 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { PdfBrandHeader, BRAND_HEADER_HEIGHT } from "./PdfBrandHeader";
 import type { PdfCustomer, PdfLine } from "./InternalDocument";
 import {
   filterForVendor,
@@ -19,7 +20,7 @@ const DASH = "—";
 
 const styles = StyleSheet.create({
   page: {
-    paddingTop: 36,
+    paddingTop: BRAND_HEADER_HEIGHT + 18,
     paddingBottom: 40,
     paddingHorizontal: 36,
     fontSize: 9,
@@ -123,9 +124,9 @@ export function VendorDocument({
   return (
     <Document>
       <Page size="LETTER" style={styles.page}>
+        <PdfBrandHeader />
         <View style={styles.headerRow}>
           <View>
-            <Text style={styles.brand}>Valor Construction</Text>
             <Text style={styles.jobName}>{estimateName}</Text>
           </View>
           <View>

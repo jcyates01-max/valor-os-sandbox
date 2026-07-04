@@ -1,4 +1,5 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { PdfBrandHeader, BRAND_HEADER_HEIGHT } from "./PdfBrandHeader";
 import type { PdfCustomer, PdfLine } from "./InternalDocument";
 
 const usd = new Intl.NumberFormat("en-US", {
@@ -73,7 +74,7 @@ function groupLines(lines: PdfLine[]): Array<[string, PdfLine[]]> {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingTop: 36, paddingBottom: 40, paddingHorizontal: 36, fontSize: 10, fontFamily: "Helvetica", color: "#111" },
+  page: { paddingTop: BRAND_HEADER_HEIGHT + 18, paddingBottom: 40, paddingHorizontal: 36, fontSize: 10, fontFamily: "Helvetica", color: "#111" },
   headerRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },
   brand: { fontSize: 16, fontFamily: "Helvetica-Bold" },
   jobName: { fontSize: 11, fontFamily: "Helvetica-Bold", marginTop: 2 },
@@ -113,9 +114,9 @@ export function CustomerDocument({
   return (
     <Document>
       <Page size="LETTER" style={styles.page}>
+        <PdfBrandHeader />
         <View style={styles.headerRow}>
           <View>
-            <Text style={styles.brand}>Valor Construction</Text>
             <Text style={styles.jobName}>{estimateName}</Text>
           </View>
           <View>
@@ -123,14 +124,6 @@ export function CustomerDocument({
               {date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
             </Text>
           </View>
-        </View>
-        <View style={styles.hr} />
-
-        <View style={styles.partyBlock}>
-          <Text style={styles.partyLabel}>From</Text>
-          <Text style={styles.partyName}>Valor Construction</Text>
-          <Text>12404 Country Day Cir</Text>
-          <Text>Fort Myers, FL 33913</Text>
         </View>
         <View style={styles.hr} />
         <View style={styles.partyBlock}>
