@@ -28,6 +28,7 @@ const usd = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
+const DASH = "—";
 
 const styles = StyleSheet.create({
   page: { paddingTop: 36, paddingBottom: 40, paddingHorizontal: 36, fontSize: 9, fontFamily: "Helvetica", color: "#111" },
@@ -46,13 +47,13 @@ const styles = StyleSheet.create({
   cell: { fontSize: 9 },
   right: { textAlign: "right" },
   colDesc: { flex: 3 },
-  colQty: { flex: 1 },
+  colQty: { flex: 1.2 },
   colUC: { flex: 1.2 },
-  colEC: { flex: 1.3 },
-  colMg: { flex: 0.9 },
-  colLP: { flex: 1.4 },
+  colMk: { flex: 1 },
+  colPr: { flex: 1.2 },
+  colLT: { flex: 1.4 },
   subtotalRow: { flexDirection: "row", paddingVertical: 4, paddingHorizontal: 4, backgroundColor: "#f2f2f2" },
-  subLabel: { flex: 3, fontFamily: "Helvetica-Bold", fontSize: 8, textTransform: "uppercase" },
+  subLabel: { fontFamily: "Helvetica-Bold", fontSize: 8, textTransform: "uppercase", textAlign: "right" },
   totalsBox: { marginTop: 16, borderTopWidth: 1, borderTopColor: "#111", paddingTop: 8 },
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 },
   totalLabel: { fontSize: 10, fontFamily: "Helvetica-Bold", textTransform: "uppercase", letterSpacing: 0.6 },
@@ -83,7 +84,6 @@ function sectionLabel(key: string): string {
   return key === "countertop" ? "Countertops" : key;
 }
 
-
 export function InternalDocument({
   estimateName,
   customer,
@@ -97,15 +97,15 @@ export function InternalDocument({
 }) {
   const grouped = groupLines(lines);
 
-  let totalCost = 0;
-  let totalPrice = 0;
+  let grandCost = 0;
+  let grandTotal = 0;
   for (const l of lines) {
-    const qty = Number(l.quantity ?? 0);
-    const uc = Number(l.unit_cost ?? 0);
-    totalCost += qty * uc;
-    totalPrice += Number(l.line_total ?? 0);
+    if (l.quantity != null && l.unit_cost != null) {
+      grandCost += Number(l.quantity) * Number(l.unit_cost);
+    }
+    grandTotal += Number(l.line_total ?? 0);
   }
-  const totalProfit = totalPrice - totalCost;
+  const grandProfit = grandTotal - grandCost;
 
   const cityLine = customer
     ? [customer.city, [customer.state, customer.postal_code].filter(Boolean).join(" ")]
@@ -138,70 +138,83 @@ export function InternalDocument({
           {cityLine && <Text>{cityLine}</Text>}
         </View>
 
-        {grouped.map(([section, rows]) => (
-          <View key={section} wrap={false}>
-            <Text style={styles.sectionTitle}>{sectionLabel(section)}</Text>
-            <View style={styles.tableHeader}>
-              <Text style={[styles.th, styles.colDesc]}>Description</Text>
-              <Text style={[styles.th, styles.colQty, styles.right]}>Qty</Text>
-              <Text style={[styles.th, styles.colUC, styles.right]}>Unit Cost</Text>
-              <Text style={[styles.th, styles.colEC, styles.right]}>Ext. Cost</Text>
-              <Text style={[styles.th, styles.colMg, styles.right]}>Margin</Text>
-              <Text style={[styles.th, styles.colLP, styles.right]}>Line Price</Text>
+        {grouped.map(([section, rows]) => {
+          let sectionCost = 0;
+          let subtotal = 0;
+          for (const r of rows) {
+            if (r.quantity != null && r.unit_cost != null) {
+              sectionCost += Number(r.quantity) * Number(r.unit_cost);
+            }
+            subtotal += Number(r.line_total ?? 0);
+          }
+          const sectionProfit = subtotal - sectionCost;
+
+          return (
+            <View key={section} wrap={false}>
+              <Text style={styles.sectionTitle}>{sectionLabel(section)}</Text>
+              <View style={styles.tableHeader}>
+                <Text style={[styles.th, styles.colDesc]}>Description</Text>
+                <Text style={[styles.th, styles.colQty, styles.right]}>Qty / Unit</Text>
+                <Text style={[styles.th, styles.colUC, styles.right]}>Unit cost</Text>
+                <Text style={[styles.th, styles.colMk, styles.right]}>Markup %</Text>
+                <Text style={[styles.th, styles.colPr, styles.right]}>Profit</Text>
+                <Text style={[styles.th, styles.colLT, styles.right]}>Line total</Text>
+              </View>
+              {rows.map((r) => {
+                const label =
+                  (r.display_label && r.display_label.trim()) || r.description || DASH;
+                const qtyText =
+                  r.quantity == null
+                    ? DASH
+                    : `${Number(r.quantity)}${r.unit ? ` ${r.unit}` : ""}`;
+                const hasCost = r.quantity != null && r.unit_cost != null;
+                const profit = hasCost
+                  ? Number(r.line_total ?? 0) - Number(r.quantity) * Number(r.unit_cost)
+                  : null;
+                const lt = r.line_total == null ? null : Number(r.line_total);
+                return (
+                  <View key={r.id} style={styles.row}>
+                    <Text style={[styles.cell, styles.colDesc]}>{label}</Text>
+                    <Text style={[styles.cell, styles.colQty, styles.right]}>{qtyText}</Text>
+                    <Text style={[styles.cell, styles.colUC, styles.right]}>
+                      {r.unit_cost == null ? DASH : usd.format(Number(r.unit_cost))}
+                    </Text>
+                    <Text style={[styles.cell, styles.colMk, styles.right]}>
+                      {r.margin_pct == null ? DASH : `${Math.round(Number(r.margin_pct) * 100)}%`}
+                    </Text>
+                    <Text style={[styles.cell, styles.colPr, styles.right]}>
+                      {profit == null ? DASH : usd.format(profit)}
+                    </Text>
+                    <Text style={[styles.cell, styles.colLT, styles.right]}>
+                      {lt == null ? DASH : usd.format(lt)}
+                    </Text>
+                  </View>
+                );
+              })}
+              <View style={styles.subtotalRow}>
+                <Text style={[styles.subLabel, styles.colDesc]}> </Text>
+                <Text style={[styles.subLabel, styles.colQty]}>Subtotal</Text>
+                <Text style={[styles.th, styles.colUC, styles.right]}>{usd.format(sectionCost)}</Text>
+                <Text style={[styles.th, styles.colMk, styles.right]}> </Text>
+                <Text style={[styles.th, styles.colPr, styles.right]}>{usd.format(sectionProfit)}</Text>
+                <Text style={[styles.th, styles.colLT, styles.right]}>{usd.format(subtotal)}</Text>
+              </View>
             </View>
-            {rows.map((r) => {
-              const qty = Number(r.quantity ?? 0);
-              const uc = Number(r.unit_cost ?? 0);
-              const ext = qty * uc;
-              const lp = Number(r.line_total ?? 0);
-              const label = (r.display_label && r.display_label.trim()) || r.description || "—";
-              const qtyText = r.quantity == null ? "—" : `${qty}${r.unit ? ` ${r.unit}` : ""}`;
-              return (
-                <View key={r.id} style={styles.row}>
-                  <Text style={[styles.cell, styles.colDesc]}>{label}</Text>
-                  <Text style={[styles.cell, styles.colQty, styles.right]}>{qtyText}</Text>
-                  <Text style={[styles.cell, styles.colUC, styles.right]}>{r.unit_cost == null ? "—" : usd.format(uc)}</Text>
-                  <Text style={[styles.cell, styles.colEC, styles.right]}>{usd.format(ext)}</Text>
-                  <Text style={[styles.cell, styles.colMg, styles.right]}>
-                    {r.margin_pct == null ? "—" : `${Math.round(Number(r.margin_pct) * 100)}%`}
-                  </Text>
-                  <Text style={[styles.cell, styles.colLP, styles.right]}>{usd.format(lp)}</Text>
-                </View>
-              );
-            })}
-            {(() => {
-              let sc = 0;
-              let sp = 0;
-              for (const r of rows) {
-                sc += Number(r.quantity ?? 0) * Number(r.unit_cost ?? 0);
-                sp += Number(r.line_total ?? 0);
-              }
-              return (
-                <View style={styles.subtotalRow}>
-                  <Text style={styles.subLabel}>Subtotal</Text>
-                  <Text style={[styles.th, styles.colQty, styles.right]}> </Text>
-                  <Text style={[styles.th, styles.colUC, styles.right]}> </Text>
-                  <Text style={[styles.th, styles.colEC, styles.right]}>{usd.format(sc)}</Text>
-                  <Text style={[styles.th, styles.colMg, styles.right]}> </Text>
-                  <Text style={[styles.th, styles.colLP, styles.right]}>{usd.format(sp)}</Text>
-                </View>
-              );
-            })()}
-          </View>
-        ))}
+          );
+        })}
 
         <View style={styles.totalsBox}>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total Cost</Text>
-            <Text style={styles.totalValue}>{usd.format(totalCost)}</Text>
+            <Text style={styles.totalValue}>{usd.format(grandCost)}</Text>
           </View>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total Profit</Text>
-            <Text style={styles.totalValue}>{usd.format(totalProfit)}</Text>
+            <Text style={styles.totalValue}>{usd.format(grandProfit)}</Text>
           </View>
           <View style={styles.totalRow}>
             <Text style={[styles.totalLabel, styles.grand]}>Grand Total</Text>
-            <Text style={[styles.totalValue, styles.grand]}>{usd.format(totalPrice)}</Text>
+            <Text style={[styles.totalValue, styles.grand]}>{usd.format(grandTotal)}</Text>
           </View>
         </View>
       </Page>
