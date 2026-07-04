@@ -463,6 +463,9 @@ export function priceCabinetry(
 // Still TWO lines (countertop:tops / countertop:riser) at the same rate. Granite
 // double-count still prevented by construction (CountertopTakeoff exposes only tops +
 // riser, never totalGraniteSf). No material_id (countertop is in countertop_levels).
+// SECTION: countertop lines carry section "countertop" — their OWN estimate category,
+// rendered adjacent to the "backsplash" section — NOT "materials". (Owner view: the
+// countertop is a distinct category near the backsplash, not a build material.)
 // show_price defaults TRUE for countertop lines (app-layer insert rule, calc_reference
 // like 'countertop:%').
 // =============================================================================
@@ -490,7 +493,7 @@ export function priceCountertop(
       calcReference: "countertop:tops",
       materialName: typeLabel,
       description: `${typeLabel} countertop tops — ${levelLabel}`,
-      section: "materials",
+      section: "countertop",
       sortOrder: 10,
       unit: "sf",
       quantity: topsSf,
@@ -507,7 +510,7 @@ export function priceCountertop(
       calcReference: "countertop:riser",
       materialName: typeLabel,
       description: `${typeLabel} countertop riser — ${levelLabel}`,
-      section: "materials",
+      section: "countertop",
       sortOrder: 11,
       unit: "sf",
       quantity: riserSf,
