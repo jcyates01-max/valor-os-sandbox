@@ -1,4 +1,5 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { PdfBrandHeader, BRAND_HEADER_HEIGHT } from "./PdfBrandHeader";
 
 export type PdfLine = {
   id: string;
