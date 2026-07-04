@@ -1774,6 +1774,11 @@ function DetailsStep() {
             value={hdpe}
             onChange={(patch) => setHdpe((h) => ({ ...h, ...patch }))}
           />
+          <VendorNoteCard
+            title="HDPE vendor note"
+            value={vendorNotes.hdpe}
+            onChange={(v) => setVendorNotes({ ...vendorNotes, hdpe: v })}
+          />
           {backsplash && (
             <SectionGroup title="Backsplash dimensions">
               <BacksplashCard
@@ -1790,7 +1795,13 @@ function DetailsStep() {
               manual={manualCt}
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
+            <VendorNoteCard
+              title="Granite vendor note"
+              value={vendorNotes.granite}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, granite: v })}
+            />
           </SectionGroup>
+
           {sharedSections}
         </>
       )}
