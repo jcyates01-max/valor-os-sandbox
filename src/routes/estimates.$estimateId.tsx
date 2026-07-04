@@ -429,6 +429,13 @@ function ViewEstimate() {
         </div>
       ) : view === "customer" ? (
         <CustomerView grouped={grouped} grandTotal={grandTotal} />
+      ) : view !== "internal" ? (
+        <VendorView
+          vendor={view}
+          lines={lines}
+          appliances={appliances}
+          vendorNote={vendorNotes[view] ?? null}
+        />
       ) : (
 
         <div className="space-y-8">
