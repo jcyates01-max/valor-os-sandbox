@@ -119,12 +119,15 @@ const usd = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-type ViewKey = "internal" | "customer";
-const VIEWS: { key: ViewKey; label: string }[] = [
+type ViewKey = "internal" | "customer" | VendorKey;
+const BASE_VIEWS: { key: "internal" | "customer"; label: string }[] = [
   { key: "internal", label: "Internal" },
   { key: "customer", label: "Customer" },
 ];
+const VENDOR_ORDER: VendorKey[] = ["granite", "plumbing", "electric", "gas"];
 
+type VendorNotes = Record<VendorKey, string | null>;
+const EMPTY_NOTES: VendorNotes = { granite: null, plumbing: null, electric: null, gas: null };
 
 
 function ViewEstimate() {
@@ -135,6 +138,8 @@ function ViewEstimate() {
   const [lines, setLines] = useState<LineItem[]>([]);
   const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
   const [view, setView] = useState<ViewKey>("internal");
+  const [appliances, setAppliances] = useState<AppliancesById>(new Map());
+  const [vendorNotes, setVendorNotes] = useState<VendorNotes>(EMPTY_NOTES);
 
 
   useEffect(() => {
