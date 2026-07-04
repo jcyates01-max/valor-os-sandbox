@@ -648,3 +648,117 @@ function CustomerView({
   );
 }
 
+
+function VendorView({
+  vendor,
+  lines,
+  appliances,
+  vendorNote,
+}: {
+  vendor: VendorKey;
+  lines: LineItem[];
+  appliances: AppliancesById;
+  vendorNote: string | null;
+}) {
+  const rows = useMemo(
+    () => filterForVendor(vendor, lines as unknown as Parameters<typeof filterForVendor>[1], appliances),
+    [vendor, lines, appliances],
+  ) as LineItem[];
+
+  const subtotal = rows.reduce(
+    (s, r) =>
+      r.quantity != null && r.unit_cost != null
+        ? s + Number(r.quantity) * Number(r.unit_cost)
+        : s,
+    0,
+  );
+  const dims = vendor === "granite" ? graniteDimensionSummary(rows) : null;
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden">
+        <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
+          {VENDOR_LABELS[vendor]} — Vendor Copy
+        </h2>
+
+        {dims && (
+          <div className="mx-5 mt-4 rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)] px-4 py-3">
+            <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.12em] text-[var(--brand-muted)] mb-1">
+              Fabrication Dimensions
+            </p>
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] font-semibold text-[#111]">
+              <span>Tops: {dims.tops} SF</span>
+              <span>Riser: {dims.riser} SF</span>
+              <span>Backsplash: {dims.backsplash} SF</span>
+            </div>
+          </div>
+        )}
+
+        <table className="w-full text-[13px] mt-4">
+          <thead>
+            <tr className="bg-black text-white">
+              <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                Description
+              </th>
+              <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                Qty / Unit
+              </th>
+              <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                Unit cost
+              </th>
+              <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                Extended cost
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const base =
+                (r.display_label && r.display_label.trim()) || r.description || "—";
+              const gt = vendor === "gas" ? gasTypeFor(r as unknown as Parameters<typeof gasTypeFor>[0], appliances) : null;
+              const label = gt ? `${base} — ${gt}` : base;
+              const qtyText =
+                r.quantity == null
+                  ? "—"
+                  : `${Number(r.quantity)}${r.unit ? ` ${r.unit}` : ""}`;
+              const ext =
+                r.quantity != null && r.unit_cost != null
+                  ? Number(r.quantity) * Number(r.unit_cost)
+                  : null;
+              return (
+                <tr key={r.id} className="border-t border-[var(--brand-border)]">
+                  <td className="px-4 py-2.5 text-[#111]">{label}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">{qtyText}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
+                    {r.unit_cost == null ? "—" : usd.format(Number(r.unit_cost))}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
+                    {ext == null ? "—" : usd.format(ext)}
+                  </td>
+                </tr>
+              );
+            })}
+            <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)]">
+              <td colSpan={2} className="px-4 py-2.5" />
+              <td className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[#111]">
+                Subtotal
+              </td>
+              <td className="px-4 py-2.5 text-right tabular-nums font-bold text-[#111]">
+                {usd.format(subtotal)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      {vendorNote && vendorNote.trim().length > 0 && (
+        <section className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] px-5 py-4">
+          <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.12em] text-[var(--brand-muted)] mb-2">
+            {VENDOR_LABELS[vendor]} Note
+          </p>
+          <p className="text-[13px] leading-relaxed text-[#111] whitespace-pre-wrap">{vendorNote}</p>
+        </section>
+      )}
+    </div>
+  );
+}
