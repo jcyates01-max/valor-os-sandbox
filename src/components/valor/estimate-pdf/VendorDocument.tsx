@@ -20,7 +20,7 @@ const DASH = "—";
 
 const styles = StyleSheet.create({
   page: {
-    paddingTop: 36,
+    paddingTop: BRAND_HEADER_HEIGHT + 18,
     paddingBottom: 40,
     paddingHorizontal: 36,
     fontSize: 9,
