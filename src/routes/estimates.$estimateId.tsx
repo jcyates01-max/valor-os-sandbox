@@ -160,23 +160,67 @@ function ViewEstimate() {
 
         const jobRes = await supabase
           .from("jobs")
-          .select("id")
+          .select(
+            "id, vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas",
+          )
           .eq("estimate_id", estimateId)
           .eq("is_current_version", true)
           .maybeSingle();
         if (jobRes.error) throw new Error(jobRes.error.message);
-        const jobId = jobRes.data?.id as string | undefined;
+        const jobRow = jobRes.data as
+          | {
+              id: string;
+              vendor_note_granite: string | null;
+              vendor_note_plumbing: string | null;
+              vendor_note_electric: string | null;
+              vendor_note_gas: string | null;
+            }
+          | null;
+        const jobId = jobRow?.id;
+        if (!cancelled && jobRow) {
+          setVendorNotes({
+            granite: jobRow.vendor_note_granite ?? null,
+            plumbing: jobRow.vendor_note_plumbing ?? null,
+            electric: jobRow.vendor_note_electric ?? null,
+            gas: jobRow.vendor_note_gas ?? null,
+          });
+        }
 
         if (jobId) {
           const liRes = await supabase
             .from("line_items")
-            .select("id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost, calc_reference")
+            .select(
+              "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost, calc_reference, line_source",
+            )
             .eq("job_id", jobId)
             .order("section")
             .order("sort_order");
           if (liRes.error) throw new Error(liRes.error.message);
           if (cancelled) return;
           setLines((liRes.data ?? []) as LineItem[]);
+
+          const apRes = await supabase
+            .from("job_appliances")
+            .select("id, gas_type, needs_plumbing, category, item_name")
+            .eq("job_id", jobId);
+          if (!apRes.error && apRes.data && !cancelled) {
+            const m: AppliancesById = new Map();
+            for (const r of apRes.data as Array<{
+              id: string;
+              gas_type: string | null;
+              needs_plumbing: boolean | null;
+              category: string | null;
+              item_name: string | null;
+            }>) {
+              m.set(r.id, {
+                gas_type: r.gas_type,
+                needs_plumbing: r.needs_plumbing,
+                category: r.category,
+                item_name: r.item_name,
+              });
+            }
+            setAppliances(m);
+          }
         }
 
         const sumRes = await supabase
