@@ -1757,7 +1757,13 @@ function DetailsStep() {
               manual={manualCt}
               onManualChange={(p) => setManualCt((m) => ({ ...m, ...p }))}
             />
+            <VendorNoteCard
+              title="Granite vendor note"
+              value={vendorNotes.granite}
+              onChange={(v) => setVendorNotes({ ...vendorNotes, granite: v })}
+            />
           </SectionGroup>
+
           {sharedSections}
         </>
       )}
