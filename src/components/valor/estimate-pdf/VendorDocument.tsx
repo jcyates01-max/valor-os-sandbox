@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
     borderColor: "#111",
     backgroundColor: "#f7f7f7",
   },
-  calloutTitle: { fontSize: 9, fontFamily: "Helvetica-Bold", textTransform: "uppercase" },
+  calloutTitle: { fontSize: 9, fontFamily: "DM Sans", fontWeight: 700, textTransform: "uppercase" },
   tableHeader: {
     flexDirection: "row",
     backgroundColor: "#111",
