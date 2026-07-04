@@ -24,6 +24,7 @@ type Customer = {
   email: string | null;
   phone: string | null;
   created_at: string | null;
+  archived_at: string | null;
   estimates: { status: string | null }[] | null;
 };
 
@@ -31,13 +32,14 @@ function CustomerList() {
   const [rows, setRows] = useState<Customer[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("All");
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const { data, error } = await supabase
         .from("customers")
-        .select("id, full_name, email, phone, created_at, estimates(status)")
+        .select("id, full_name, email, phone, created_at, archived_at, estimates(status)")
         .order("created_at", { ascending: false });
       if (cancelled) return;
       if (error) setError(error.message);
@@ -56,9 +58,13 @@ function CustomerList() {
     "Signed Job",
     "Active Job",
     "Completed",
+    "Archive",
   ] as const;
 
   const visibleRows = (rows ?? []).filter((c) => {
+    const archived = c.archived_at != null;
+    if (filter === "Archive") return archived;
+    if (archived) return false;
     if (filter === "All") return true;
     if (filter === "Completed") {
       return (c.estimates ?? []).some(
@@ -67,6 +73,29 @@ function CustomerList() {
     }
     return deriveCustomerPipelineStage(c.estimates) === filter;
   });
+
+  async function toggleArchive(c: Customer) {
+    const archiving = c.archived_at == null;
+    const msg = archiving
+      ? `Archive ${c.full_name ?? "this customer"}? They'll move to the Archive tab.`
+      : `Unarchive ${c.full_name ?? "this customer"}?`;
+    if (!window.confirm(msg)) return;
+    setBusyId(c.id);
+    const next = archiving ? new Date().toISOString() : null;
+    const { error } = await supabase
+      .from("customers")
+      .update({ archived_at: next })
+      .eq("id", c.id);
+    setBusyId(null);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    setRows((prev) =>
+      (prev ?? []).map((r) => (r.id === c.id ? { ...r, archived_at: next } : r)),
+    );
+  }
+
 
 
   return (
