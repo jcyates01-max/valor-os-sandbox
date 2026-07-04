@@ -105,8 +105,12 @@ const usd = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-type ViewKey = "internal";
-const VIEWS: { key: ViewKey; label: string }[] = [{ key: "internal", label: "Internal" }];
+type ViewKey = "internal" | "customer";
+const VIEWS: { key: ViewKey; label: string }[] = [
+  { key: "internal", label: "Internal" },
+  { key: "customer", label: "Customer" },
+];
+
 
 
 function ViewEstimate() {
