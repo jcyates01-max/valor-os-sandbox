@@ -5,6 +5,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
 import { EstimatePdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+import {
+  filterForVendor,
+  gasTypeFor,
+  graniteDimensionSummary,
+  vendorHasLines,
+  VENDOR_LABELS,
+  type AppliancesById,
+  type VendorKey,
+} from "@/components/valor/estimate-pdf/vendorFilters";
 
 
 
@@ -31,6 +40,7 @@ type LineItem = {
   show_price: boolean | null;
   show_cost: boolean | null;
   calc_reference: string | null;
+  line_source: string | null;
 };
 
 const ALLOWANCE_FINISH_REFS = new Set([
@@ -109,12 +119,15 @@ const usd = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-type ViewKey = "internal" | "customer";
-const VIEWS: { key: ViewKey; label: string }[] = [
+type ViewKey = "internal" | "customer" | VendorKey;
+const BASE_VIEWS: { key: "internal" | "customer"; label: string }[] = [
   { key: "internal", label: "Internal" },
   { key: "customer", label: "Customer" },
 ];
+const VENDOR_ORDER: VendorKey[] = ["granite", "plumbing", "electric", "gas"];
 
+type VendorNotes = Record<VendorKey, string | null>;
+const EMPTY_NOTES: VendorNotes = { granite: null, plumbing: null, electric: null, gas: null };
 
 
 function ViewEstimate() {
@@ -125,6 +138,8 @@ function ViewEstimate() {
   const [lines, setLines] = useState<LineItem[]>([]);
   const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
   const [view, setView] = useState<ViewKey>("internal");
+  const [appliances, setAppliances] = useState<AppliancesById>(new Map());
+  const [vendorNotes, setVendorNotes] = useState<VendorNotes>(EMPTY_NOTES);
 
 
   useEffect(() => {
@@ -145,23 +160,67 @@ function ViewEstimate() {
 
         const jobRes = await supabase
           .from("jobs")
-          .select("id")
+          .select(
+            "id, vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas",
+          )
           .eq("estimate_id", estimateId)
           .eq("is_current_version", true)
           .maybeSingle();
         if (jobRes.error) throw new Error(jobRes.error.message);
-        const jobId = jobRes.data?.id as string | undefined;
+        const jobRow = jobRes.data as
+          | {
+              id: string;
+              vendor_note_granite: string | null;
+              vendor_note_plumbing: string | null;
+              vendor_note_electric: string | null;
+              vendor_note_gas: string | null;
+            }
+          | null;
+        const jobId = jobRow?.id;
+        if (!cancelled && jobRow) {
+          setVendorNotes({
+            granite: jobRow.vendor_note_granite ?? null,
+            plumbing: jobRow.vendor_note_plumbing ?? null,
+            electric: jobRow.vendor_note_electric ?? null,
+            gas: jobRow.vendor_note_gas ?? null,
+          });
+        }
 
         if (jobId) {
           const liRes = await supabase
             .from("line_items")
-            .select("id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost, calc_reference")
+            .select(
+              "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost, calc_reference, line_source",
+            )
             .eq("job_id", jobId)
             .order("section")
             .order("sort_order");
           if (liRes.error) throw new Error(liRes.error.message);
           if (cancelled) return;
           setLines((liRes.data ?? []) as LineItem[]);
+
+          const apRes = await supabase
+            .from("job_appliances")
+            .select("id, gas_type, needs_plumbing, category, item_name")
+            .eq("job_id", jobId);
+          if (!apRes.error && apRes.data && !cancelled) {
+            const m: AppliancesById = new Map();
+            for (const r of apRes.data as Array<{
+              id: string;
+              gas_type: string | null;
+              needs_plumbing: boolean | null;
+              category: string | null;
+              item_name: string | null;
+            }>) {
+              m.set(r.id, {
+                gas_type: r.gas_type,
+                needs_plumbing: r.needs_plumbing,
+                category: r.category,
+                item_name: r.item_name,
+              });
+            }
+            setAppliances(m);
+          }
         }
 
         const sumRes = await supabase
@@ -308,46 +367,58 @@ function ViewEstimate() {
         );
       })()}
 
-      {lines.length > 0 && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {VIEWS.map((v) => {
-              const selected = v.key === view;
-              return (
-                <button
-                  key={v.key}
-                  type="button"
-                  onClick={() => setView(v.key)}
-                  className={actionButtonClasses(selected ? "primary" : "secondary")}
-                >
-                  {v.label}
-                </button>
-              );
-            })}
+      {lines.length > 0 && (() => {
+        const pdfLines = lines.map((l) => ({
+          id: l.id,
+          section: l.section,
+          sort_order: l.sort_order,
+          description: l.description,
+          display_label: l.display_label,
+          quantity: l.quantity,
+          unit: l.unit,
+          unit_cost: l.unit_cost,
+          margin_pct: l.margin_pct,
+          line_total: l.line_total,
+          show_price: l.show_price,
+          show_cost: l.show_cost,
+          calc_reference: l.calc_reference,
+          line_source: l.line_source,
+        }));
+        const activeVendors = VENDOR_ORDER.filter((v) =>
+          vendorHasLines(v, pdfLines, appliances),
+        );
+        const allViews: { key: ViewKey; label: string }[] = [
+          ...BASE_VIEWS,
+          ...activeVendors.map((v) => ({ key: v as ViewKey, label: VENDOR_LABELS[v] })),
+        ];
+        return (
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {allViews.map((v) => {
+                const selected = v.key === view;
+                return (
+                  <button
+                    key={v.key}
+                    type="button"
+                    onClick={() => setView(v.key)}
+                    className={actionButtonClasses(selected ? "primary" : "secondary")}
+                  >
+                    {v.label}
+                  </button>
+                );
+              })}
+            </div>
+            <EstimatePdfDownloadLoader
+              view={view}
+              estimateName={estimate.name ?? "Estimate"}
+              customer={estimate.customers ?? null}
+              lines={pdfLines}
+              appliances={appliances}
+              vendorNotes={vendorNotes}
+            />
           </div>
-          <EstimatePdfDownloadLoader
-            view={view}
-            estimateName={estimate.name ?? "Estimate"}
-            customer={estimate.customers ?? null}
-            lines={lines.map((l) => ({
-              id: l.id,
-              section: l.section,
-              sort_order: l.sort_order,
-              description: l.description,
-              display_label: l.display_label,
-              quantity: l.quantity,
-              unit: l.unit,
-              unit_cost: l.unit_cost,
-              margin_pct: l.margin_pct,
-              line_total: l.line_total,
-              show_price: l.show_price,
-              show_cost: l.show_cost,
-              calc_reference: l.calc_reference,
-            }))}
-          />
-
-        </div>
-      )}
+        );
+      })()}
 
 
       {lines.length === 0 ? (
@@ -358,6 +429,13 @@ function ViewEstimate() {
         </div>
       ) : view === "customer" ? (
         <CustomerView grouped={grouped} grandTotal={grandTotal} />
+      ) : view !== "internal" ? (
+        <VendorView
+          vendor={view}
+          lines={lines}
+          appliances={appliances}
+          vendorNote={vendorNotes[view] ?? null}
+        />
       ) : (
 
         <div className="space-y-8">
@@ -570,3 +648,117 @@ function CustomerView({
   );
 }
 
+
+function VendorView({
+  vendor,
+  lines,
+  appliances,
+  vendorNote,
+}: {
+  vendor: VendorKey;
+  lines: LineItem[];
+  appliances: AppliancesById;
+  vendorNote: string | null;
+}) {
+  const rows = useMemo(
+    () => filterForVendor(vendor, lines as unknown as Parameters<typeof filterForVendor>[1], appliances),
+    [vendor, lines, appliances],
+  ) as LineItem[];
+
+  const subtotal = rows.reduce(
+    (s, r) =>
+      r.quantity != null && r.unit_cost != null
+        ? s + Number(r.quantity) * Number(r.unit_cost)
+        : s,
+    0,
+  );
+  const dims = vendor === "granite" ? graniteDimensionSummary(rows) : null;
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden">
+        <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
+          {VENDOR_LABELS[vendor]} — Vendor Copy
+        </h2>
+
+        {dims && (
+          <div className="mx-5 mt-4 rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)] px-4 py-3">
+            <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.12em] text-[var(--brand-muted)] mb-1">
+              Fabrication Dimensions
+            </p>
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] font-semibold text-[#111]">
+              <span>Tops: {dims.tops} SF</span>
+              <span>Riser: {dims.riser} SF</span>
+              <span>Backsplash: {dims.backsplash} SF</span>
+            </div>
+          </div>
+        )}
+
+        <table className="w-full text-[13px] mt-4">
+          <thead>
+            <tr className="bg-black text-white">
+              <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                Description
+              </th>
+              <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                Qty / Unit
+              </th>
+              <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                Unit cost
+              </th>
+              <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                Extended cost
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const base =
+                (r.display_label && r.display_label.trim()) || r.description || "—";
+              const gt = vendor === "gas" ? gasTypeFor(r as unknown as Parameters<typeof gasTypeFor>[0], appliances) : null;
+              const label = gt ? `${base} — ${gt}` : base;
+              const qtyText =
+                r.quantity == null
+                  ? "—"
+                  : `${Number(r.quantity)}${r.unit ? ` ${r.unit}` : ""}`;
+              const ext =
+                r.quantity != null && r.unit_cost != null
+                  ? Number(r.quantity) * Number(r.unit_cost)
+                  : null;
+              return (
+                <tr key={r.id} className="border-t border-[var(--brand-border)]">
+                  <td className="px-4 py-2.5 text-[#111]">{label}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">{qtyText}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
+                    {r.unit_cost == null ? "—" : usd.format(Number(r.unit_cost))}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
+                    {ext == null ? "—" : usd.format(ext)}
+                  </td>
+                </tr>
+              );
+            })}
+            <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)]">
+              <td colSpan={2} className="px-4 py-2.5" />
+              <td className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[#111]">
+                Subtotal
+              </td>
+              <td className="px-4 py-2.5 text-right tabular-nums font-bold text-[#111]">
+                {usd.format(subtotal)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      {vendorNote && vendorNote.trim().length > 0 && (
+        <section className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] px-5 py-4">
+          <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.12em] text-[var(--brand-muted)] mb-2">
+            {VENDOR_LABELS[vendor]} Note
+          </p>
+          <p className="text-[13px] leading-relaxed text-[#111] whitespace-pre-wrap">{vendorNote}</p>
+        </section>
+      )}
+    </div>
+  );
+}
