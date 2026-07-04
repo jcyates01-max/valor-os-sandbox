@@ -75,22 +75,22 @@ function groupLines(lines: PdfLine[]): Array<[string, PdfLine[]]> {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingTop: BRAND_HEADER_HEIGHT + 18, paddingBottom: 40, paddingHorizontal: 36, fontSize: 10, fontFamily: "Helvetica", color: "#111" },
+  page: { paddingTop: BRAND_HEADER_HEIGHT + 18, paddingBottom: 40, paddingHorizontal: 36, fontSize: 10, fontFamily: "DM Sans", color: "#111" },
   headerRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },
-  brand: { fontSize: 16, fontFamily: "Helvetica-Bold" },
-  jobName: { fontSize: 11, fontFamily: "Helvetica-Bold", marginTop: 2 },
+  brand: { fontSize: 16, fontFamily: "Plus Jakarta Sans", fontWeight: 700 },
+  jobName: { fontSize: 11, fontFamily: "Plus Jakarta Sans", fontWeight: 700, marginTop: 2 },
   meta: { fontSize: 9, textAlign: "right" },
   hr: { borderBottomWidth: 1, borderBottomColor: "#111", marginVertical: 8 },
   partyBlock: { marginBottom: 4 },
-  partyLabel: { fontSize: 7, letterSpacing: 1, color: "#666", marginBottom: 2, textTransform: "uppercase" },
-  partyName: { fontSize: 10, fontFamily: "Helvetica-Bold" },
-  sectionTitle: { fontSize: 11, fontFamily: "Helvetica-Bold", marginTop: 12, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.6 },
+  partyLabel: { fontSize: 7, letterSpacing: 1, color: "#666", marginBottom: 2, textTransform: "uppercase", fontFamily: "DM Sans", fontWeight: 500 },
+  partyName: { fontSize: 10, fontFamily: "DM Sans", fontWeight: 700 },
+  sectionTitle: { fontSize: 11, fontFamily: "Plus Jakarta Sans", fontWeight: 700, marginTop: 12, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.6 },
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#ddd", paddingVertical: 4, paddingHorizontal: 4 },
   descCell: { flex: 3, fontSize: 10 },
   amtCell: { flex: 1.2, fontSize: 10, textAlign: "right" },
   totalsBox: { marginTop: 20, borderTopWidth: 1, borderTopColor: "#111", paddingTop: 10, flexDirection: "row", justifyContent: "space-between" },
-  totalLabel: { fontSize: 14, fontFamily: "Helvetica-Bold", textTransform: "uppercase", letterSpacing: 0.6 },
-  totalValue: { fontSize: 16, fontFamily: "Helvetica-Bold" },
+  totalLabel: { fontSize: 14, fontFamily: "DM Sans", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.6 },
+  totalValue: { fontSize: 16, fontFamily: "Plus Jakarta Sans", fontWeight: 700 },
 });
 
 export function CustomerDocument({
