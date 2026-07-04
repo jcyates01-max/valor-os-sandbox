@@ -1,4 +1,5 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./pdfFonts";
 import { PdfBrandHeader, BRAND_HEADER_HEIGHT } from "./PdfBrandHeader";
 import type { PdfCustomer, PdfLine } from "./InternalDocument";
 import {
@@ -24,12 +25,12 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     paddingHorizontal: 36,
     fontSize: 9,
-    fontFamily: "Helvetica",
+    fontFamily: "DM Sans",
     color: "#111",
   },
   headerRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },
-  brand: { fontSize: 16, fontFamily: "Helvetica-Bold" },
-  jobName: { fontSize: 11, fontFamily: "Helvetica-Bold", marginTop: 2 },
+  brand: { fontSize: 16, fontFamily: "Plus Jakarta Sans", fontWeight: 700 },
+  jobName: { fontSize: 11, fontFamily: "Plus Jakarta Sans", fontWeight: 700, marginTop: 2 },
   meta: { fontSize: 9, textAlign: "right" },
   hr: { borderBottomWidth: 1, borderBottomColor: "#111", marginVertical: 8 },
   partyBlock: { marginBottom: 4 },
@@ -39,8 +40,10 @@ const styles = StyleSheet.create({
     color: "#666",
     marginBottom: 2,
     textTransform: "uppercase",
+    fontFamily: "DM Sans",
+    fontWeight: 500,
   },
-  partyName: { fontSize: 10, fontFamily: "Helvetica-Bold" },
+  partyName: { fontSize: 10, fontFamily: "DM Sans", fontWeight: 700 },
   callout: {
     marginTop: 10,
     padding: 8,
@@ -48,7 +51,7 @@ const styles = StyleSheet.create({
     borderColor: "#111",
     backgroundColor: "#f7f7f7",
   },
-  calloutTitle: { fontSize: 9, fontFamily: "Helvetica-Bold", textTransform: "uppercase" },
+  calloutTitle: { fontSize: 9, fontFamily: "DM Sans", fontWeight: 700, textTransform: "uppercase" },
   tableHeader: {
     flexDirection: "row",
     backgroundColor: "#111",
@@ -57,7 +60,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     marginTop: 10,
   },
-  th: { fontFamily: "Helvetica-Bold", fontSize: 8, textTransform: "uppercase" },
+  th: { fontFamily: "DM Sans", fontWeight: 700, fontSize: 8, textTransform: "uppercase" },
   row: {
     flexDirection: "row",
     borderBottomWidth: 0.5,
@@ -78,13 +81,14 @@ const styles = StyleSheet.create({
     backgroundColor: "#f2f2f2",
   },
   subLabel: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "DM Sans",
+    fontWeight: 700,
     fontSize: 8,
     textTransform: "uppercase",
     textAlign: "right",
   },
   noteBox: { marginTop: 14, padding: 8, borderTopWidth: 1, borderTopColor: "#111" },
-  noteLabel: { fontSize: 8, fontFamily: "Helvetica-Bold", textTransform: "uppercase" },
+  noteLabel: { fontSize: 8, fontFamily: "DM Sans", fontWeight: 700, textTransform: "uppercase" },
   noteBody: { marginTop: 4 },
 });
 

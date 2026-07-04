@@ -1,4 +1,5 @@
 import { Image, Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./pdfFonts";
 
 /**
  * Fixed react-pdf header rendered at the top of every page of every
@@ -24,8 +25,8 @@ const styles = StyleSheet.create({
   },
   logo: { height: 40, width: 120, objectFit: "contain" },
   right: { textAlign: "right" },
-  name: { fontSize: 11, fontFamily: "Helvetica-Bold" },
-  addr: { fontSize: 9 },
+  name: { fontSize: 11, fontFamily: "Plus Jakarta Sans", fontWeight: 700 },
+  addr: { fontSize: 9, fontFamily: "DM Sans", fontWeight: 400 },
 });
 
 export function PdfBrandHeader() {
