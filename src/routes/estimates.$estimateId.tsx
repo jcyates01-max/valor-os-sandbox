@@ -326,6 +326,8 @@ function ViewEstimate() {
       </div>
 
 
+      <BrandHeader />
+
       <h1
         className="mt-6 mb-2 text-center font-display text-2xl font-bold"
         style={{ color: "#111111", fontWeight: 700 }}
@@ -343,15 +345,6 @@ function ViewEstimate() {
           : "";
         return (
           <div className="mb-8 max-w-md" style={{ color: "#111111" }}>
-            <div>
-              <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.12em] text-[var(--brand-muted)] mb-1">
-                From
-              </p>
-              <p className="font-display font-bold text-[15px] leading-tight">Valor Construction</p>
-              <p className="text-[13px] leading-snug">12404 Country Day Cir</p>
-              <p className="text-[13px] leading-snug">Fort Myers, FL 33913</p>
-            </div>
-            <hr className="my-4 border-0 border-t border-border" />
             <div>
               <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.12em] text-[var(--brand-muted)] mb-1">
                 Prepared for
