@@ -35,7 +35,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3 text-sm">
+        <div className="relative mx-auto flex max-w-5xl items-center justify-between px-6 py-3 text-sm">
           <div className="flex items-center gap-4">
             <Link
               to="/"
@@ -44,8 +44,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
               <img src="/valor-icon.png" alt="" className="h-5 w-auto" />
               Home
             </Link>
-            <span className="font-semibold">Valor OS</span>
           </div>
+          <img
+            src="/valor-logo.png"
+            alt="Valor"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-7 w-auto -translate-x-1/2 -translate-y-1/2"
+          />
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground">{session.user.email}</span>
             <button
