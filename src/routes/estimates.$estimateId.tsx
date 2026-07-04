@@ -4,7 +4,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
-import { InternalPdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+import { EstimatePdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
 
 
 
@@ -30,7 +30,39 @@ type LineItem = {
   line_total: number | null;
   show_price: boolean | null;
   show_cost: boolean | null;
+  calc_reference: string | null;
 };
+
+const ALLOWANCE_FINISH_REFS = new Set([
+  "stone_flats",
+  "stone_corners",
+  "tile_normal",
+  "tile_large_format",
+]);
+
+function sectionLabel(key: string): string {
+  return key === "countertop" ? "Countertops" : key;
+}
+function isCountertopAllowance(r: { section: string | null }): boolean {
+  return (r.section ?? "") === "countertop";
+}
+
+function isFinishAllowance(r: { calc_reference: string | null }): boolean {
+  return !!r.calc_reference && ALLOWANCE_FINISH_REFS.has(r.calc_reference);
+}
+function isAllowanceLine(r: LineItem): boolean {
+  return isCountertopAllowance(r) || isFinishAllowance(r);
+}
+function allowanceBasisText(r: LineItem): string {
+  const label = (r.display_label && r.display_label.trim()) || r.description || "Allowance";
+  const qty = r.quantity == null ? "—" : String(Number(r.quantity));
+  if (isFinishAllowance(r)) {
+    const rate = r.unit_cost == null ? "—" : usd.format(Number(r.unit_cost));
+    return `${label} ${rate}/SF allowance up to ${qty} SF`;
+  }
+  return `${label}, ${qty} SF`;
+}
+
 
 type DisplayMode = "price" | "cost" | "hidden";
 function displayModeOf(r: { show_price: boolean | null; show_cost: boolean | null }): DisplayMode {
@@ -77,8 +109,12 @@ const usd = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-type ViewKey = "internal";
-const VIEWS: { key: ViewKey; label: string }[] = [{ key: "internal", label: "Internal" }];
+type ViewKey = "internal" | "customer";
+const VIEWS: { key: ViewKey; label: string }[] = [
+  { key: "internal", label: "Internal" },
+  { key: "customer", label: "Customer" },
+];
+
 
 
 function ViewEstimate() {
@@ -119,7 +155,7 @@ function ViewEstimate() {
         if (jobId) {
           const liRes = await supabase
             .from("line_items")
-            .select("id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost")
+            .select("id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost, calc_reference")
             .eq("job_id", jobId)
             .order("section")
             .order("sort_order");
@@ -159,8 +195,17 @@ function ViewEstimate() {
     for (const arr of map.values()) {
       arr.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     }
-    return Array.from(map.entries());
+    const entries = Array.from(map.entries());
+    const ctIdx = entries.findIndex(([k]) => k === "countertop");
+    if (ctIdx !== -1) {
+      const [ct] = entries.splice(ctIdx, 1);
+      const bsIdx = entries.findIndex(([k]) => k === "backsplash");
+      if (bsIdx !== -1) entries.splice(bsIdx, 0, ct);
+      else entries.push(ct);
+    }
+    return entries;
   }, [lines]);
+
 
   const computedGrand = useMemo(
     () => lines.reduce((s, r) => s + (Number(r.line_total) || 0), 0),
@@ -280,7 +325,8 @@ function ViewEstimate() {
               );
             })}
           </div>
-          <InternalPdfDownloadLoader
+          <EstimatePdfDownloadLoader
+            view={view}
             estimateName={estimate.name ?? "Estimate"}
             customer={estimate.customers ?? null}
             lines={lines.map((l) => ({
@@ -294,8 +340,12 @@ function ViewEstimate() {
               unit_cost: l.unit_cost,
               margin_pct: l.margin_pct,
               line_total: l.line_total,
+              show_price: l.show_price,
+              show_cost: l.show_cost,
+              calc_reference: l.calc_reference,
             }))}
           />
+
         </div>
       )}
 
@@ -306,7 +356,10 @@ function ViewEstimate() {
             No line items yet for this estimate.
           </p>
         </div>
+      ) : view === "customer" ? (
+        <CustomerView grouped={grouped} grandTotal={grandTotal} />
       ) : (
+
         <div className="space-y-8">
           {grouped.map(([section, rows]) => {
             const subtotal = rows.reduce((s, r) => s + (Number(r.line_total) || 0), 0);
@@ -316,8 +369,9 @@ function ViewEstimate() {
                 className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden"
               >
                 <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
-                  {section}
+                  {sectionLabel(section)}
                 </h2>
+
                 <table className="w-full text-[13px]">
                   <thead>
                     <tr className="bg-black text-white">
@@ -456,3 +510,63 @@ function ViewEstimate() {
     </main>
   );
 }
+
+function CustomerView({
+  grouped,
+  grandTotal,
+}: {
+  grouped: Array<[string, LineItem[]]>;
+  grandTotal: number;
+}) {
+  return (
+    <div className="space-y-8">
+      {grouped.map(([section, rows]) => (
+        <section
+          key={section}
+          className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden"
+        >
+          <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] px-5 py-3 border-b border-[var(--brand-border)]">
+            {sectionLabel(section)}
+          </h2>
+          <ul className="divide-y divide-[var(--brand-border)]">
+            {rows.map((r) => {
+              const label =
+                (r.display_label && r.display_label.trim()) || r.description || "—";
+              if (isAllowanceLine(r)) {
+                return (
+                  <li key={r.id} className="flex items-center justify-between px-5 py-3 text-[13px] text-[#111]">
+                    <span>{allowanceBasisText(r)}</span>
+                  </li>
+                );
+              }
+              const amt = customerAmountOf(r);
+              return (
+                <li
+                  key={r.id}
+                  className="flex items-center justify-between gap-4 px-5 py-3 text-[13px] text-[#111]"
+                >
+                  <span>{label}</span>
+                  {amt != null && (
+                    <span className="tabular-nums font-semibold">{usd.format(amt)}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      <section className="rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-5">
+          <span className="font-display font-bold text-[18px] uppercase tracking-[0.06em] text-[#111]">
+            Grand total
+          </span>
+          <span className="font-display font-bold text-[24px] tabular-nums text-[#111]">
+            {usd.format(grandTotal)}
+          </span>
+        </div>
+      </section>
+    </div>
+  );
+}
+
