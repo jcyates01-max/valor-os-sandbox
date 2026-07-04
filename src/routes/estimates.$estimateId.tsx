@@ -40,6 +40,7 @@ type LineItem = {
   show_price: boolean | null;
   show_cost: boolean | null;
   calc_reference: string | null;
+  line_source: string | null;
 };
 
 const ALLOWANCE_FINISH_REFS = new Set([
