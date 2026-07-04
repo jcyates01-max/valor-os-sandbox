@@ -30,6 +30,7 @@ type Customer = {
 function CustomerList() {
   const [rows, setRows] = useState<Customer[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<string>("All");
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +47,27 @@ function CustomerList() {
       cancelled = true;
     };
   }, []);
+
+  const FILTERS = [
+    "All",
+    "New Lead",
+    "Site Visited",
+    "Design Process",
+    "Signed Job",
+    "Active Job",
+    "Completed",
+  ] as const;
+
+  const visibleRows = (rows ?? []).filter((c) => {
+    if (filter === "All") return true;
+    if (filter === "Completed") {
+      return (c.estimates ?? []).some(
+        (e) => String(e.status ?? "").toLowerCase() === "completed",
+      );
+    }
+    return deriveCustomerPipelineStage(c.estimates) === filter;
+  });
+
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-8">
