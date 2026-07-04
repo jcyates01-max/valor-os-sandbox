@@ -14,6 +14,7 @@ import {
   type AppliancesById,
   type VendorKey,
 } from "@/components/valor/estimate-pdf/vendorFilters";
+import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
 
 
 
