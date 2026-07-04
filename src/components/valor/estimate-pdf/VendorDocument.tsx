@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     paddingHorizontal: 36,
     fontSize: 9,
-    fontFamily: "Helvetica",
+    fontFamily: "DM Sans",
     color: "#111",
   },
   headerRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },
