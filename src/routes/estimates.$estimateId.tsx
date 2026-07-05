@@ -477,29 +477,27 @@ function ViewEstimate() {
                       const profit = hasCost
                         ? Number(r.line_total ?? 0) - Number(r.quantity) * Number(r.unit_cost)
                         : null;
-                      const mode = displayModeOf(r);
-                      const customerAmount = customerAmountOf(r);
-                      const hidden = mode === "hidden";
+                      const lt = r.line_total == null ? null : Number(r.line_total);
                       const dash = <span className="text-muted-foreground">—</span>;
                       return (
                         <tr key={r.id} className="border-t border-[var(--brand-border)]">
                           <td className="px-4 py-2.5 text-[#111]">{(r.display_label && r.display_label.trim()) || r.description || "—"}</td>
                           <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
-                            {hidden || qtyText == null ? dash : qtyText}
+                            {qtyText == null ? dash : qtyText}
                           </td>
                           <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
-                            {hidden || r.unit_cost == null ? dash : usd.format(Number(r.unit_cost))}
+                            {r.unit_cost == null ? dash : usd.format(Number(r.unit_cost))}
                           </td>
                           <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
-                            {hidden || r.margin_pct == null
+                            {r.margin_pct == null
                               ? dash
                               : `${Math.round(Number(r.margin_pct) * 100)}%`}
                           </td>
                           <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
-                            {hidden || profit == null ? dash : usd.format(profit)}
+                            {profit == null ? dash : usd.format(profit)}
                           </td>
                           <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
-                            {customerAmount == null ? dash : usd.format(customerAmount)}
+                            {lt == null ? dash : usd.format(lt)}
                           </td>
                         </tr>
                       );
