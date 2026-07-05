@@ -909,7 +909,8 @@ function ReviewStep() {
           calc_reference: line.calcReference,
           material_id: idByName[line.materialName] ?? null,
         };
-        if (isCountertop) basePayload.show_price = true;
+        // Default show_price/show_cost stay FALSE for all lines (DB default);
+        // Josh toggles per-line visibility manually.
         if (existingRow) {
           const payload = existingRow.is_overridden
             ? basePayload
