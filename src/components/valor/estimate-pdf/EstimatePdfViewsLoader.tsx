@@ -16,28 +16,9 @@ export type LoaderProps = {
 
 function Placeholder({ label }: { label: string }) {
   return (
-    <button
-      type="button"
-      disabled
-      className={actionButtonClasses("primary")}
-      aria-label={label}
-    >
+    <button type="button" disabled className={actionButtonClasses("primary")} aria-label={label}>
       <Download className="h-4 w-4" />
       {label}
-    </button>
-  );
-}
-
-function Unavailable({ onRetry }: { onRetry: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onRetry}
-      className={actionButtonClasses("secondary")}
-      title="PDF generation failed. Click to try again."
-    >
-      <Download className="h-4 w-4" />
-      Download unavailable — try again
     </button>
   );
 }
@@ -61,12 +42,17 @@ class PdfErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <Unavailable
-          onRetry={() => {
+        <button
+          type="button"
+          className={actionButtonClasses("primary")}
+          onClick={() => {
             this.setState({ hasError: false });
             this.props.onReset();
           }}
-        />
+        >
+          <Download className="h-4 w-4" />
+          Couldn't generate — try again
+        </button>
       );
     }
     return this.props.children;
@@ -76,11 +62,8 @@ class PdfErrorBoundary extends Component<
 export function EstimatePdfDownloadLoader(props: LoaderProps) {
   const [mounted, setMounted] = useState(false);
   const [Comp, setComp] = useState<ComponentType<Props> | null>(null);
-  const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
-  // Two-step gate: first commit sets mounted=true, next effect loads react-pdf.
-  // Ensures nothing PDF-related runs during SSR or the initial hydration pass.
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -88,29 +71,22 @@ export function EstimatePdfDownloadLoader(props: LoaderProps) {
   useEffect(() => {
     if (!mounted) return;
     let cancelled = false;
-    setLoadError(false);
     import("./EstimatePdfViews")
       .then((m) => {
         if (!cancelled) setComp(() => m.EstimatePdfDownload);
       })
       .catch((err) => {
         console.error("[EstimatePdfDownload] import failed:", err);
-        if (!cancelled) setLoadError(true);
       });
     return () => {
       cancelled = true;
     };
   }, [mounted, retryKey]);
 
-  if (!mounted) return <Placeholder label="Download PDF" />;
-  if (loadError) return <Unavailable onRetry={() => setRetryKey((k) => k + 1)} />;
-  if (!Comp) return <Placeholder label="Preparing…" />;
+  if (!mounted || !Comp) return <Placeholder label="Download" />;
 
   return (
-    <PdfErrorBoundary
-      fallbackKey={retryKey}
-      onReset={() => setRetryKey((k) => k + 1)}
-    >
+    <PdfErrorBoundary fallbackKey={retryKey} onReset={() => setRetryKey((k) => k + 1)}>
       <Comp {...props} />
     </PdfErrorBoundary>
   );
