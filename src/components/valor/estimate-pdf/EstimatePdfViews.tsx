@@ -1,7 +1,3 @@
-// Polyfill Node globals (Buffer, process) in the browser before importing
-// @react-pdf/renderer — this module is loaded only via a client-side dynamic
-// import, so the polyfill never runs during SSR.
-import "./pdfBrowserPolyfills";
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { pdf, Font } from "@react-pdf/renderer";
