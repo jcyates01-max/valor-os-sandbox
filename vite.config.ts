@@ -12,4 +12,19 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    // Force the bare "buffer" / "process" specifiers to resolve to the npm
+    // browser polyfill packages instead of Vite's empty node-builtin shim.
+    // Needed by @react-pdf/renderer (client-only) which references the Node
+    // globals `Buffer` and `process` at runtime.
+    resolve: {
+      alias: {
+        buffer: "buffer/",
+        process: "process/browser",
+      },
+    },
+    define: {
+      global: "globalThis",
+    },
+  },
 });
