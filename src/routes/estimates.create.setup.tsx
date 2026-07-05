@@ -39,11 +39,15 @@ function suggestName(
 
 async function uniqueName(base: string, currentEstimateId: string | null): Promise<string> {
   if (!base) return base;
-  const { data } = await supabase.from("estimates").select("id, name").eq("name", base).limit(1);
+  // Strip trailing " V{n}" or " ({n})" so re-duplicating never produces
+  // "Name V2 V2" or "Name (2) V2".
+  const stripped = base.replace(/\s+(?:V\d+|\(\d+\))$/, "");
+  const root = stripped || base;
+  const { data } = await supabase.from("estimates").select("id, name").eq("name", root).limit(1);
   const conflict = (data ?? []).find((r) => r.id !== currentEstimateId);
-  if (!conflict) return base;
+  if (!conflict) return root;
   for (let i = 2; i < 100; i++) {
-    const candidate = `${base} (${i})`;
+    const candidate = `${root} V${i}`;
     const { data: d2 } = await supabase
       .from("estimates")
       .select("id, name")
@@ -52,7 +56,7 @@ async function uniqueName(base: string, currentEstimateId: string | null): Promi
     const c2 = (d2 ?? []).find((r) => r.id !== currentEstimateId);
     if (!c2) return candidate;
   }
-  return base;
+  return root;
 }
 
 function SetupStep() {
