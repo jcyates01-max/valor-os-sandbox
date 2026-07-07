@@ -77,15 +77,8 @@ function groupLines(lines: PdfLine[]): Array<[string, PdfLine[]]> {
     map.get(k)!.push(l);
   }
   for (const arr of map.values()) arr.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  const entries = Array.from(map.entries());
-  const ctIdx = entries.findIndex(([k]) => k === "countertop");
-  if (ctIdx !== -1) {
-    const [ct] = entries.splice(ctIdx, 1);
-    const bsIdx = entries.findIndex(([k]) => k === "backsplash");
-    if (bsIdx !== -1) entries.splice(bsIdx, 0, ct);
-    else entries.push(ct);
-  }
-  return entries;
+  const entries: Array<[string, PdfLine[]]> = Array.from(map.entries());
+  return sortSections<PdfLine[]>(entries);
 }
 
 function sectionLabel(key: string): string {
