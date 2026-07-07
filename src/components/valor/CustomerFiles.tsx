@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Download, File, Trash2, Upload } from "lucide-react";
+import { Download, File, Trash2, Upload, X } from "lucide-react";
 import {
   deleteCustomerFile,
   getCustomerFileUrl,
