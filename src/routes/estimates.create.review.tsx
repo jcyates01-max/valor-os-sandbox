@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCreateEstimate } from "./-create-estimate/context";
+import { sortSections } from "@/lib/section-order";
 import { calculateTakeoff, STONE_CORNER_COVERAGE_SF, type JobInput } from "@/lib/takeoff";
 import {
   priceLineItems,
