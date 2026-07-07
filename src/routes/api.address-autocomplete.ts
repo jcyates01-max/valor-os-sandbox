@@ -29,6 +29,10 @@ export const Route = createFileRoute("/api/address-autocomplete")({
 
         if (text.length < 3) return Response.json([] satisfies AddressSuggestion[]);
 
+        const envKeys = Object.keys(process.env ?? {});
+        console.log(
+          `[api/address-autocomplete] envKeys count=${envKeys.length}; has GEOAPIFY=${envKeys.includes("GEOAPIFY_API_KEY")}; sample=${envKeys.slice(0, 15).join(",")}`,
+        );
         const apiKey = process.env.GEOAPIFY_API_KEY;
         console.log(`[api/address-autocomplete] GEOAPIFY_API_KEY defined: ${Boolean(apiKey)}`);
         if (!apiKey) return Response.json([] satisfies AddressSuggestion[]);
