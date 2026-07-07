@@ -296,6 +296,9 @@ function ReviewStep() {
       };
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
+      // Snapshot: appliance line calc_reference → model_number, written into
+      // line_items.model_number so the Internal + Customer views can show it.
+      const modelNumberByRef = new Map<string, string | null>();
 
       if (jtPath === "hdpe_composite") {
         const { data: hi, error: hErr } = await supabase
