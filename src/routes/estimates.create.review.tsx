@@ -979,8 +979,8 @@ function ReviewStep() {
       map.get(k)!.push(r);
     }
     for (const arr of map.values()) arr.sort((a, b) => a.sort_order - b.sort_order);
-    const entries = Array.from(map.entries());
-    return sortSections(entries);
+    const entries: Array<[string, LineRow[]]> = Array.from(map.entries());
+    return sortSections<LineRow[]>(entries);
   }, [lines]);
 
 
