@@ -652,14 +652,8 @@ function VendorView({
     [vendor, lines, appliances],
   ) as LineItem[];
 
-  const subtotal = rows.reduce(
-    (s, r) =>
-      r.quantity != null && r.unit_cost != null
-        ? s + Number(r.quantity) * Number(r.unit_cost)
-        : s,
-    0,
-  );
   const dims = vendor === "granite" ? graniteDimensionSummary(rows) : null;
+  const gasKind = vendor === "gas" ? gasTypeSummary(appliances) : null;
 
   return (
     <div className="space-y-6">
@@ -681,6 +675,15 @@ function VendorView({
           </div>
         )}
 
+        {gasKind && (
+          <div className="mx-5 mt-4 rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)] px-4 py-3">
+            <p className="text-[10px] font-sans font-semibold uppercase tracking-[0.12em] text-[var(--brand-muted)] mb-1">
+              Gas Type
+            </p>
+            <div className="text-[13px] font-semibold text-[#111]">{gasKind}</div>
+          </div>
+        )}
+
         <table className="w-full text-[13px] mt-4">
           <thead>
             <tr className="bg-black text-white">
@@ -690,50 +693,25 @@ function VendorView({
               <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
                 Qty / Unit
               </th>
-              <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
-                Unit cost
-              </th>
-              <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
-                Extended cost
-              </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
-              const base =
-                (r.display_label && r.display_label.trim()) || r.description || "—";
-              const gt = vendor === "gas" ? gasTypeFor(r as unknown as Parameters<typeof gasTypeFor>[0], appliances) : null;
-              const label = gt ? `${base} — ${gt}` : base;
+              const label = vendorLineLabel(
+                r as unknown as Parameters<typeof vendorLineLabel>[0],
+                vendor,
+              );
               const qtyText =
                 r.quantity == null
                   ? "—"
                   : `${Number(r.quantity)}${r.unit ? ` ${r.unit}` : ""}`;
-              const ext =
-                r.quantity != null && r.unit_cost != null
-                  ? Number(r.quantity) * Number(r.unit_cost)
-                  : null;
               return (
                 <tr key={r.id} className="border-t border-[var(--brand-border)]">
                   <td className="px-4 py-2.5 text-[#111]">{label}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">{qtyText}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
-                    {r.unit_cost == null ? "—" : usd.format(Number(r.unit_cost))}
-                  </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
-                    {ext == null ? "—" : usd.format(ext)}
-                  </td>
                 </tr>
               );
             })}
-            <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)]">
-              <td colSpan={2} className="px-4 py-2.5" />
-              <td className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[#111]">
-                Subtotal
-              </td>
-              <td className="px-4 py-2.5 text-right tabular-nums font-bold text-[#111]">
-                {usd.format(subtotal)}
-              </td>
-            </tr>
           </tbody>
         </table>
       </section>
