@@ -28,6 +28,7 @@ export const addressAutocomplete = createServerFn({ method: "POST" })
     const text = data.text.trim();
     if (text.length < 3) return [];
     const apiKey = process.env.GEOAPIFY_API_KEY;
+    console.log("[addressAutocomplete] GEOAPIFY_API_KEY defined:", Boolean(apiKey));
     if (!apiKey) return [];
 
     const url =

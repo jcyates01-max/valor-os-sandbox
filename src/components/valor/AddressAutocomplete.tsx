@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import {
   addressAutocomplete,
   type AddressSuggestion,
@@ -14,7 +13,6 @@ type Props = {
 };
 
 export function AddressAutocomplete({ id, value, onChange, onSelect, className }: Props) {
-  const fetchFn = useServerFn(addressAutocomplete);
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -34,7 +32,7 @@ export function AddressAutocomplete({ id, value, onChange, onSelect, className }
     }
     const t = setTimeout(async () => {
       try {
-        const results = await fetchFn({ data: { text } });
+        const results = await addressAutocomplete({ data: { text } });
         setSuggestions(results);
         setOpen(results.length > 0);
         setActive(-1);
@@ -44,7 +42,8 @@ export function AddressAutocomplete({ id, value, onChange, onSelect, className }
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [value, fetchFn]);
+  }, [value]);
+
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
