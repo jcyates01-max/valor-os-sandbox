@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { sortSections } from "@/lib/section-order";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
 import { EstimatePdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
@@ -255,15 +256,8 @@ function ViewEstimate() {
     for (const arr of map.values()) {
       arr.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     }
-    const entries = Array.from(map.entries());
-    const ctIdx = entries.findIndex(([k]) => k === "countertop");
-    if (ctIdx !== -1) {
-      const [ct] = entries.splice(ctIdx, 1);
-      const bsIdx = entries.findIndex(([k]) => k === "backsplash");
-      if (bsIdx !== -1) entries.splice(bsIdx, 0, ct);
-      else entries.push(ct);
-    }
-    return entries;
+    const entries: Array<[string, LineItem[]]> = Array.from(map.entries());
+    return sortSections<LineItem[]>(entries);
   }, [lines]);
 
 

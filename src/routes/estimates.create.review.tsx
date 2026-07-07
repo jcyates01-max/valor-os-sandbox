@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCreateEstimate } from "./-create-estimate/context";
+import { sortSections } from "@/lib/section-order";
 import { calculateTakeoff, STONE_CORNER_COVERAGE_SF, type JobInput } from "@/lib/takeoff";
 import {
   priceLineItems,
@@ -978,16 +979,8 @@ function ReviewStep() {
       map.get(k)!.push(r);
     }
     for (const arr of map.values()) arr.sort((a, b) => a.sort_order - b.sort_order);
-    const entries = Array.from(map.entries());
-    // Position "countertop" immediately before "backsplash" in display order.
-    const ctIdx = entries.findIndex(([k]) => k === "countertop");
-    if (ctIdx !== -1) {
-      const [ct] = entries.splice(ctIdx, 1);
-      const bsIdx = entries.findIndex(([k]) => k === "backsplash");
-      if (bsIdx !== -1) entries.splice(bsIdx, 0, ct);
-      else entries.push(ct);
-    }
-    return entries;
+    const entries: Array<[string, LineRow[]]> = Array.from(map.entries());
+    return sortSections<LineRow[]>(entries);
   }, [lines]);
 
 
