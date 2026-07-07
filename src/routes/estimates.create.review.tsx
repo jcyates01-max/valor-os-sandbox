@@ -296,6 +296,9 @@ function ReviewStep() {
       };
       const allLines: PricedLine[] = [];
       const idByName: Record<string, string> = {};
+      // Snapshot: appliance line calc_reference → model_number, written into
+      // line_items.model_number so the Internal + Customer views can show it.
+      const modelNumberByRef = new Map<string, string | null>();
 
       if (jtPath === "hdpe_composite") {
         const { data: hi, error: hErr } = await supabase
@@ -675,7 +678,7 @@ function ReviewStep() {
       {
         const { data: aRows, error: aErr } = await supabase
           .from("job_appliances")
-          .select("id, item_name, brand, retail_price_map, quantity, dealer_discount_pct")
+          .select("id, item_name, brand, model_number, retail_price_map, quantity, dealer_discount_pct")
           .eq("job_id", jid);
         if (aErr) throw new Error("job_appliances read failed: " + aErr.message);
         const rows = (aRows ?? []) as Array<Record<string, unknown>>;
@@ -701,6 +704,14 @@ function ReviewStep() {
               r.dealer_discount_pct == null ? null : Number(r.dealer_discount_pct),
             );
           }
+        }
+
+        // Snapshot appliance model_number onto line_items.model_number,
+        // keyed by the appliance:<id> calc_reference used below.
+        for (const r of rows) {
+          const id = r.id as string;
+          const mn = (r.model_number as string | null) ?? null;
+          modelNumberByRef.set(`appliance:${id}`, mn);
         }
 
         const items = rows.map((r) => ({
@@ -909,6 +920,7 @@ function ReviewStep() {
           computed_margin_pct: line.marginPct,
           calc_reference: line.calcReference,
           material_id: idByName[line.materialName] ?? null,
+          model_number: modelNumberByRef.get(line.calcReference) ?? null,
         };
         // Default show_price/show_cost stay FALSE for all lines (DB default);
         // Josh toggles per-line visibility manually.

@@ -44,6 +44,7 @@ type LineItem = {
   show_cost: boolean | null;
   calc_reference: string | null;
   line_source: string | null;
+  model_number: string | null;
 };
 
 const ALLOWANCE_FINISH_REFS = new Set([
@@ -193,7 +194,7 @@ function ViewEstimate() {
           const liRes = await supabase
             .from("line_items")
             .select(
-              "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost, calc_reference, line_source",
+              "id, section, sort_order, description, display_label, quantity, unit, unit_cost, margin_pct, line_total, show_price, show_cost, calc_reference, line_source, model_number",
             )
             .eq("job_id", jobId)
             .order("section")
@@ -372,6 +373,7 @@ function ViewEstimate() {
           show_cost: l.show_cost,
           calc_reference: l.calc_reference,
           line_source: l.line_source,
+          model_number: l.model_number,
         }));
         const activeVendors = VENDOR_ORDER.filter((v) =>
           vendorHasLines(v, pdfLines, appliances),
@@ -445,6 +447,9 @@ function ViewEstimate() {
                       <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
                         Description
                       </th>
+                      <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Model #
+                      </th>
                       <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
                         Qty / Unit
                       </th>
@@ -477,6 +482,9 @@ function ViewEstimate() {
                       return (
                         <tr key={r.id} className="border-t border-[var(--brand-border)]">
                           <td className="px-4 py-2.5 text-[#111]">{(r.display_label && r.display_label.trim()) || r.description || "—"}</td>
+                          <td className="px-4 py-2.5 text-[#111] tabular-nums">
+                            {r.model_number && r.model_number.trim() ? r.model_number : ""}
+                          </td>
                           <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
                             {qtyText == null ? dash : qtyText}
                           </td>
@@ -509,7 +517,7 @@ function ViewEstimate() {
                       return (
                         <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)]">
                           <td
-                            colSpan={2}
+                            colSpan={3}
                             className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[#111]"
                           >
                             Subtotal
@@ -554,6 +562,7 @@ function ViewEstimate() {
                         </span>
                       </td>
                       <td className="px-4 py-5" />
+                      <td className="px-4 py-5" />
                       <td className="px-4 py-5 text-right tabular-nums font-bold text-[#111]">
                         {usd.format(grandCost)}
                       </td>
@@ -597,10 +606,14 @@ function CustomerView({
             {rows.map((r) => {
               const label =
                 (r.display_label && r.display_label.trim()) || r.description || "—";
+              const model = r.model_number && r.model_number.trim() ? r.model_number : null;
               if (isAllowanceLine(r)) {
                 return (
-                  <li key={r.id} className="flex items-center justify-between px-5 py-3 text-[13px] text-[#111]">
+                  <li key={r.id} className="flex items-center justify-between gap-4 px-5 py-3 text-[13px] text-[#111]">
                     <span>{allowanceBasisText(r)}</span>
+                    {model && (
+                      <span className="tabular-nums text-[var(--brand-muted)]">{model}</span>
+                    )}
                   </li>
                 );
               }
@@ -610,7 +623,10 @@ function CustomerView({
                   key={r.id}
                   className="flex items-center justify-between gap-4 px-5 py-3 text-[13px] text-[#111]"
                 >
-                  <span>{label}</span>
+                  <span className="flex-1">{label}</span>
+                  {model && (
+                    <span className="tabular-nums text-[var(--brand-muted)]">{model}</span>
+                  )}
                   {amt != null && (
                     <span className="tabular-nums font-semibold">{usd.format(amt)}</span>
                   )}

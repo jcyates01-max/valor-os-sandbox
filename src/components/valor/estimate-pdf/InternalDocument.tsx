@@ -18,6 +18,7 @@ export type PdfLine = {
   show_cost: boolean | null;
   calc_reference: string | null;
   line_source?: string | null;
+  model_number?: string | null;
 };
 
 
@@ -55,6 +56,7 @@ const styles = StyleSheet.create({
   cell: { fontSize: 9 },
   right: { textAlign: "right" },
   colDesc: { flex: 3 },
+  colModel: { flex: 1.4 },
   colQty: { flex: 1.2 },
   colUC: { flex: 1.2 },
   colMk: { flex: 1 },
@@ -156,6 +158,7 @@ export function InternalDocument({
               <Text style={styles.sectionTitle}>{sectionLabel(section)}</Text>
               <View style={styles.tableHeader}>
                 <Text style={[styles.th, styles.colDesc]}>Description</Text>
+                <Text style={[styles.th, styles.colModel]}>Model #</Text>
                 <Text style={[styles.th, styles.colQty, styles.right]}>Qty / Unit</Text>
                 <Text style={[styles.th, styles.colUC, styles.right]}>Unit cost</Text>
                 <Text style={[styles.th, styles.colMk, styles.right]}>Markup %</Text>
@@ -165,6 +168,7 @@ export function InternalDocument({
               {rows.map((r) => {
                 const label =
                   (r.display_label && r.display_label.trim()) || r.description || DASH;
+                const model = r.model_number && r.model_number.trim() ? r.model_number : "";
                 const qtyText =
                   r.quantity == null
                     ? DASH
@@ -177,6 +181,7 @@ export function InternalDocument({
                 return (
                   <View key={r.id} style={styles.row}>
                     <Text style={[styles.cell, styles.colDesc]}>{label}</Text>
+                    <Text style={[styles.cell, styles.colModel]}>{model}</Text>
                     <Text style={[styles.cell, styles.colQty, styles.right]}>{qtyText}</Text>
                     <Text style={[styles.cell, styles.colUC, styles.right]}>
                       {r.unit_cost == null ? DASH : usd.format(Number(r.unit_cost))}
@@ -195,6 +200,7 @@ export function InternalDocument({
               })}
               <View style={styles.subtotalRow}>
                 <Text style={[styles.subLabel, styles.colDesc]}> </Text>
+                <Text style={[styles.subLabel, styles.colModel]}> </Text>
                 <Text style={[styles.subLabel, styles.colQty]}>Subtotal</Text>
                 <Text style={[styles.th, styles.colUC, styles.right]}>{usd.format(sectionCost)}</Text>
                 <Text style={[styles.th, styles.colMk, styles.right]}> </Text>
