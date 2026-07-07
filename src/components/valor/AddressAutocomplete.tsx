@@ -40,7 +40,8 @@ export function AddressAutocomplete({ id, value, onChange, onSelect, className }
           `/api/address-autocomplete?text=${encodeURIComponent(text)}`,
         );
         if (!response.ok) throw new Error("Address autocomplete unavailable");
-        const results = (await response.json()) as AddressSuggestion[];
+        const body = await response.json();
+        const results = Array.isArray(body) ? (body as AddressSuggestion[]) : [];
         setSuggestions(results);
         setOpen(results.length > 0);
         setActive(-1);
