@@ -4,19 +4,14 @@ import { PdfBrandHeader, BRAND_HEADER_HEIGHT } from "./PdfBrandHeader";
 import type { PdfCustomer, PdfLine } from "./InternalDocument";
 import {
   filterForVendor,
-  gasTypeFor,
+  gasTypeSummary,
   graniteDimensionSummary,
+  vendorLineLabel,
   VENDOR_LABELS,
   type AppliancesById,
   type VendorKey,
 } from "./vendorFilters";
 
-const usd = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 const DASH = "—";
 
 const styles = StyleSheet.create({
