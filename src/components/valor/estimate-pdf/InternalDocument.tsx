@@ -56,6 +56,7 @@ const styles = StyleSheet.create({
   cell: { fontSize: 9 },
   right: { textAlign: "right" },
   colDesc: { flex: 3 },
+  colModel: { flex: 1.4 },
   colQty: { flex: 1.2 },
   colUC: { flex: 1.2 },
   colMk: { flex: 1 },
