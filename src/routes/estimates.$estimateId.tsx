@@ -562,6 +562,7 @@ function ViewEstimate() {
                         </span>
                       </td>
                       <td className="px-4 py-5" />
+                      <td className="px-4 py-5" />
                       <td className="px-4 py-5 text-right tabular-nums font-bold text-[#111]">
                         {usd.format(grandCost)}
                       </td>
