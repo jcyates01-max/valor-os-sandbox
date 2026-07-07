@@ -18,6 +18,7 @@ export type PdfLine = {
   show_cost: boolean | null;
   calc_reference: string | null;
   line_source?: string | null;
+  model_number?: string | null;
 };
 
 
