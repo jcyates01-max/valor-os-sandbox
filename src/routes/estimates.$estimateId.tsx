@@ -373,6 +373,7 @@ function ViewEstimate() {
           show_cost: l.show_cost,
           calc_reference: l.calc_reference,
           line_source: l.line_source,
+          model_number: l.model_number,
         }));
         const activeVendors = VENDOR_ORDER.filter((v) =>
           vendorHasLines(v, pdfLines, appliances),
