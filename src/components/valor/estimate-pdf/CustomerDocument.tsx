@@ -81,6 +81,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 11, fontFamily: "Plus Jakarta Sans", fontWeight: 700, marginTop: 12, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.6 },
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#ddd", paddingVertical: 4, paddingHorizontal: 4 },
   descCell: { flex: 3, fontSize: 10 },
+  modelCell: { flex: 1.4, fontSize: 10, color: "#555" },
   amtCell: { flex: 1.2, fontSize: 10, textAlign: "right" },
   totalsBox: { marginTop: 20, borderTopWidth: 1, borderTopColor: "#111", paddingTop: 10, flexDirection: "row", justifyContent: "space-between" },
   totalLabel: { fontSize: 14, fontFamily: "DM Sans", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.6 },
