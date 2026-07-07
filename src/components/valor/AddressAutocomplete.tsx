@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  addressAutocomplete,
-  type AddressSuggestion,
-} from "@/lib/address-autocomplete.functions";
+
+export type AddressSuggestion = {
+  formatted: string;
+  address_line1: string;
+  city: string;
+  state: string;
+  postal_code: string;
+};
 
 type Props = {
   id: string;
@@ -32,7 +36,11 @@ export function AddressAutocomplete({ id, value, onChange, onSelect, className }
     }
     const t = setTimeout(async () => {
       try {
-        const results = await addressAutocomplete({ data: { text } });
+        const response = await fetch(
+          `/api/address-autocomplete?text=${encodeURIComponent(text)}`,
+        );
+        if (!response.ok) throw new Error("Address autocomplete unavailable");
+        const results = (await response.json()) as AddressSuggestion[];
         setSuggestions(results);
         setOpen(results.length > 0);
         setActive(-1);
