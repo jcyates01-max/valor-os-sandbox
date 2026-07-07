@@ -30,24 +30,47 @@ function suggestName(
   const now = new Date();
   const month = MONTHS[now.getMonth()];
   const year = now.getFullYear();
-  if (jobType === "Other") {
-    return `${customerName} Project ${month} ${year}`;
-  }
-  const label = JOB_TYPE_LABEL[jobType ?? ""] ?? jobType ?? "";
-  return `${customerName} ${label} Project ${month} ${year}`;
+  const label =
+    jobType === "Other"
+      ? "Project"
+      : JOB_TYPE_LABEL[jobType ?? ""] ?? jobType ?? "Project";
+  return `${customerName} | ${label} | ${month} ${year}`;
+}
+
+// Parse a name in the new "{Customer} | {Type}[ V{n}] | {Month Year}" format.
+// Returns null when the name doesn't match, so we can fall back to legacy
+// end-of-string " V{n}" behavior for older names.
+function parsePipeName(name: string): { left: string; mid: string; right: string } | null {
+  const parts = name.split(" | ");
+  if (parts.length !== 3) return null;
+  return { left: parts[0], mid: parts[1], right: parts[2] };
+}
+
+function stripMidVersion(mid: string): string {
+  return mid.replace(/\s+V\d+$/, "");
 }
 
 async function uniqueName(base: string, currentEstimateId: string | null): Promise<string> {
   if (!base) return base;
-  // Strip trailing " V{n}" or " ({n})" so re-duplicating never produces
-  // "Name V2 V2" or "Name (2) V2".
-  const stripped = base.replace(/\s+(?:V\d+|\(\d+\))$/, "");
-  const root = stripped || base;
+
+  const parsed = parsePipeName(base);
+  const buildCandidate = (n: number): string => {
+    if (parsed) {
+      const midRoot = stripMidVersion(parsed.mid);
+      const midWithV = n <= 1 ? midRoot : `${midRoot} V${n}`;
+      return `${parsed.left} | ${midWithV} | ${parsed.right}`;
+    }
+    // Legacy fallback: keep old trailing " V{n}" behavior for non-pipe names.
+    const stripped = base.replace(/\s+(?:V\d+|\(\d+\))$/, "");
+    return n <= 1 ? stripped : `${stripped} V${n}`;
+  };
+
+  const root = buildCandidate(1);
   const { data } = await supabase.from("estimates").select("id, name").eq("name", root).limit(1);
   const conflict = (data ?? []).find((r) => r.id !== currentEstimateId);
   if (!conflict) return root;
   for (let i = 2; i < 100; i++) {
-    const candidate = `${root} V${i}`;
+    const candidate = buildCandidate(i);
     const { data: d2 } = await supabase
       .from("estimates")
       .select("id, name")
