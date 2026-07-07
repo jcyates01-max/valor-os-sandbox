@@ -675,7 +675,7 @@ function ReviewStep() {
       {
         const { data: aRows, error: aErr } = await supabase
           .from("job_appliances")
-          .select("id, item_name, brand, retail_price_map, quantity, dealer_discount_pct")
+          .select("id, item_name, brand, model_number, retail_price_map, quantity, dealer_discount_pct")
           .eq("job_id", jid);
         if (aErr) throw new Error("job_appliances read failed: " + aErr.message);
         const rows = (aRows ?? []) as Array<Record<string, unknown>>;
@@ -701,6 +701,14 @@ function ReviewStep() {
               r.dealer_discount_pct == null ? null : Number(r.dealer_discount_pct),
             );
           }
+        }
+
+        // Snapshot appliance model_number onto line_items.model_number,
+        // keyed by the appliance:<id> calc_reference used below.
+        for (const r of rows) {
+          const id = r.id as string;
+          const mn = (r.model_number as string | null) ?? null;
+          modelNumberByRef.set(`appliance:${id}`, mn);
         }
 
         const items = rows.map((r) => ({
