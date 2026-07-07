@@ -29,7 +29,6 @@ export const Route = createFileRoute("/api/address-autocomplete")({
         if (text.length < 3) return Response.json([] satisfies AddressSuggestion[]);
 
         const apiKey = process.env.GEOAPIFY_API_KEY;
-        console.info("[address-autocomplete] key configured:", Boolean(apiKey));
         if (!apiKey) return Response.json([] satisfies AddressSuggestion[]);
 
         const geoapifyUrl = new URL("https://api.geoapify.com/v1/geocode/autocomplete");
@@ -41,10 +40,8 @@ export const Route = createFileRoute("/api/address-autocomplete")({
 
         try {
           const response = await fetch(geoapifyUrl);
-          console.info("[address-autocomplete] provider status:", response.status);
           if (!response.ok) return Response.json([] satisfies AddressSuggestion[]);
           const body = (await response.json()) as { results?: GeoapifyProps[] };
-          console.info("[address-autocomplete] provider results:", body.results?.length ?? 0);
           const suggestions = (body.results ?? []).map((result) => {
             const addressLine1 =
               [result.housenumber, result.street].filter(Boolean).join(" ").trim() ||
