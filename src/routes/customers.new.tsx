@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionButton, ActionLink } from "@/components/valor/ActionButton";
+import { AddressAutocomplete } from "@/components/valor/AddressAutocomplete";
 
 export const Route = createFileRoute("/customers/new")({
   head: () => ({ meta: [{ title: "New Customer — Valor Estimator" }] }),
@@ -107,7 +108,21 @@ function NewCustomer() {
         </div>
 
         <Field label="Address line 1" id="a1">
-          <input id="a1" value={form.address_line1} onChange={(e) => set("address_line1", e.target.value)} className={inputCls} />
+          <AddressAutocomplete
+            id="a1"
+            value={form.address_line1}
+            onChange={(v) => set("address_line1", v)}
+            onSelect={(s) =>
+              setForm((f) => ({
+                ...f,
+                address_line1: s.address_line1 || f.address_line1,
+                city: s.city || f.city,
+                state: s.state || f.state,
+                postal_code: s.postal_code || f.postal_code,
+              }))
+            }
+            className={inputCls}
+          />
         </Field>
         <Field label="Address line 2" id="a2">
           <input id="a2" value={form.address_line2} onChange={(e) => set("address_line2", e.target.value)} className={inputCls} />
