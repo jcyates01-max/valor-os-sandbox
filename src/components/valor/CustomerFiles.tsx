@@ -55,12 +55,16 @@ function getExtension(name: string): string {
   return idx >= 0 ? name.slice(idx).toLowerCase() : "";
 }
 
-function FileThumbnail({ file }: { file: FileRow }) {
+function getIsImage(file: FileRow): boolean {
+  const ext = file.file_name ? getExtension(file.file_name) : "";
+  return IMAGE_EXTENSIONS.includes(ext);
+}
+
+function FileThumbnail({ file, onClick }: { file: FileRow; onClick?: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
 
-  const ext = file.file_name ? getExtension(file.file_name) : "";
-  const isImage = IMAGE_EXTENSIONS.includes(ext);
+  const isImage = getIsImage(file);
 
   useEffect(() => {
     if (!isImage) return;
@@ -77,20 +81,31 @@ function FileThumbnail({ file }: { file: FileRow }) {
     };
   }, [file.storage_path, isImage]);
 
-  if (!isImage || broken) {
-    return <File className="h-8 w-8 text-muted-foreground" />;
+  const thumb = (() => {
+    if (!isImage || broken) {
+      return <File className="h-8 w-8 text-muted-foreground" />;
+    }
+    if (!url) {
+      return <div className="h-8 w-8 rounded bg-muted" />;
+    }
+    return (
+      <img
+        src={url}
+        alt={file.file_name ?? "File"}
+        className="h-8 w-8 rounded object-cover"
+        onError={() => setBroken(true)}
+      />
+    );
+  })();
+
+  if (onClick && isImage) {
+    return (
+      <button type="button" onClick={onClick} className="cursor-pointer">
+        {thumb}
+      </button>
+    );
   }
-  if (!url) {
-    return <div className="h-8 w-8 rounded bg-muted" />;
-  }
-  return (
-    <img
-      src={url}
-      alt={file.file_name ?? "File"}
-      className="h-8 w-8 rounded object-cover"
-      onError={() => setBroken(true)}
-    />
-  );
+  return thumb;
 }
 
 export function CustomerFiles({
