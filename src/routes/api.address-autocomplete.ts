@@ -30,6 +30,7 @@ export const Route = createFileRoute("/api/address-autocomplete")({
         if (text.length < 3) return Response.json([] satisfies AddressSuggestion[]);
 
         const apiKey = process.env.GEOAPIFY_API_KEY;
+        console.log(`[api/address-autocomplete] GEOAPIFY_API_KEY defined: ${Boolean(apiKey)}`);
         if (!apiKey) return Response.json([] satisfies AddressSuggestion[]);
 
         const geoapifyUrl = new URL("https://api.geoapify.com/v1/geocode/autocomplete");
