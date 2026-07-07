@@ -136,10 +136,12 @@ export function CustomerDocument({
             {rows.map((r) => {
               const label =
                 (r.display_label && r.display_label.trim()) || r.description || "—";
+              const model = r.model_number && r.model_number.trim() ? r.model_number : "";
               if (isAllowance(r)) {
                 return (
                   <View key={r.id} style={styles.row}>
                     <Text style={styles.descCell}>{allowanceBasisText(r)}</Text>
+                    <Text style={styles.modelCell}>{model}</Text>
                     <Text style={styles.amtCell}> </Text>
                   </View>
                 );
@@ -148,6 +150,7 @@ export function CustomerDocument({
               return (
                 <View key={r.id} style={styles.row}>
                   <Text style={styles.descCell}>{label}</Text>
+                  <Text style={styles.modelCell}>{model}</Text>
                   <Text style={styles.amtCell}>{amt == null ? " " : usd.format(amt)}</Text>
                 </View>
               );
