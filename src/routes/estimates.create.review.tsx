@@ -920,6 +920,7 @@ function ReviewStep() {
           computed_margin_pct: line.marginPct,
           calc_reference: line.calcReference,
           material_id: idByName[line.materialName] ?? null,
+          model_number: modelNumberByRef.get(line.calcReference) ?? null,
         };
         // Default show_price/show_cost stay FALSE for all lines (DB default);
         // Josh toggles per-line visibility manually.
