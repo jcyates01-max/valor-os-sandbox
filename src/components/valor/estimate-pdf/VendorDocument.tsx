@@ -105,12 +105,6 @@ export function VendorDocument({
   date: Date;
 }) {
   const rows = filterForVendor(vendor, lines, appliances);
-  let subtotal = 0;
-  for (const r of rows) {
-    if (r.quantity != null && r.unit_cost != null) {
-      subtotal += Number(r.quantity) * Number(r.unit_cost);
-    }
-  }
 
   const cityLine = customer
     ? [customer.city, [customer.state, customer.postal_code].filter(Boolean).join(" ")]
@@ -119,6 +113,7 @@ export function VendorDocument({
     : "";
 
   const dims = vendor === "granite" ? graniteDimensionSummary(rows) : null;
+  const gasKind = vendor === "gas" ? gasTypeSummary(appliances) : null;
 
   return (
     <Document>
