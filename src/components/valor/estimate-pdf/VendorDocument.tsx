@@ -4,19 +4,14 @@ import { PdfBrandHeader, BRAND_HEADER_HEIGHT } from "./PdfBrandHeader";
 import type { PdfCustomer, PdfLine } from "./InternalDocument";
 import {
   filterForVendor,
-  gasTypeFor,
+  gasTypeSummary,
   graniteDimensionSummary,
+  vendorLineLabel,
   VENDOR_LABELS,
   type AppliancesById,
   type VendorKey,
 } from "./vendorFilters";
 
-const usd = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 const DASH = "—";
 
 const styles = StyleSheet.create({
@@ -110,12 +105,6 @@ export function VendorDocument({
   date: Date;
 }) {
   const rows = filterForVendor(vendor, lines, appliances);
-  let subtotal = 0;
-  for (const r of rows) {
-    if (r.quantity != null && r.unit_cost != null) {
-      subtotal += Number(r.quantity) * Number(r.unit_cost);
-    }
-  }
 
   const cityLine = customer
     ? [customer.city, [customer.state, customer.postal_code].filter(Boolean).join(" ")]
@@ -124,6 +113,7 @@ export function VendorDocument({
     : "";
 
   const dims = vendor === "granite" ? graniteDimensionSummary(rows) : null;
+  const gasKind = vendor === "gas" ? gasTypeSummary(appliances) : null;
 
   return (
     <Document>
@@ -165,44 +155,32 @@ export function VendorDocument({
           </View>
         )}
 
+        {gasKind && (
+          <View style={styles.callout}>
+            <Text style={styles.calloutTitle}>Gas Type</Text>
+            <View style={{ marginTop: 4 }}>
+              <Text>{gasKind}</Text>
+            </View>
+          </View>
+        )}
+
         <View style={styles.tableHeader}>
           <Text style={[styles.th, styles.colDesc]}>Description</Text>
           <Text style={[styles.th, styles.colQty, styles.right]}>Qty / Unit</Text>
-          <Text style={[styles.th, styles.colUC, styles.right]}>Unit cost</Text>
-          <Text style={[styles.th, styles.colEC, styles.right]}>Extended cost</Text>
         </View>
         {rows.map((r) => {
-          const base =
-            (r.display_label && r.display_label.trim()) || r.description || DASH;
-          const gt = vendor === "gas" ? gasTypeFor(r, appliances) : null;
-          const label = gt ? `${base} — ${gt}` : base;
+          const label = vendorLineLabel(r, vendor);
           const qtyText =
             r.quantity == null
               ? DASH
               : `${Number(r.quantity)}${r.unit ? ` ${r.unit}` : ""}`;
-          const ext =
-            r.quantity != null && r.unit_cost != null
-              ? Number(r.quantity) * Number(r.unit_cost)
-              : null;
           return (
             <View key={r.id} style={styles.row}>
               <Text style={[styles.cell, styles.colDesc]}>{label}</Text>
               <Text style={[styles.cell, styles.colQty, styles.right]}>{qtyText}</Text>
-              <Text style={[styles.cell, styles.colUC, styles.right]}>
-                {r.unit_cost == null ? DASH : usd.format(Number(r.unit_cost))}
-              </Text>
-              <Text style={[styles.cell, styles.colEC, styles.right]}>
-                {ext == null ? DASH : usd.format(ext)}
-              </Text>
             </View>
           );
         })}
-        <View style={styles.subtotalRow}>
-          <Text style={[styles.subLabel, styles.colDesc]}> </Text>
-          <Text style={[styles.subLabel, styles.colQty]}> </Text>
-          <Text style={[styles.subLabel, styles.colUC]}>Subtotal</Text>
-          <Text style={[styles.th, styles.colEC, styles.right]}>{usd.format(subtotal)}</Text>
-        </View>
 
         {vendorNote && vendorNote.trim().length > 0 && (
           <View style={styles.noteBox}>

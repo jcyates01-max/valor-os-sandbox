@@ -52,14 +52,11 @@ export function isElectricLine(l: PdfLine): boolean {
   if (isManual(l) && l.section && ELECTRIC_MANUAL_SECTIONS.has(l.section)) return true;
   return false;
 }
-export function isGasLine(l: PdfLine, appliances: AppliancesById): boolean {
+export function isGasLine(l: PdfLine, _appliances: AppliancesById): boolean {
+  // Vendor sheets are SCOPE only — the Gas sheet is the gas trade line itself.
+  // Appliances (grill etc.) are NEVER on any vendor sheet.
   const r = ref(l);
   if (r === "trade:gas") return true;
-  if (r.startsWith("appliance:")) {
-    const id = r.slice("appliance:".length);
-    const a = appliances.get(id);
-    if (a && a.gas_type) return true;
-  }
   if (isManual(l) && l.section && GAS_MANUAL_SECTIONS.has(l.section)) return true;
   return false;
 }
@@ -102,6 +99,18 @@ export function gasTypeFor(l: PdfLine, appliances: AppliancesById): string | nul
   return appliances.get(id)?.gas_type ?? null;
 }
 
+/** Distinct gas types across appliances (e.g. "LP", "NG"), for the Gas
+ *  vendor sheet header. Returns null if none. */
+export function gasTypeSummary(appliances: AppliancesById): string | null {
+  const set = new Set<string>();
+  for (const a of appliances.values()) {
+    const t = (a.gas_type ?? "").trim();
+    if (t) set.add(t);
+  }
+  if (set.size === 0) return null;
+  return Array.from(set).join(" / ");
+}
+
 /** Granite dimension summary derived from vendor lines (SF totals per bucket). */
 export function graniteDimensionSummary(lines: PdfLine[]): {
   tops: number;
@@ -120,4 +129,25 @@ export function graniteDimensionSummary(lines: PdfLine[]): {
     else if (l.section === "countertop") tops += qty;
   }
   return { tops, riser, backsplash };
+}
+
+/** Strip a trailing " - $NNN(.NN)" / " – $NNN" / " $NNN" price suffix that
+ *  tier option labels carry (e.g. "Single Unit - $300" → "Single Unit"). */
+function stripPriceSuffix(s: string): string {
+  return s
+    .replace(/\s*[-–—]\s*\$?\s*\d[\d,]*(?:\.\d+)?\s*$/, "")
+    .replace(/\s*\$\s*\d[\d,]*(?:\.\d+)?\s*$/, "")
+    .trim();
+}
+
+/** Display label for a line on a vendor sheet: no dollar amounts, and for
+ *  tiered trade selections prefixed as "{Vendor} - {option}". */
+export function vendorLineLabel(l: PdfLine, vendor: VendorKey): string {
+  const raw = ((l.display_label && l.display_label.trim()) || l.description || "").trim();
+  const clean = stripPriceSuffix(raw) || raw || "—";
+  const r = ref(l);
+  if (r === `trade:${vendor}`) {
+    return `${VENDOR_LABELS[vendor]} - ${clean}`;
+  }
+  return clean;
 }
