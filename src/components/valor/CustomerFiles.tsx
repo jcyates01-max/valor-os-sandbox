@@ -281,7 +281,10 @@ export function CustomerFiles({
               key={f.id}
               className="flex items-center gap-3 py-2"
             >
-              <FileThumbnail file={f} />
+              <FileThumbnail
+                file={f}
+                onClick={getIsImage(f) ? () => setPreviewFile(f) : undefined}
+              />
               <span className="flex-1 truncate text-sm text-foreground">
                 {f.file_name ?? f.storage_path.split("/").pop()}
               </span>
