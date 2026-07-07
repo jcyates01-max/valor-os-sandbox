@@ -44,8 +44,9 @@ export const Route = createFileRoute("/api/address-autocomplete")({
           const body = (await response.json()) as { results?: GeoapifyProps[] };
           const suggestions = (body.results ?? []).map((result) => {
             const addressLine1 =
-              result.address_line1 ??
-              [result.housenumber, result.street].filter(Boolean).join(" ").trim();
+              [result.housenumber, result.street].filter(Boolean).join(" ").trim() ||
+              result.address_line1 ||
+              "";
 
             return {
               formatted: result.formatted ?? addressLine1,
