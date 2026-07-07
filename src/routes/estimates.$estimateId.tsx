@@ -447,6 +447,9 @@ function ViewEstimate() {
                       <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
                         Description
                       </th>
+                      <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
+                        Model #
+                      </th>
                       <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">
                         Qty / Unit
                       </th>
@@ -479,6 +482,9 @@ function ViewEstimate() {
                       return (
                         <tr key={r.id} className="border-t border-[var(--brand-border)]">
                           <td className="px-4 py-2.5 text-[#111]">{(r.display_label && r.display_label.trim()) || r.description || "—"}</td>
+                          <td className="px-4 py-2.5 text-[#111] tabular-nums">
+                            {r.model_number && r.model_number.trim() ? r.model_number : ""}
+                          </td>
                           <td className="px-4 py-2.5 text-right tabular-nums text-[#111]">
                             {qtyText == null ? dash : qtyText}
                           </td>
