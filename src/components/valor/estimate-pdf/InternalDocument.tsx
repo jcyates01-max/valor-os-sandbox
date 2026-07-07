@@ -1,6 +1,7 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import "./pdfFonts";
 import { PdfBrandHeader, BRAND_HEADER_HEIGHT } from "./PdfBrandHeader";
+import { sortSections } from "@/lib/section-order";
 
 export type PdfLine = {
   id: string;
