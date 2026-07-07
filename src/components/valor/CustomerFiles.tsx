@@ -345,6 +345,38 @@ export function CustomerFiles({
         </ul>
       )}
 
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setPreviewFile(null);
+              setPreviewUrl(null);
+            }
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setPreviewFile(null);
+              setPreviewUrl(null);
+            }}
+            className="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white hover:bg-black/70"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {previewLoading || !previewUrl ? (
+            <div className="h-12 w-12 animate-spin rounded-full border-4 border-white/30 border-t-white" />
+          ) : (
+            <img
+              src={previewUrl}
+              alt={previewFile.file_name ?? "Preview"}
+              className="max-h-full max-w-full rounded object-contain"
+            />
+          )}
+        </div>
+      )}
+
       <AlertDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => {
