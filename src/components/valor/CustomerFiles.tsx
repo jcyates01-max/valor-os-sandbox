@@ -124,6 +124,9 @@ export function CustomerFiles({
   const [uploading, setUploading] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<FileRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [previewFile, setPreviewFile] = useState<FileRow | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const isEstimates = active === ESTIMATES_TAB;
 
