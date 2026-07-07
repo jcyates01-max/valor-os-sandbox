@@ -8,9 +8,10 @@ import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton
 import { EstimatePdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
 import {
   filterForVendor,
-  gasTypeFor,
+  gasTypeSummary,
   graniteDimensionSummary,
   vendorHasLines,
+  vendorLineLabel,
   VENDOR_LABELS,
   type AppliancesById,
   type VendorKey,
