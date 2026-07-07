@@ -606,10 +606,14 @@ function CustomerView({
             {rows.map((r) => {
               const label =
                 (r.display_label && r.display_label.trim()) || r.description || "—";
+              const model = r.model_number && r.model_number.trim() ? r.model_number : null;
               if (isAllowanceLine(r)) {
                 return (
-                  <li key={r.id} className="flex items-center justify-between px-5 py-3 text-[13px] text-[#111]">
+                  <li key={r.id} className="flex items-center justify-between gap-4 px-5 py-3 text-[13px] text-[#111]">
                     <span>{allowanceBasisText(r)}</span>
+                    {model && (
+                      <span className="tabular-nums text-[var(--brand-muted)]">{model}</span>
+                    )}
                   </li>
                 );
               }
@@ -619,7 +623,10 @@ function CustomerView({
                   key={r.id}
                   className="flex items-center justify-between gap-4 px-5 py-3 text-[13px] text-[#111]"
                 >
-                  <span>{label}</span>
+                  <span className="flex-1">{label}</span>
+                  {model && (
+                    <span className="tabular-nums text-[var(--brand-muted)]">{model}</span>
+                  )}
                   {amt != null && (
                     <span className="tabular-nums font-semibold">{usd.format(amt)}</span>
                   )}
