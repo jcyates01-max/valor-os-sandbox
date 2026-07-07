@@ -517,7 +517,7 @@ function ViewEstimate() {
                       return (
                         <tr className="border-t border-[var(--brand-border)] bg-[var(--brand-bg,#f7f8f8)]">
                           <td
-                            colSpan={2}
+                            colSpan={3}
                             className="px-4 py-2.5 text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] text-[#111]"
                           >
                             Subtotal
