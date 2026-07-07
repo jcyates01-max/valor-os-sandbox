@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Download, File, Trash2, Upload } from "lucide-react";
+import { Download, File, Trash2, Upload, X } from "lucide-react";
 import {
   deleteCustomerFile,
   getCustomerFileUrl,
@@ -55,12 +55,16 @@ function getExtension(name: string): string {
   return idx >= 0 ? name.slice(idx).toLowerCase() : "";
 }
 
-function FileThumbnail({ file }: { file: FileRow }) {
+function getIsImage(file: FileRow): boolean {
+  const ext = file.file_name ? getExtension(file.file_name) : "";
+  return IMAGE_EXTENSIONS.includes(ext);
+}
+
+function FileThumbnail({ file, onClick }: { file: FileRow; onClick?: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
 
-  const ext = file.file_name ? getExtension(file.file_name) : "";
-  const isImage = IMAGE_EXTENSIONS.includes(ext);
+  const isImage = getIsImage(file);
 
   useEffect(() => {
     if (!isImage) return;
@@ -77,20 +81,31 @@ function FileThumbnail({ file }: { file: FileRow }) {
     };
   }, [file.storage_path, isImage]);
 
-  if (!isImage || broken) {
-    return <File className="h-8 w-8 text-muted-foreground" />;
+  const thumb = (() => {
+    if (!isImage || broken) {
+      return <File className="h-8 w-8 text-muted-foreground" />;
+    }
+    if (!url) {
+      return <div className="h-8 w-8 rounded bg-muted" />;
+    }
+    return (
+      <img
+        src={url}
+        alt={file.file_name ?? "File"}
+        className="h-8 w-8 rounded object-cover"
+        onError={() => setBroken(true)}
+      />
+    );
+  })();
+
+  if (onClick && isImage) {
+    return (
+      <button type="button" onClick={onClick} className="cursor-pointer">
+        {thumb}
+      </button>
+    );
   }
-  if (!url) {
-    return <div className="h-8 w-8 rounded bg-muted" />;
-  }
-  return (
-    <img
-      src={url}
-      alt={file.file_name ?? "File"}
-      className="h-8 w-8 rounded object-cover"
-      onError={() => setBroken(true)}
-    />
-  );
+  return thumb;
 }
 
 export function CustomerFiles({
@@ -109,6 +124,9 @@ export function CustomerFiles({
   const [uploading, setUploading] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<FileRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [previewFile, setPreviewFile] = useState<FileRow | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const isEstimates = active === ESTIMATES_TAB;
 
@@ -132,6 +150,40 @@ export function CustomerFiles({
   useEffect(() => {
     setWarning(null);
   }, [active]);
+
+  useEffect(() => {
+    if (!previewFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    let cancelled = false;
+    setPreviewLoading(true);
+    getCustomerFileUrl(previewFile.storage_path)
+      .then((url) => {
+        if (!cancelled) setPreviewUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setPreviewUrl(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewFile]);
+
+  useEffect(() => {
+    if (!previewFile) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setPreviewFile(null);
+        setPreviewUrl(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewFile]);
 
   async function handleFileChosen(ev: React.ChangeEvent<HTMLInputElement>) {
     const file = ev.target.files?.[0];
@@ -263,7 +315,10 @@ export function CustomerFiles({
               key={f.id}
               className="flex items-center gap-3 py-2"
             >
-              <FileThumbnail file={f} />
+              <FileThumbnail
+                file={f}
+                onClick={getIsImage(f) ? () => setPreviewFile(f) : undefined}
+              />
               <span className="flex-1 truncate text-sm text-foreground">
                 {f.file_name ?? f.storage_path.split("/").pop()}
               </span>
@@ -288,6 +343,38 @@ export function CustomerFiles({
             </li>
           ))}
         </ul>
+      )}
+
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setPreviewFile(null);
+              setPreviewUrl(null);
+            }
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setPreviewFile(null);
+              setPreviewUrl(null);
+            }}
+            className="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white hover:bg-black/70"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {previewLoading || !previewUrl ? (
+            <div className="h-12 w-12 animate-spin rounded-full border-4 border-white/30 border-t-white" />
+          ) : (
+            <img
+              src={previewUrl}
+              alt={previewFile.file_name ?? "Preview"}
+              className="max-h-full max-w-full rounded object-contain"
+            />
+          )}
+        </div>
       )}
 
       <AlertDialog
