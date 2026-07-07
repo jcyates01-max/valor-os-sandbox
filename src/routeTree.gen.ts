@@ -17,6 +17,7 @@ import { Route as EstimatesCreateRouteImport } from './routes/estimates.create'
 import { Route as EstimatesEstimateIdRouteImport } from './routes/estimates.$estimateId'
 import { Route as CustomersNewRouteImport } from './routes/customers.new'
 import { Route as CustomersCustomerIdRouteImport } from './routes/customers.$customerId'
+import { Route as ApiAddressAutocompleteRouteImport } from './routes/api.address-autocomplete'
 import { Route as EstimatesCreateIndexRouteImport } from './routes/estimates.create.index'
 import { Route as CustomersCustomerIdIndexRouteImport } from './routes/customers.$customerId.index'
 import { Route as EstimatesCreateSetupRouteImport } from './routes/estimates.create.setup'
@@ -65,6 +66,11 @@ const CustomersCustomerIdRoute = CustomersCustomerIdRouteImport.update({
   path: '/customers/$customerId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAddressAutocompleteRoute = ApiAddressAutocompleteRouteImport.update({
+  id: '/api/address-autocomplete',
+  path: '/api/address-autocomplete',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EstimatesCreateIndexRoute = EstimatesCreateIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -106,6 +112,7 @@ const CustomersCustomerIdEditRoute = CustomersCustomerIdEditRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/takeoff-test': typeof TakeoffTestRoute
+  '/api/address-autocomplete': typeof ApiAddressAutocompleteRoute
   '/customers/$customerId': typeof CustomersCustomerIdRouteWithChildren
   '/customers/new': typeof CustomersNewRoute
   '/estimates/$estimateId': typeof EstimatesEstimateIdRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/takeoff-test': typeof TakeoffTestRoute
+  '/api/address-autocomplete': typeof ApiAddressAutocompleteRoute
   '/customers/new': typeof CustomersNewRoute
   '/estimates/$estimateId': typeof EstimatesEstimateIdRoute
   '/estimates/new': typeof EstimatesNewRoute
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/takeoff-test': typeof TakeoffTestRoute
+  '/api/address-autocomplete': typeof ApiAddressAutocompleteRoute
   '/customers/$customerId': typeof CustomersCustomerIdRouteWithChildren
   '/customers/new': typeof CustomersNewRoute
   '/estimates/$estimateId': typeof EstimatesEstimateIdRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/takeoff-test'
+    | '/api/address-autocomplete'
     | '/customers/$customerId'
     | '/customers/new'
     | '/estimates/$estimateId'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/takeoff-test'
+    | '/api/address-autocomplete'
     | '/customers/new'
     | '/estimates/$estimateId'
     | '/estimates/new'
@@ -190,6 +201,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/takeoff-test'
+    | '/api/address-autocomplete'
     | '/customers/$customerId'
     | '/customers/new'
     | '/estimates/$estimateId'
@@ -208,6 +220,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TakeoffTestRoute: typeof TakeoffTestRoute
+  ApiAddressAutocompleteRoute: typeof ApiAddressAutocompleteRoute
   CustomersCustomerIdRoute: typeof CustomersCustomerIdRouteWithChildren
   CustomersNewRoute: typeof CustomersNewRoute
   EstimatesEstimateIdRoute: typeof EstimatesEstimateIdRoute
@@ -272,6 +285,13 @@ declare module '@tanstack/react-router' {
       path: '/customers/$customerId'
       fullPath: '/customers/$customerId'
       preLoaderRoute: typeof CustomersCustomerIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/address-autocomplete': {
+      id: '/api/address-autocomplete'
+      path: '/api/address-autocomplete'
+      fullPath: '/api/address-autocomplete'
+      preLoaderRoute: typeof ApiAddressAutocompleteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/estimates/create/': {
@@ -362,6 +382,7 @@ const EstimatesCreateRouteWithChildren = EstimatesCreateRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TakeoffTestRoute: TakeoffTestRoute,
+  ApiAddressAutocompleteRoute: ApiAddressAutocompleteRoute,
   CustomersCustomerIdRoute: CustomersCustomerIdRouteWithChildren,
   CustomersNewRoute: CustomersNewRoute,
   EstimatesEstimateIdRoute: EstimatesEstimateIdRoute,
@@ -372,13 +393,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
