@@ -52,14 +52,11 @@ export function isElectricLine(l: PdfLine): boolean {
   if (isManual(l) && l.section && ELECTRIC_MANUAL_SECTIONS.has(l.section)) return true;
   return false;
 }
-export function isGasLine(l: PdfLine, appliances: AppliancesById): boolean {
+export function isGasLine(l: PdfLine, _appliances: AppliancesById): boolean {
+  // Vendor sheets are SCOPE only — the Gas sheet is the gas trade line itself.
+  // Appliances (grill etc.) are NEVER on any vendor sheet.
   const r = ref(l);
   if (r === "trade:gas") return true;
-  if (r.startsWith("appliance:")) {
-    const id = r.slice("appliance:".length);
-    const a = appliances.get(id);
-    if (a && a.gas_type) return true;
-  }
   if (isManual(l) && l.section && GAS_MANUAL_SECTIONS.has(l.section)) return true;
   return false;
 }
