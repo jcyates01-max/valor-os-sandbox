@@ -979,15 +979,7 @@ function ReviewStep() {
     }
     for (const arr of map.values()) arr.sort((a, b) => a.sort_order - b.sort_order);
     const entries = Array.from(map.entries());
-    // Position "countertop" immediately before "backsplash" in display order.
-    const ctIdx = entries.findIndex(([k]) => k === "countertop");
-    if (ctIdx !== -1) {
-      const [ct] = entries.splice(ctIdx, 1);
-      const bsIdx = entries.findIndex(([k]) => k === "backsplash");
-      if (bsIdx !== -1) entries.splice(bsIdx, 0, ct);
-      else entries.push(ct);
-    }
-    return entries;
+    return sortSections(entries);
   }, [lines]);
 
 
