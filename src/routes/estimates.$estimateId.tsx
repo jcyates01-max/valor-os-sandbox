@@ -156,7 +156,7 @@ function ViewEstimate() {
       try {
         const estRes = await supabase
           .from("estimates")
-          .select("id, name, status, customer_id, customers(full_name, address_line1, address_line2, city, state, postal_code)")
+          .select("id, name, status, job_type, customer_id, customers(full_name, address_line1, address_line2, city, state, postal_code)")
           .eq("id", estimateId)
           .maybeSingle();
         if (estRes.error) throw new Error(estRes.error.message);
