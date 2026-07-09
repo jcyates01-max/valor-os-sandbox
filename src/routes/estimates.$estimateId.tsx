@@ -635,6 +635,8 @@ function ViewEstimate() {
           })()}
         </div>
       )}
+        </>
+      )}
     </main>
   );
 }
