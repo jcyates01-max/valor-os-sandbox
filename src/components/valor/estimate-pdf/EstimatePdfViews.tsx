@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { pdf, Font } from "@react-pdf/renderer";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
+import { estimatePdfFilename } from "@/lib/utils";
 import { InternalDocument, type PdfCustomer, type PdfLine } from "./InternalDocument";
 import { CustomerDocument } from "./CustomerDocument";
 import { VendorDocument } from "./VendorDocument";
 import { VENDOR_LABELS, type AppliancesById, type VendorKey } from "./vendorFilters";
 import { registerPdfFonts } from "./pdfFonts";
+
 
 function sanitize(name: string): string {
   return name.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim() || "Estimate";
