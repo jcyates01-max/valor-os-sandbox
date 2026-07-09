@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { pdf, Font } from "@react-pdf/renderer";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
+import { estimatePdfFilename } from "@/lib/utils";
 import { InternalDocument, type PdfCustomer, type PdfLine } from "./InternalDocument";
 import { CustomerDocument } from "./CustomerDocument";
 import { VendorDocument } from "./VendorDocument";
 import { VENDOR_LABELS, type AppliancesById, type VendorKey } from "./vendorFilters";
 import { registerPdfFonts } from "./pdfFonts";
+
 
 function sanitize(name: string): string {
   return name.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim() || "Estimate";
@@ -85,11 +87,15 @@ export function EstimatePdfDownload({
       }
 
       const blob = await pdf(doc).toBlob();
-      const filename = `${sanitize(estimateName)} - ${suffix}.pdf`;
+      const filename =
+        view === "customer"
+          ? estimatePdfFilename(estimateName)
+          : `${sanitize(estimateName)} - ${suffix}.pdf`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = filename;
+
       document.body.appendChild(a);
       a.click();
       a.remove();
