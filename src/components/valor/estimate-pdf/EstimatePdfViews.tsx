@@ -87,11 +87,15 @@ export function EstimatePdfDownload({
       }
 
       const blob = await pdf(doc).toBlob();
-      const filename = `${sanitize(estimateName)} - ${suffix}.pdf`;
+      const filename =
+        view === "customer"
+          ? estimatePdfFilename(estimateName)
+          : `${sanitize(estimateName)} - ${suffix}.pdf`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = filename;
+
       document.body.appendChild(a);
       a.click();
       a.remove();
