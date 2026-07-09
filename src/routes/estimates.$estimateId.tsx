@@ -144,6 +144,7 @@ function ViewEstimate() {
   const [lines, setLines] = useState<LineItem[]>([]);
   const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
   const [view, setView] = useState<ViewKey>("internal");
+  const [tab, setTab] = useState<"estimate" | "contract">("estimate");
   const [appliances, setAppliances] = useState<AppliancesById>(new Map());
   const [vendorNotes, setVendorNotes] = useState<VendorNotes>(EMPTY_NOTES);
 
