@@ -101,6 +101,7 @@ type EstimateRow = {
   id: string;
   name: string | null;
   status: string | null;
+  job_type: string | null;
   customer_id: string | null;
   customers: {
     full_name: string | null;
