@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const ESTIMATES_TAB = "__estimates__" as const;
-type TabKey = CustomerFileType | typeof ESTIMATES_TAB;
+const CONTRACTS_TAB = "__contracts__" as const;
+type TabKey = CustomerFileType | typeof ESTIMATES_TAB | typeof CONTRACTS_TAB;
 type Tab = { key: TabKey; label: string };
 
 const TABS: Tab[] = [
@@ -28,6 +29,7 @@ const TABS: Tab[] = [
   { key: "frameplan", label: "Frameplan" },
   { key: ESTIMATES_TAB, label: "Estimates" },
   { key: "render", label: "Renders" },
+  { key: CONTRACTS_TAB, label: "Contracts" },
   { key: "final_esign", label: "Final E-Sign" },
 ];
 
