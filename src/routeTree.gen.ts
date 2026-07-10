@@ -25,6 +25,7 @@ import { Route as EstimatesCreateReviewRouteImport } from './routes/estimates.cr
 import { Route as EstimatesCreateDetailsRouteImport } from './routes/estimates.create.details'
 import { Route as CustomersCustomerIdNotesRouteImport } from './routes/customers.$customerId.notes'
 import { Route as CustomersCustomerIdEditRouteImport } from './routes/customers.$customerId.edit'
+import { Route as CustomersCustomerIdContractsNewRouteImport } from './routes/customers.$customerId.contracts.new'
 
 const TakeoffTestRoute = TakeoffTestRouteImport.update({
   id: '/takeoff-test',
@@ -108,6 +109,12 @@ const CustomersCustomerIdEditRoute = CustomersCustomerIdEditRouteImport.update({
   path: '/edit',
   getParentRoute: () => CustomersCustomerIdRoute,
 } as any)
+const CustomersCustomerIdContractsNewRoute =
+  CustomersCustomerIdContractsNewRouteImport.update({
+    id: '/contracts/new',
+    path: '/contracts/new',
+    getParentRoute: () => CustomersCustomerIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/estimates/create/setup': typeof EstimatesCreateSetupRoute
   '/customers/$customerId/': typeof CustomersCustomerIdIndexRoute
   '/estimates/create/': typeof EstimatesCreateIndexRoute
+  '/customers/$customerId/contracts/new': typeof CustomersCustomerIdContractsNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -142,6 +150,7 @@ export interface FileRoutesByTo {
   '/estimates/create/setup': typeof EstimatesCreateSetupRoute
   '/customers/$customerId': typeof CustomersCustomerIdIndexRoute
   '/estimates/create': typeof EstimatesCreateIndexRoute
+  '/customers/$customerId/contracts/new': typeof CustomersCustomerIdContractsNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -161,6 +170,7 @@ export interface FileRoutesById {
   '/estimates/create/setup': typeof EstimatesCreateSetupRoute
   '/customers/$customerId/': typeof CustomersCustomerIdIndexRoute
   '/estimates/create/': typeof EstimatesCreateIndexRoute
+  '/customers/$customerId/contracts/new': typeof CustomersCustomerIdContractsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/estimates/create/setup'
     | '/customers/$customerId/'
     | '/estimates/create/'
+    | '/customers/$customerId/contracts/new'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -197,6 +208,7 @@ export interface FileRouteTypes {
     | '/estimates/create/setup'
     | '/customers/$customerId'
     | '/estimates/create'
+    | '/customers/$customerId/contracts/new'
   id:
     | '__root__'
     | '/'
@@ -215,6 +227,7 @@ export interface FileRouteTypes {
     | '/estimates/create/setup'
     | '/customers/$customerId/'
     | '/estimates/create/'
+    | '/customers/$customerId/contracts/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -343,6 +356,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomersCustomerIdEditRouteImport
       parentRoute: typeof CustomersCustomerIdRoute
     }
+    '/customers/$customerId/contracts/new': {
+      id: '/customers/$customerId/contracts/new'
+      path: '/contracts/new'
+      fullPath: '/customers/$customerId/contracts/new'
+      preLoaderRoute: typeof CustomersCustomerIdContractsNewRouteImport
+      parentRoute: typeof CustomersCustomerIdRoute
+    }
   }
 }
 
@@ -350,12 +370,14 @@ interface CustomersCustomerIdRouteChildren {
   CustomersCustomerIdEditRoute: typeof CustomersCustomerIdEditRoute
   CustomersCustomerIdNotesRoute: typeof CustomersCustomerIdNotesRoute
   CustomersCustomerIdIndexRoute: typeof CustomersCustomerIdIndexRoute
+  CustomersCustomerIdContractsNewRoute: typeof CustomersCustomerIdContractsNewRoute
 }
 
 const CustomersCustomerIdRouteChildren: CustomersCustomerIdRouteChildren = {
   CustomersCustomerIdEditRoute: CustomersCustomerIdEditRoute,
   CustomersCustomerIdNotesRoute: CustomersCustomerIdNotesRoute,
   CustomersCustomerIdIndexRoute: CustomersCustomerIdIndexRoute,
+  CustomersCustomerIdContractsNewRoute: CustomersCustomerIdContractsNewRoute,
 }
 
 const CustomersCustomerIdRouteWithChildren =

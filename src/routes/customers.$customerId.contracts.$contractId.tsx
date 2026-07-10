@@ -1,0 +1,272 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Pencil } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { AuthGate } from "@/components/AuthGate";
+import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
+import {
+  CONTRACT_TYPE_LABEL,
+  type ContractRow,
+  type ContractStatus,
+} from "@/components/valor/ContractPanel";
+
+export const Route = createFileRoute("/customers/$customerId/contracts/$contractId")({
+  head: () => ({ meta: [{ title: "Contract — Valor Estimator" }] }),
+  component: () => (
+    <AuthGate>
+      <ContractDetailPage />
+    </AuthGate>
+  ),
+});
+
+const STATUS_ORDER: ContractStatus[] = ["draft", "sent", "approved"];
+const STATUS_LABEL: Record<ContractStatus, string> = {
+  draft: "Draft",
+  sent: "Sent",
+  approved: "Approved",
+};
+
+function StatusBadge({ status }: { status: ContractStatus }) {
+  const bg =
+    status === "approved"
+      ? "bg-green-100 text-green-800"
+      : status === "sent"
+        ? "bg-blue-100 text-blue-800"
+        : "bg-gray-100 text-gray-800";
+  return (
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${bg}`}>
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+function fmt(v: unknown): string {
+  if (v == null || v === "") return "—";
+  return String(v);
+}
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+function fmtMoney(v: number | null): string {
+  return v == null ? "—" : usd.format(Number(v));
+}
+
+function ContractDetailPage() {
+  const { customerId, contractId } = Route.useParams();
+  const [row, setRow] = useState<ContractRow | null>(null);
+  const [estimateName, setEstimateName] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    const res = await supabase
+      .from("contracts")
+      .select("*, estimates(name)")
+      .eq("id", contractId)
+      .maybeSingle();
+    if (res.error) setError(res.error.message);
+    else if (!res.data) setError("Contract not found.");
+    else {
+      const data = res.data as unknown as ContractRow & { estimates: { name: string | null } | null };
+      setRow(data);
+      setEstimateName(data.estimates?.name ?? null);
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contractId]);
+
+  async function advanceStatus() {
+    if (!row) return;
+    const current = (row.status ?? "draft") as ContractStatus;
+    const idx = STATUS_ORDER.indexOf(current);
+    if (idx < 0 || idx >= STATUS_ORDER.length - 1) return;
+    const next = STATUS_ORDER[idx + 1];
+    setBusy(true);
+    setError(null);
+    const res = await supabase
+      .from("contracts")
+      .update({ status: next, status_changed_at: new Date().toISOString() })
+      .eq("id", row.id)
+      .select("*")
+      .single();
+    setBusy(false);
+    if (res.error) setError(res.error.message);
+    else setRow({ ...(res.data as unknown as ContractRow), });
+  }
+
+  if (loading) {
+    return (
+      <main className="mx-auto max-w-3xl px-6 py-8">
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </main>
+    );
+  }
+
+  if (error || !row) {
+    return (
+      <main className="mx-auto max-w-3xl px-6 py-8">
+        <p className="text-sm text-muted-foreground">{error ?? "Contract not found."}</p>
+        <Link to="/customers/$customerId" params={{ customerId }} className="mt-4 inline-block text-sm text-primary hover:underline">
+          ← Back to customer
+        </Link>
+      </main>
+    );
+  }
+
+  const status = (row.status ?? "draft") as ContractStatus;
+  const isDraft = status === "draft";
+  const isCPM = row.contract_type === "cost_plus_management";
+  const isLumpSum = row.contract_type === "lump_sum";
+  const isCostPlusish = row.contract_type === "cost_plus" || isCPM;
+  const typeLabel = CONTRACT_TYPE_LABEL[row.contract_type];
+  const nextStatus = STATUS_ORDER[STATUS_ORDER.indexOf(status) + 1];
+
+  return (
+    <main className="mx-auto max-w-3xl px-6 py-8">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <ActionLink to="/customers/$customerId" params={{ customerId }} variant="secondary">
+          <ArrowLeft className="h-4 w-4" strokeWidth={3} />
+          Back to customer
+        </ActionLink>
+        {isDraft && (
+          <ActionLink
+            to="/customers/$customerId/contracts/$contractId/edit"
+            params={{ customerId, contractId: row.id }}
+            variant="primary"
+          >
+            <Pencil className="h-4 w-4" strokeWidth={3} />
+            Edit
+          </ActionLink>
+        )}
+      </div>
+
+      <div className="mb-6 flex items-center gap-3">
+        <h1
+          className="font-display text-2xl font-bold"
+          style={{ color: "#111111", fontWeight: 700 }}
+        >
+          Contract — {typeLabel}
+        </h1>
+        <StatusBadge status={status} />
+      </div>
+
+      <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-6 shadow-[var(--shadow-card)] space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-[var(--brand-muted)]">Status</p>
+            <p className="text-[14px] font-semibold text-[#111]">{STATUS_LABEL[status]}</p>
+            {row.status_changed_at && (
+              <p className="text-[11px] text-[var(--brand-muted)] mt-1">
+                Changed {new Date(row.status_changed_at).toLocaleString()}
+              </p>
+            )}
+          </div>
+          {nextStatus && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={advanceStatus}
+              className={actionButtonClasses("primary")}
+            >
+              {busy ? "Updating…" : `Mark ${STATUS_LABEL[nextStatus]}`}
+            </button>
+          )}
+        </div>
+
+        <Group title="Parties & Property">
+          <Field label="Execution date" value={fmt(row.execution_date)} />
+          <Field label="County" value={fmt(row.county)} />
+          <Field label="Owner 1 name" value={fmt(row.owner1_name)} />
+          <Field label="Owner 2 name" value={fmt(row.owner2_name)} />
+          <Field label="Owner mailing address" value={fmt(row.owner_mailing_address)} full />
+          <Field label="Property address" value={fmt(row.property_address)} full />
+          <Field label="STRAP number" value={fmt(row.strap_number)} full />
+        </Group>
+
+        <Group title="Exhibit A">
+          <Field
+            label="Linked estimate"
+            value={
+              <Link
+                to="/estimates/$estimateId"
+                params={{ estimateId: row.estimate_id }}
+                className="text-primary hover:underline"
+              >
+                {estimateName ?? row.estimate_title ?? "View estimate"}
+              </Link>
+            }
+            full
+          />
+          <Field label="Estimate title" value={fmt(row.estimate_title)} />
+          <Field label="Estimate date" value={fmt(row.estimate_date)} />
+        </Group>
+
+        {isLumpSum && (
+          <Group title="Scope">
+            <Field label="Scope description" value={fmt(row.scope_description)} full />
+          </Group>
+        )}
+
+        <Group title="Money">
+          <Field label="Grand total" value={fmtMoney(row.grand_total)} />
+          {isCostPlusish && <Field label="Cost amount" value={fmtMoney(row.cost_amount)} />}
+          {isCPM && <Field label="Management rate ($/hr)" value={fmtMoney(row.management_hourly_rate)} />}
+          <Field label="Overhead % (snapshot)" value={fmt(row.overhead_pct)} />
+        </Group>
+
+        <Group title="Completion Terms">
+          <Field
+            label="Included"
+            value={row.include_completion_terms ? "Yes" : "No"}
+          />
+          {row.include_completion_terms && (
+            <>
+              <Field label="Completion days" value={fmt(row.completion_days)} />
+              <Field label="Start date" value={fmt(row.start_date)} />
+            </>
+          )}
+        </Group>
+
+        <Group title="Notes">
+          <Field label="Notes" value={fmt(row.notes)} full />
+        </Group>
+      </section>
+    </main>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h3 className="text-[13px] font-semibold text-[#111] mb-3 border-b border-[var(--brand-border)] pb-2">
+        {title}
+      </h3>
+      <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+        {children}
+      </dl>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  full,
+}: {
+  label: string;
+  value: React.ReactNode;
+  full?: boolean;
+}) {
+  return (
+    <div className={full ? "md:col-span-2" : ""}>
+      <dt className="text-[11px] font-sans font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)]">
+        {label}
+      </dt>
+      <dd className="text-[13px] text-[#111] whitespace-pre-wrap">{value}</dd>
+    </div>
+  );
+}
