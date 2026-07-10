@@ -91,6 +91,7 @@ function CustomerOverview() {
   const [error, setError] = useState<string | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [estimates, setEstimates] = useState<EstimateSummary[]>([]);
+  const [contracts, setContracts] = useState<ContractSummary[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [jobTypeFilter, setJobTypeFilter] = useState<string>(ALL_JOB_TYPES);
   const [pendingDelete, setPendingDelete] = useState<EstimateSummary | null>(null);
