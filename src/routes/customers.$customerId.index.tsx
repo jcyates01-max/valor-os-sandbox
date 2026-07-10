@@ -64,7 +64,14 @@ type Customer = {
   estimates: { status: string | null }[] | null;
 };
 
-const ALL_JOB_TYPES = "__all__";
+type ContractSummary = {
+  id: string;
+  contract_type: ContractType;
+  status: string | null;
+  created_at: string | null;
+  estimate_id: string;
+  estimates: { name: string | null } | null;
+};
 
 
 
