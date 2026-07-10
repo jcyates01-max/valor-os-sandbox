@@ -144,7 +144,7 @@ function CustomerOverview() {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const [customerRes, estimatesRes] = await Promise.all([
+      const [customerRes, estimatesRes, contractsRes] = await Promise.all([
         supabase
           .from("customers")
           .select(
@@ -156,6 +156,11 @@ function CustomerOverview() {
           .from("estimate_summaries")
           .select("id, customer_id, name, home_model, job_type, status, created_at, updated_at, grand_total")
           .eq("customer_id", customerId),
+        supabase
+          .from("contracts")
+          .select("id, contract_type, status, created_at, estimate_id, estimates(name)")
+          .eq("customer_id", customerId)
+          .order("created_at", { ascending: false }),
       ]);
       if (cancelled) return;
       if (customerRes.error) setError(customerRes.error.message);
@@ -163,6 +168,9 @@ function CustomerOverview() {
       else setCustomer(customerRes.data as Customer);
       if (!estimatesRes.error && estimatesRes.data) {
         setEstimates(estimatesRes.data as EstimateSummary[]);
+      }
+      if (!contractsRes.error && contractsRes.data) {
+        setContracts(contractsRes.data as unknown as ContractSummary[]);
       }
       setLoading(false);
     })();
