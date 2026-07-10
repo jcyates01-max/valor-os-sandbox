@@ -114,10 +114,14 @@ export function CustomerFiles({
   customerId,
   estimatesSlot,
   estimatesAction,
+  contractsSlot,
+  contractsAction,
 }: {
   customerId: string;
   estimatesSlot?: ReactNode;
   estimatesAction?: ReactNode;
+  contractsSlot?: ReactNode;
+  contractsAction?: ReactNode;
 }) {
   const [active, setActive] = useState<TabKey>("site_picture");
   const [files, setFiles] = useState<FileRow[] | null>(null);
