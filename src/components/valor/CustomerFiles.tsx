@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const ESTIMATES_TAB = "__estimates__" as const;
-type TabKey = CustomerFileType | typeof ESTIMATES_TAB;
+const CONTRACTS_TAB = "__contracts__" as const;
+type TabKey = CustomerFileType | typeof ESTIMATES_TAB | typeof CONTRACTS_TAB;
 type Tab = { key: TabKey; label: string };
 
 const TABS: Tab[] = [
@@ -28,6 +29,7 @@ const TABS: Tab[] = [
   { key: "frameplan", label: "Frameplan" },
   { key: ESTIMATES_TAB, label: "Estimates" },
   { key: "render", label: "Renders" },
+  { key: CONTRACTS_TAB, label: "Contracts" },
   { key: "final_esign", label: "Final E-Sign" },
 ];
 
@@ -112,10 +114,14 @@ export function CustomerFiles({
   customerId,
   estimatesSlot,
   estimatesAction,
+  contractsSlot,
+  contractsAction,
 }: {
   customerId: string;
   estimatesSlot?: ReactNode;
   estimatesAction?: ReactNode;
+  contractsSlot?: ReactNode;
+  contractsAction?: ReactNode;
 }) {
   const [active, setActive] = useState<TabKey>("site_picture");
   const [files, setFiles] = useState<FileRow[] | null>(null);
@@ -129,19 +135,21 @@ export function CustomerFiles({
   const [previewLoading, setPreviewLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const isEstimates = active === ESTIMATES_TAB;
+  const isContracts = active === CONTRACTS_TAB;
+  const isVirtualTab = isEstimates || isContracts;
 
   const refresh = useCallback(async () => {
-    if (active === ESTIMATES_TAB) return;
+    if (isVirtualTab) return;
     setFiles(null);
     setError(null);
     try {
-      const rows = await listCustomerFiles(customerId, active);
+      const rows = await listCustomerFiles(customerId, active as CustomerFileType);
       setFiles(rows as FileRow[]);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setFiles([]);
     }
-  }, [customerId, active]);
+  }, [customerId, active, isVirtualTab]);
 
   useEffect(() => {
     void refresh();
@@ -188,7 +196,7 @@ export function CustomerFiles({
   async function handleFileChosen(ev: React.ChangeEvent<HTMLInputElement>) {
     const file = ev.target.files?.[0];
     ev.target.value = "";
-    if (!file || active === ESTIMATES_TAB) return;
+    if (!file || isVirtualTab) return;
     const ext = getExtension(file.name);
     const expected = TAB_ACCEPT_CONFIG[active as UploadTabKey];
     if (expected && !expected.includes(ext)) {
@@ -240,10 +248,12 @@ export function CustomerFiles({
     <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-          {isEstimates ? "Estimates" : "Customer Files"}
+          {isEstimates ? "Estimates" : isContracts ? "Contracts" : "Customer Files"}
         </h2>
         {isEstimates ? (
           estimatesAction ?? null
+        ) : isContracts ? (
+          contractsAction ?? null
         ) : (
           <div>
             <input
@@ -251,11 +261,7 @@ export function CustomerFiles({
               type="file"
               className="hidden"
               accept={
-                isEstimates
-                  ? undefined
-                  : TAB_ACCEPT_CONFIG[
-                      active as UploadTabKey
-                    ].join(",")
+                TAB_ACCEPT_CONFIG[active as UploadTabKey].join(",")
               }
               onChange={handleFileChosen}
             />
@@ -288,13 +294,13 @@ export function CustomerFiles({
         })}
       </div>
 
-      {warning && !isEstimates && (
+      {warning && !isVirtualTab && (
         <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
           {warning}
         </p>
       )}
 
-      {error && !isEstimates && (
+      {error && !isVirtualTab && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
           {error}
         </p>
@@ -302,6 +308,8 @@ export function CustomerFiles({
 
       {isEstimates ? (
         estimatesSlot ?? null
+      ) : isContracts ? (
+        contractsSlot ?? null
       ) : files === null ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : files.length === 0 ? (

@@ -17,7 +17,7 @@ import {
   type VendorKey,
 } from "@/components/valor/estimate-pdf/vendorFilters";
 import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
-import { ContractPanel } from "@/components/valor/ContractPanel";
+
 
 
 
@@ -144,7 +144,7 @@ function ViewEstimate() {
   const [lines, setLines] = useState<LineItem[]>([]);
   const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
   const [view, setView] = useState<ViewKey>("internal");
-  const [tab, setTab] = useState<"estimate" | "contract">("estimate");
+  
   const [appliances, setAppliances] = useState<AppliancesById>(new Map());
   const [vendorNotes, setVendorNotes] = useState<VendorNotes>(EMPTY_NOTES);
 
@@ -360,56 +360,8 @@ function ViewEstimate() {
         );
       })()}
 
-      <div className="mb-6 flex gap-2 border-b border-[var(--brand-border)]">
-        {(["estimate", "contract"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`px-4 py-2 text-[13px] font-semibold uppercase tracking-[0.06em] border-b-2 -mb-px ${
-              tab === t
-                ? "border-[#111] text-[#111]"
-                : "border-transparent text-[var(--brand-muted)] hover:text-[#111]"
-            }`}
-          >
-            {t === "estimate" ? "Estimate" : "Contract"}
-          </button>
-        ))}
-      </div>
+      <>
 
-      {tab === "contract" ? (
-        (() => {
-          const c = estimate.customers;
-          const addr = c
-            ? [
-                c.address_line1,
-                c.address_line2,
-                [c.city, c.state, c.postal_code].filter(Boolean).join(" ").trim(),
-              ]
-                .filter((s) => s && String(s).trim().length > 0)
-                .join(", ")
-            : "";
-          const costAmount = lines.reduce(
-            (s, r) =>
-              r.quantity != null && r.unit_cost != null
-                ? s + Number(r.quantity) * Number(r.unit_cost)
-                : s,
-            0,
-          );
-          return (
-            <ContractPanel
-              estimateId={estimate.id}
-              estimateName={estimate.name}
-              jobType={estimate.job_type}
-              customerName={customerName}
-              customerAddress={addr}
-              grandTotal={grandTotal}
-              costAmount={costAmount}
-            />
-          );
-        })()
-      ) : (
-        <>
 
       {lines.length > 0 && (() => {
         const pdfLines = lines.map((l) => ({
@@ -636,7 +588,7 @@ function ViewEstimate() {
         </div>
       )}
         </>
-      )}
+
     </main>
   );
 }

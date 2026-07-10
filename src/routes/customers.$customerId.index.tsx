@@ -7,6 +7,7 @@ import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
 import { CustomerFiles } from "@/components/valor/CustomerFiles";
+import { CONTRACT_TYPE_LABEL, type ContractType } from "@/components/valor/ContractPanel";
 import { JOB_TYPES, JOB_TYPE_LABEL } from "@/lib/job-type";
 import {
   Select,
@@ -63,6 +64,15 @@ type Customer = {
   estimates: { status: string | null }[] | null;
 };
 
+type ContractSummary = {
+  id: string;
+  contract_type: ContractType;
+  status: string | null;
+  created_at: string | null;
+  estimate_id: string;
+  estimates: { name: string | null } | null;
+};
+
 const ALL_JOB_TYPES = "__all__";
 
 
@@ -81,6 +91,7 @@ function CustomerOverview() {
   const [error, setError] = useState<string | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [estimates, setEstimates] = useState<EstimateSummary[]>([]);
+  const [contracts, setContracts] = useState<ContractSummary[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [jobTypeFilter, setJobTypeFilter] = useState<string>(ALL_JOB_TYPES);
   const [pendingDelete, setPendingDelete] = useState<EstimateSummary | null>(null);
@@ -133,7 +144,7 @@ function CustomerOverview() {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const [customerRes, estimatesRes] = await Promise.all([
+      const [customerRes, estimatesRes, contractsRes] = await Promise.all([
         supabase
           .from("customers")
           .select(
@@ -145,6 +156,11 @@ function CustomerOverview() {
           .from("estimate_summaries")
           .select("id, customer_id, name, home_model, job_type, status, created_at, updated_at, grand_total")
           .eq("customer_id", customerId),
+        supabase
+          .from("contracts")
+          .select("id, contract_type, status, created_at, estimate_id, estimates(name)")
+          .eq("customer_id", customerId)
+          .order("created_at", { ascending: false }),
       ]);
       if (cancelled) return;
       if (customerRes.error) setError(customerRes.error.message);
@@ -152,6 +168,9 @@ function CustomerOverview() {
       else setCustomer(customerRes.data as Customer);
       if (!estimatesRes.error && estimatesRes.data) {
         setEstimates(estimatesRes.data as EstimateSummary[]);
+      }
+      if (!contractsRes.error && contractsRes.data) {
+        setContracts(contractsRes.data as unknown as ContractSummary[]);
       }
       setLoading(false);
     })();
@@ -369,7 +388,64 @@ function CustomerOverview() {
             )}
           </div>
         }
+        contractsAction={
+          <ActionLink
+            to="/customers/$customerId/contracts/new"
+            params={{ customerId }}
+            variant="primary"
+          >
+            <Plus className="h-4 w-4" />
+            New Contract
+          </ActionLink>
+        }
+        contractsSlot={
+          contracts.length === 0 ? (
+            <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              No contracts yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {contracts.map((c) => {
+                const status = (c.status ?? "draft") as "draft" | "sent" | "approved";
+                const badge =
+                  status === "approved"
+                    ? "bg-green-100 text-green-800"
+                    : status === "sent"
+                      ? "bg-blue-100 text-blue-800"
+                      : "bg-gray-100 text-gray-800";
+                return (
+                  <li key={c.id}>
+                    <Link
+                      to="/customers/$customerId/contracts/$contractId"
+                      params={{ customerId, contractId: c.id }}
+                      className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-foreground">
+                            {CONTRACT_TYPE_LABEL[c.contract_type] ?? c.contract_type}
+                          </span>
+                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${badge}`}>
+                            {status}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                          <span>Created {fmtDate(c.created_at)}</span>
+                          <span>•</span>
+                          <span className="truncate">
+                            Estimate: {c.estimates?.name ?? "—"}
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        }
       />
+
 
 
       <AlertDialog
