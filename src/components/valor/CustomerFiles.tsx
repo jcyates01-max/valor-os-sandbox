@@ -196,7 +196,7 @@ export function CustomerFiles({
   async function handleFileChosen(ev: React.ChangeEvent<HTMLInputElement>) {
     const file = ev.target.files?.[0];
     ev.target.value = "";
-    if (!file || active === ESTIMATES_TAB) return;
+    if (!file || isVirtualTab) return;
     const ext = getExtension(file.name);
     const expected = TAB_ACCEPT_CONFIG[active as UploadTabKey];
     if (expected && !expected.includes(ext)) {
