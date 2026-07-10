@@ -73,6 +73,8 @@ type ContractSummary = {
   estimates: { name: string | null } | null;
 };
 
+const ALL_JOB_TYPES = "__all__";
+
 
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
