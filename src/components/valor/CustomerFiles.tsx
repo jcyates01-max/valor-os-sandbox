@@ -131,19 +131,21 @@ export function CustomerFiles({
   const [previewLoading, setPreviewLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const isEstimates = active === ESTIMATES_TAB;
+  const isContracts = active === CONTRACTS_TAB;
+  const isVirtualTab = isEstimates || isContracts;
 
   const refresh = useCallback(async () => {
-    if (active === ESTIMATES_TAB) return;
+    if (isVirtualTab) return;
     setFiles(null);
     setError(null);
     try {
-      const rows = await listCustomerFiles(customerId, active);
+      const rows = await listCustomerFiles(customerId, active as CustomerFileType);
       setFiles(rows as FileRow[]);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setFiles([]);
     }
-  }, [customerId, active]);
+  }, [customerId, active, isVirtualTab]);
 
   useEffect(() => {
     void refresh();
