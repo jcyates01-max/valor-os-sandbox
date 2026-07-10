@@ -248,10 +248,12 @@ export function CustomerFiles({
     <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-          {isEstimates ? "Estimates" : "Customer Files"}
+          {isEstimates ? "Estimates" : isContracts ? "Contracts" : "Customer Files"}
         </h2>
         {isEstimates ? (
           estimatesAction ?? null
+        ) : isContracts ? (
+          contractsAction ?? null
         ) : (
           <div>
             <input
@@ -259,11 +261,7 @@ export function CustomerFiles({
               type="file"
               className="hidden"
               accept={
-                isEstimates
-                  ? undefined
-                  : TAB_ACCEPT_CONFIG[
-                      active as UploadTabKey
-                    ].join(",")
+                TAB_ACCEPT_CONFIG[active as UploadTabKey].join(",")
               }
               onChange={handleFileChosen}
             />
@@ -296,13 +294,13 @@ export function CustomerFiles({
         })}
       </div>
 
-      {warning && !isEstimates && (
+      {warning && !isVirtualTab && (
         <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
           {warning}
         </p>
       )}
 
-      {error && !isEstimates && (
+      {error && !isVirtualTab && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
           {error}
         </p>
@@ -310,6 +308,8 @@ export function CustomerFiles({
 
       {isEstimates ? (
         estimatesSlot ?? null
+      ) : isContracts ? (
+        contractsSlot ?? null
       ) : files === null ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : files.length === 0 ? (
