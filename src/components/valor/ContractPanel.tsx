@@ -1,17 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
 import { estimatePdfFilename } from "@/lib/utils";
 
-type ContractType = "lump_sum" | "cost_plus" | "cost_plus_management";
+export type ContractType = "lump_sum" | "cost_plus" | "cost_plus_management";
+export type ContractStatus = "draft" | "sent" | "approved";
 
-const CONTRACT_TYPES: { value: ContractType; label: string }[] = [
+export const CONTRACT_TYPES: { value: ContractType; label: string }[] = [
   { value: "lump_sum", label: "Lump Sum" },
   { value: "cost_plus", label: "Cost Plus" },
   { value: "cost_plus_management", label: "Cost Plus + Management" },
 ];
 
-const FL_COUNTIES = [
+export const CONTRACT_TYPE_LABEL: Record<ContractType, string> = {
+  lump_sum: "Lump Sum",
+  cost_plus: "Cost Plus",
+  cost_plus_management: "Cost Plus + Management",
+};
+
+export const FL_COUNTIES = [
   "Alachua","Baker","Bay","Bradford","Brevard","Broward","Calhoun","Charlotte",
   "Citrus","Clay","Collier","Columbia","DeSoto","Dixie","Duval","Escambia",
   "Flagler","Franklin","Gadsden","Gilchrist","Glades","Gulf","Hamilton",
@@ -29,23 +36,26 @@ const DEFAULT_ODK_SCOPE =
 
 const ODK_JOB_TYPES = new Set(["ODK Aluminum", "ODK HDPE", "ODK Composite"]);
 
-function strapLinkFor(county: string): string | null {
+export function strapLinkFor(county: string): string | null {
   if (county === "Lee") return "https://www.leepa.org";
   if (county === "Collier") return "https://www.collierappraiser.com";
   return null;
 }
 
-function today(): string {
+export function todayISO(): string {
   const d = new Date();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
-type ContractRow = {
+export type ContractRow = {
   id: string;
+  customer_id: string | null;
   estimate_id: string;
   contract_type: ContractType;
+  status: ContractStatus | null;
+  status_changed_at: string | null;
   overhead_pct: number | null;
   execution_date: string | null;
   owner1_name: string | null;
@@ -67,157 +77,133 @@ type ContractRow = {
   created_at: string;
 };
 
-export type ContractPanelProps = {
+/**
+ * Create a new contract row for a customer + estimate. Runs the full prefill
+ * pipeline (business_settings.overhead_pct, customer address, estimate name,
+ * grand_total, cost_amount, ODK default scope) and always sets customer_id.
+ */
+export async function createContractForCustomer(args: {
+  customerId: string;
   estimateId: string;
-  estimateName: string | null;
-  jobType: string | null;
-  customerName: string | null;
-  customerAddress: string;
-  grandTotal: number;
-  costAmount: number;
-};
+  contractType: ContractType;
+}): Promise<ContractRow> {
+  const { customerId, estimateId, contractType } = args;
 
-const labelCls = "text-[11px] font-sans font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)] mb-1 block";
-const inputCls =
-  "w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[13px] text-[#111] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent,#111)]";
-
-export function ContractPanel(props: ContractPanelProps) {
-  const { estimateId, estimateName, jobType, customerName, customerAddress, grandTotal, costAmount } = props;
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [contract, setContract] = useState<ContractRow | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [createType, setCreateType] = useState<ContractType>("lump_sum");
-
-  async function loadLatest() {
-    setLoading(true);
-    setError(null);
-    const { data, error } = await supabase
-      .from("contracts")
-      .select("*")
-      .eq("estimate_id", estimateId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) setError(error.message);
-    setContract((data as unknown as ContractRow) ?? null);
-    setLoading(false);
+  const bs = await supabase
+    .from("business_settings")
+    .select("overhead_pct")
+    .limit(1)
+    .maybeSingle();
+  if (bs.error) throw new Error(bs.error.message);
+  const overheadPct = (bs.data as { overhead_pct: number | null } | null)?.overhead_pct;
+  if (overheadPct == null) {
+    throw new Error("Could not read overhead_pct from business_settings.");
   }
 
-  useEffect(() => {
-    loadLatest();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [estimateId]);
+  const custRes = await supabase
+    .from("customers")
+    .select("full_name, address_line1, address_line2, city, state, postal_code")
+    .eq("id", customerId)
+    .maybeSingle();
+  if (custRes.error) throw new Error(custRes.error.message);
+  const c = custRes.data as {
+    full_name: string | null;
+    address_line1: string | null;
+    address_line2: string | null;
+    city: string | null;
+    state: string | null;
+    postal_code: string | null;
+  } | null;
+  const propertyAddress = c
+    ? [
+        c.address_line1,
+        c.address_line2,
+        [c.city, c.state, c.postal_code].filter(Boolean).join(" ").trim(),
+      ]
+        .filter((s) => s && String(s).trim().length > 0)
+        .join(", ")
+    : "";
 
-  async function createContract(type: ContractType) {
-    setCreating(true);
-    setError(null);
-    try {
-      const bs = await supabase
-        .from("business_settings")
-        .select("overhead_pct")
-        .limit(1)
-        .maybeSingle();
-      if (bs.error) throw new Error(bs.error.message);
-      const overheadPct = bs.data?.overhead_pct;
-      if (overheadPct == null) {
-        throw new Error("Could not read overhead_pct from business_settings.");
+  const estRes = await supabase
+    .from("estimates")
+    .select("name, job_type")
+    .eq("id", estimateId)
+    .maybeSingle();
+  if (estRes.error) throw new Error(estRes.error.message);
+  const est = estRes.data as { name: string | null; job_type: string | null } | null;
+
+  const sumRes = await supabase
+    .from("estimate_summaries")
+    .select("grand_total")
+    .eq("id", estimateId)
+    .maybeSingle();
+  const grandTotal =
+    sumRes.data && (sumRes.data as { grand_total: number | null }).grand_total != null
+      ? Number((sumRes.data as { grand_total: number | null }).grand_total)
+      : 0;
+
+  // Compute cost amount (sum qty * unit_cost) from current line items.
+  let costAmount = 0;
+  const jobRes = await supabase
+    .from("jobs")
+    .select("id")
+    .eq("estimate_id", estimateId)
+    .eq("is_current_version", true)
+    .maybeSingle();
+  if (!jobRes.error && jobRes.data) {
+    const jobId = (jobRes.data as { id: string }).id;
+    const liRes = await supabase
+      .from("line_items")
+      .select("quantity, unit_cost")
+      .eq("job_id", jobId);
+    if (!liRes.error && liRes.data) {
+      for (const r of liRes.data as Array<{ quantity: number | null; unit_cost: number | null }>) {
+        if (r.quantity != null && r.unit_cost != null) {
+          costAmount += Number(r.quantity) * Number(r.unit_cost);
+        }
       }
-      const propertyAddress = customerAddress;
-      const isOdk = jobType != null && ODK_JOB_TYPES.has(jobType);
-      const insert = {
-        estimate_id: estimateId,
-        contract_type: type,
-        overhead_pct: overheadPct,
-        owner1_name: customerName ?? "",
-        property_address: propertyAddress,
-        owner_mailing_address: propertyAddress,
-        county: "Lee",
-        estimate_title: estimatePdfFilename(estimateName ?? "Estimate"),
-        estimate_date: today(),
-        grand_total: grandTotal,
-        cost_amount: costAmount,
-        scope_description: isOdk ? DEFAULT_ODK_SCOPE : "",
-      };
-      const ins = await supabase.from("contracts").insert(insert).select("*").single();
-      if (ins.error) throw new Error(ins.error.message);
-      setContract(ins.data as unknown as ContractRow);
-    } catch (e) {
-      setError((e as { message?: string }).message ?? "Failed to create contract.");
-    } finally {
-      setCreating(false);
     }
   }
 
-  if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading contract…</p>;
-  }
-
-  if (!contract) {
-    return (
-      <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-8 shadow-[var(--shadow-card)]">
-        <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111] mb-4">
-          Create Contract
-        </h2>
-        <p className="text-[13px] text-[var(--brand-muted)] mb-4">
-          No contract exists for this estimate. Choose a contract type to create one.
-        </p>
-        <div className="space-y-2 mb-6">
-          {CONTRACT_TYPES.map((t) => (
-            <label key={t.value} className="flex items-center gap-2 text-[13px] text-[#111]">
-              <input
-                type="radio"
-                name="contract-type"
-                value={t.value}
-                checked={createType === t.value}
-                onChange={() => setCreateType(t.value)}
-              />
-              {t.label}
-            </label>
-          ))}
-        </div>
-        {error && <p className="text-[13px] text-red-600 mb-3">{error}</p>}
-        <button
-          type="button"
-          disabled={creating}
-          onClick={() => createContract(createType)}
-          className={actionButtonClasses("primary")}
-        >
-          {creating ? "Creating…" : "Create Contract"}
-        </button>
-      </section>
-    );
-  }
-
-  return (
-    <ContractForm
-      key={contract.id}
-      initial={contract}
-      onSaved={(row) => setContract(row)}
-      onNewContract={async () => {
-        setContract(null);
-        setCreateType("lump_sum");
-      }}
-      globalError={error}
-    />
-  );
+  const isOdk = est?.job_type != null && ODK_JOB_TYPES.has(est.job_type);
+  const insert = {
+    customer_id: customerId,
+    estimate_id: estimateId,
+    contract_type: contractType,
+    status: "draft" as ContractStatus,
+    overhead_pct: overheadPct,
+    execution_date: todayISO(),
+    owner1_name: c?.full_name ?? "",
+    property_address: propertyAddress,
+    owner_mailing_address: propertyAddress,
+    county: "Lee",
+    estimate_title: estimatePdfFilename(est?.name ?? "Estimate"),
+    estimate_date: todayISO(),
+    grand_total: grandTotal,
+    cost_amount: costAmount,
+    scope_description: isOdk ? DEFAULT_ODK_SCOPE : "",
+  };
+  const ins = await supabase.from("contracts").insert(insert).select("*").single();
+  if (ins.error) throw new Error(ins.error.message);
+  return ins.data as unknown as ContractRow;
 }
 
-function ContractForm({
+const labelCls =
+  "text-[11px] font-sans font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)] mb-1 block";
+const inputCls =
+  "w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[13px] text-[#111] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent,#111)]";
+
+export function ContractForm({
   initial,
   onSaved,
-  onNewContract,
-  globalError,
 }: {
   initial: ContractRow;
-  onSaved: (row: ContractRow) => void;
-  onNewContract: () => void;
-  globalError: string | null;
+  onSaved?: (row: ContractRow) => void;
 }) {
   const [row, setRow] = useState<ContractRow>(initial);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(globalError);
+  const [err, setErr] = useState<string | null>(null);
 
   function upd<K extends keyof ContractRow>(k: K, v: ContractRow[K]) {
     setRow((r) => ({ ...r, [k]: v }));
@@ -252,7 +238,7 @@ function ContractForm({
     } else {
       const updated = res.data as unknown as ContractRow;
       setRow(updated);
-      onSaved(updated);
+      onSaved?.(updated);
       setMsg("Saved.");
     }
     setSaving(false);
@@ -262,22 +248,17 @@ function ContractForm({
   const isLumpSum = row.contract_type === "lump_sum";
   const isCostPlus = row.contract_type === "cost_plus";
   const isCPM = row.contract_type === "cost_plus_management";
-  const typeLabel = CONTRACT_TYPES.find((t) => t.value === row.contract_type)?.label ?? row.contract_type;
+  const typeLabel = CONTRACT_TYPE_LABEL[row.contract_type];
 
   return (
     <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-6 shadow-[var(--shadow-card)] space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111]">
-            Contract — {typeLabel}
-          </h2>
-          <p className="text-[11px] text-[var(--brand-muted)] mt-1">
-            Overhead % (snapshot): {row.overhead_pct ?? "—"}
-          </p>
-        </div>
-        <button type="button" onClick={onNewContract} className={actionButtonClasses("secondary")}>
-          New Contract
-        </button>
+      <div>
+        <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111]">
+          Contract — {typeLabel}
+        </h2>
+        <p className="text-[11px] text-[var(--brand-muted)] mt-1">
+          Overhead % (snapshot): {row.overhead_pct ?? "—"}
+        </p>
       </div>
 
       <div>
