@@ -1,14 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, FileText, Pencil, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
+import { getCustomerFileUrl } from "@/lib/customerFiles";
 import {
   CONTRACT_TYPE_LABEL,
   type ContractRow,
   type ContractStatus,
 } from "@/components/valor/ContractPanel";
+
+type FrameplanRef = {
+  id: string;
+  file_name: string | null;
+  storage_path: string;
+  mime_type: string | null;
+};
+
 
 export const Route = createFileRoute("/customers/$customerId/contracts/$contractId/")({
   head: () => ({ meta: [{ title: "Contract — Valor Estimator" }] }),
