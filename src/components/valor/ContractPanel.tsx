@@ -1,6 +1,7 @@
 import { forwardRef, useImperativeHandle, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
+import { NegotiationPanel } from "@/components/valor/NegotiationPanel";
 import { estimatePdfFilename } from "@/lib/utils";
 
 export type ContractType = "lump_sum" | "cost_plus" | "cost_plus_management";
