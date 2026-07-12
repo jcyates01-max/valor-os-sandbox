@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   effectiveMarkupPct,
@@ -6,6 +6,11 @@ import {
   solveTotalFromMarkup,
   type NegotiationBucket,
 } from "@/lib/contract";
+import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
+import { recomputeLines } from "@/lib/recompute";
+import { estimatePdfFilename } from "@/lib/utils";
+import type { ContractRow } from "@/components/valor/ContractPanel";
+
 
 type LineItem = {
   section: string | null;
