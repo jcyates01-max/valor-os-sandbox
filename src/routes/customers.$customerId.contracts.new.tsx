@@ -434,27 +434,12 @@ function StepFrameplan({
             })}
           </ul>
 
-          {previewUrl && (
-            <div className="rounded-md border border-border overflow-hidden bg-white">
-              <object
-                data={previewUrl}
-                type="application/pdf"
-                className="w-full"
-                style={{ height: "600px" }}
-              >
-                <div className="p-4 text-sm">
-                  Preview not available in this browser.{" "}
-                  <a
-                    href={previewUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary hover:underline"
-                  >
-                    Open PDF
-                  </a>
-                </div>
-              </object>
-            </div>
+          {selectedFrameplan && (
+            <PdfPreview
+              storagePath={selectedFrameplan.storage_path}
+              title={selectedFrameplan.file_name ?? "Frameplan"}
+              height={600}
+            />
           )}
         </>
       )}
