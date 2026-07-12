@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Pencil, GitBranch } from "lucide-react";
+import { ArrowLeft, Pencil, GitBranch, History } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { sortSections } from "@/lib/section-order";
 import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
 import { EstimatePdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+
 
 import {
   filterForVendor,
@@ -138,6 +139,21 @@ type VendorNotes = Record<VendorKey, string | null>;
 const EMPTY_NOTES: VendorNotes = { granite: null, plumbing: null, electric: null, gas: null };
 
 
+type VersionRow = {
+  id: string;
+  created_at: string;
+  is_current_version: boolean;
+  grand_total: number;
+  label: string;
+};
+
+function parseMajorFromName(name: string | null): number {
+  if (!name) return 1;
+  const m = name.match(/\sV(\d+)(?:\.\d+)?(?=\s|$)/);
+  if (m) return Number(m[1]) || 1;
+  return 1;
+}
+
 function ViewEstimate() {
   const { estimateId } = Route.useParams();
   const [loading, setLoading] = useState(true);
@@ -146,16 +162,34 @@ function ViewEstimate() {
   const [lines, setLines] = useState<LineItem[]>([]);
   const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
   const [view, setView] = useState<ViewKey>("internal");
-  
+
   const [appliances, setAppliances] = useState<AppliancesById>(new Map());
   const [vendorNotes, setVendorNotes] = useState<VendorNotes>(EMPTY_NOTES);
 
+  const [versions, setVersions] = useState<VersionRow[]>([]);
+  const [viewJobId, setViewJobId] = useState<string | null>(null);
+  const [showVersions, setShowVersions] = useState(false);
 
+  useEffect(() => {
+    if (viewJobId != null) setView("internal");
+  }, [viewJobId]);
+
+
+  const currentVersion = useMemo(
+    () => versions.find((v) => v.is_current_version) ?? null,
+    [versions],
+  );
+  const activeJobId = viewJobId ?? currentVersion?.id ?? null;
+  const isPastVersion = viewJobId != null && viewJobId !== currentVersion?.id;
+  const activeVersionLabel = useMemo(() => {
+    const v = versions.find((x) => x.id === activeJobId);
+    return v?.label ?? null;
+  }, [versions, activeJobId]);
+
+  // Load estimate + versions list once per estimate.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      setError(null);
       try {
         const estRes = await supabase
           .from("estimates")
@@ -165,34 +199,115 @@ function ViewEstimate() {
         if (estRes.error) throw new Error(estRes.error.message);
         if (!estRes.data) throw new Error("Estimate not found.");
         if (cancelled) return;
-        setEstimate(estRes.data as unknown as EstimateRow);
+        const est = estRes.data as unknown as EstimateRow;
+        setEstimate(est);
 
-        const jobRes = await supabase
+        const jobsRes = await supabase
           .from("jobs")
-          .select(
-            "id, vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas",
-          )
+          .select("id, created_at, is_current_version")
           .eq("estimate_id", estimateId)
-          .eq("is_current_version", true)
-          .maybeSingle();
-        if (jobRes.error) throw new Error(jobRes.error.message);
-        const jobRow = jobRes.data as
-          | {
-              id: string;
+          .order("created_at", { ascending: true });
+        if (jobsRes.error) throw new Error(jobsRes.error.message);
+        const jobRows = (jobsRes.data ?? []) as Array<{
+          id: string;
+          created_at: string;
+          is_current_version: boolean;
+        }>;
+
+        // Sum line_total per job.
+        const totals = new Map<string, number>();
+        if (jobRows.length > 0) {
+          const jobIds = jobRows.map((j) => j.id);
+          const liRes = await supabase
+            .from("line_items")
+            .select("job_id, line_total")
+            .in("job_id", jobIds);
+          if (!liRes.error && liRes.data) {
+            for (const r of liRes.data as Array<{ job_id: string; line_total: number | null }>) {
+              totals.set(r.job_id, (totals.get(r.job_id) ?? 0) + (Number(r.line_total) || 0));
+            }
+          }
+        }
+
+        const major = parseMajorFromName(est.name);
+        const withLabels: VersionRow[] = jobRows.map((j, idx) => ({
+          id: j.id,
+          created_at: j.created_at,
+          is_current_version: j.is_current_version,
+          grand_total: totals.get(j.id) ?? 0,
+          label: idx === 0 ? `V${major}` : `V${major}.${idx}`,
+        }));
+        if (cancelled) return;
+        setVersions(withLabels);
+      } catch (e) {
+        const err = e as { message?: string };
+        if (!cancelled) setError(err.message ?? "Failed to load estimate.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [estimateId]);
+
+  // Load lines/appliances/vendor notes for the active job version.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        // Resolve job id: explicit viewJobId, or current version.
+        let jobId: string | null = viewJobId;
+        if (!jobId) {
+          const jobRes = await supabase
+            .from("jobs")
+            .select(
+              "id, vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas",
+            )
+            .eq("estimate_id", estimateId)
+            .eq("is_current_version", true)
+            .maybeSingle();
+          if (jobRes.error) throw new Error(jobRes.error.message);
+          const jobRow = jobRes.data as
+            | {
+                id: string;
+                vendor_note_granite: string | null;
+                vendor_note_plumbing: string | null;
+                vendor_note_electric: string | null;
+                vendor_note_gas: string | null;
+              }
+            | null;
+          jobId = jobRow?.id ?? null;
+          if (!cancelled && jobRow) {
+            setVendorNotes({
+              granite: jobRow.vendor_note_granite ?? null,
+              plumbing: jobRow.vendor_note_plumbing ?? null,
+              electric: jobRow.vendor_note_electric ?? null,
+              gas: jobRow.vendor_note_gas ?? null,
+            });
+          }
+        } else {
+          const jobRes = await supabase
+            .from("jobs")
+            .select(
+              "vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas",
+            )
+            .eq("id", jobId)
+            .maybeSingle();
+          if (!jobRes.error && jobRes.data && !cancelled) {
+            const jobRow = jobRes.data as {
               vendor_note_granite: string | null;
               vendor_note_plumbing: string | null;
               vendor_note_electric: string | null;
               vendor_note_gas: string | null;
-            }
-          | null;
-        const jobId = jobRow?.id;
-        if (!cancelled && jobRow) {
-          setVendorNotes({
-            granite: jobRow.vendor_note_granite ?? null,
-            plumbing: jobRow.vendor_note_plumbing ?? null,
-            electric: jobRow.vendor_note_electric ?? null,
-            gas: jobRow.vendor_note_gas ?? null,
-          });
+            };
+            setVendorNotes({
+              granite: jobRow.vendor_note_granite ?? null,
+              plumbing: jobRow.vendor_note_plumbing ?? null,
+              electric: jobRow.vendor_note_electric ?? null,
+              gas: jobRow.vendor_note_gas ?? null,
+            });
+          }
         }
 
         if (jobId) {
@@ -230,16 +345,24 @@ function ViewEstimate() {
             }
             setAppliances(m);
           }
+        } else {
+          setLines([]);
+          setAppliances(new Map());
         }
 
-        const sumRes = await supabase
-          .from("estimate_summaries")
-          .select("grand_total")
-          .eq("id", estimateId)
-          .maybeSingle();
-        if (!sumRes.error && sumRes.data && !cancelled) {
-          const s = sumRes.data as SummaryRow;
-          setSummaryTotal(s.grand_total == null ? null : Number(s.grand_total));
+        // Only pull estimate_summaries for the current version.
+        if (!viewJobId) {
+          const sumRes = await supabase
+            .from("estimate_summaries")
+            .select("grand_total")
+            .eq("id", estimateId)
+            .maybeSingle();
+          if (!sumRes.error && sumRes.data && !cancelled) {
+            const s = sumRes.data as SummaryRow;
+            setSummaryTotal(s.grand_total == null ? null : Number(s.grand_total));
+          }
+        } else {
+          setSummaryTotal(null);
         }
       } catch (e) {
         const err = e as { message?: string };
@@ -251,7 +374,8 @@ function ViewEstimate() {
     return () => {
       cancelled = true;
     };
-  }, [estimateId]);
+  }, [estimateId, viewJobId]);
+
 
   const grouped = useMemo(() => {
     const map = new Map<string, LineItem[]>();
@@ -315,8 +439,18 @@ function ViewEstimate() {
           </ActionLink>
         )}
         <div className="flex items-center gap-2">
-          <NewVersionButton estimateId={estimate.id} />
-          {estimate.status === "draft" && (
+          {versions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowVersions((s) => !s)}
+              className={actionButtonClasses("secondary")}
+            >
+              <History className="h-4 w-4" strokeWidth={3} />
+              Versions ({versions.length})
+            </button>
+          )}
+          {!isPastVersion && <NewVersionButton estimateId={estimate.id} />}
+          {!isPastVersion && estimate.status === "draft" && (
             <ActionLink
               to="/estimates/create/setup"
               search={{ id: estimate.id }}
@@ -328,6 +462,79 @@ function ViewEstimate() {
           )}
         </div>
       </div>
+
+      {showVersions && versions.length > 0 && (
+        <div className="mb-4 rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden">
+          <table className="w-full text-[13px]">
+            <thead>
+              <tr className="bg-black text-white">
+                <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">Version</th>
+                <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">Created</th>
+                <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">Grand total</th>
+                <th className="px-4 py-2.5" />
+              </tr>
+            </thead>
+            <tbody>
+              {[...versions].reverse().map((v) => {
+                const isActive = v.id === activeJobId;
+                const created = new Date(v.created_at).toLocaleString();
+                return (
+                  <tr key={v.id} className="border-t border-[var(--brand-border)]">
+                    <td className="px-4 py-2.5 text-[#111] font-semibold">
+                      {v.label}
+                      {v.is_current_version && (
+                        <span className="ml-2 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-800">
+                          Current
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-[#111] tabular-nums">{created}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
+                      {usd.format(v.grand_total)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {v.is_current_version ? (
+                        <button
+                          type="button"
+                          className={actionButtonClasses("secondary")}
+                          onClick={() => setViewJobId(null)}
+                          disabled={!isPastVersion}
+                        >
+                          {isActive ? "Viewing" : "View"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={actionButtonClasses(isActive ? "primary" : "secondary")}
+                          onClick={() => setViewJobId(v.id)}
+                        >
+                          {isActive ? "Viewing" : "View"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {isPastVersion && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-[6px] border border-amber-300 bg-amber-50 px-4 py-3">
+          <p className="text-[13px] font-semibold text-amber-900">
+            Viewing {activeVersionLabel ?? "past version"} — past version (read-only)
+          </p>
+          <button
+            type="button"
+            onClick={() => setViewJobId(null)}
+            className={actionButtonClasses("primary")}
+          >
+            Return to current
+          </button>
+        </div>
+      )}
+
 
 
 
@@ -397,28 +604,33 @@ function ViewEstimate() {
         return (
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
-              {allViews.map((v) => {
-                const selected = v.key === view;
-                return (
-                  <button
-                    key={v.key}
-                    type="button"
-                    onClick={() => setView(v.key)}
-                    className={actionButtonClasses(selected ? "primary" : "secondary")}
-                  >
-                    {v.label}
-                  </button>
-                );
-              })}
+              {!isPastVersion &&
+                allViews.map((v) => {
+                  const selected = v.key === view;
+                  return (
+                    <button
+                      key={v.key}
+                      type="button"
+                      onClick={() => setView(v.key)}
+                      className={actionButtonClasses(selected ? "primary" : "secondary")}
+                    >
+                      {v.label}
+                    </button>
+                  );
+                })}
             </div>
-            <EstimatePdfDownloadLoader
-              view={view}
-              estimateName={estimate.name ?? "Estimate"}
-              customer={estimate.customers ?? null}
-              lines={pdfLines}
-              appliances={appliances}
-              vendorNotes={vendorNotes}
-            />
+
+            {!isPastVersion && (
+              <EstimatePdfDownloadLoader
+                view={view}
+                estimateName={estimate.name ?? "Estimate"}
+                customer={estimate.customers ?? null}
+                lines={pdfLines}
+                appliances={appliances}
+                vendorNotes={vendorNotes}
+              />
+            )}
+
           </div>
         );
       })()}
