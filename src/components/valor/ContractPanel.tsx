@@ -78,8 +78,12 @@ export type ContractRow = {
   completion_days: number | null;
   start_date: string | null;
   notes: string | null;
+  overhead_amount: number | null;
+  profit_amount: number | null;
+  profit_pct: number | null;
   created_at: string;
 };
+
 
 /**
  * Create a new contract row for a customer + estimate. Runs the full prefill
