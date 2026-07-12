@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
-import { getCustomerFileUrl } from "@/lib/customerFiles";
+import { PdfPreview } from "@/components/valor/PdfPreview";
 import {
   CONTRACT_TYPES,
   ContractForm,
