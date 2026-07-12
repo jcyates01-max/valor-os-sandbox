@@ -62,7 +62,6 @@ function NewContractWizard() {
   const [frameplans, setFrameplans] = useState<FrameplanFile[] | null>(null);
   const [frameplanId, setFrameplanId] = useState<string | null>(null);
   const [frameplanSkipped, setFrameplanSkipped] = useState(false);
-  const [frameplanPreviewUrl, setFrameplanPreviewUrl] = useState<string | null>(null);
 
   // Step 2 state
   const [estimates, setEstimates] = useState<EstimateOption[] | null>(null);
