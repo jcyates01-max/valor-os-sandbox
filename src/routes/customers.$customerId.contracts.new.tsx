@@ -258,7 +258,7 @@ function NewContractWizard() {
                 setFrameplanId(null);
                 setFrameplanSkipped(true);
               }}
-              previewUrl={frameplanPreviewUrl}
+              selectedFrameplan={selectedFrameplan}
             />
           )}
 
