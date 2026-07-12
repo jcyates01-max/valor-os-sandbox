@@ -148,6 +148,79 @@ export function validateDraws(draws: DrawRow[], grandTotal: number): DrawValidat
   };
 }
 
+// ----- Markup negotiation solver (locked-appliance model) ---------------------
+// Business rule: appliance lines keep their brand-derived markup and NEVER move
+// with the estimate-wide override. So for negotiation the job splits into two
+// buckets: the LOCKED appliance price, and everything else at cost. Then:
+//
+//     grandTotal = appliancePriceTotal + nonApplianceCost × (1 + override/100)
+//
+// Cost Plus negotiates the override (solve for total); Lump Sum negotiates the
+// total (solve for override). The app writes the solved override back as a NEW
+// ESTIMATE VERSION and recomputes lines — the recomputed grand total (which may
+// differ from a typed target by a few cents, because each line rounds to cents)
+// is what snapshots onto the contract. solveMarkupFromTotal therefore returns
+// FULL PRECISION — round only for display, never before recomputing.
+//
+// ⚠️ Unit reminder: whole-number percents here (25 = 25%). pricing.ts wants a
+// decimal fraction — the app converts (25 → 0.25) when writing the override.
+
+export interface NegotiationBucket {
+  appliancePriceTotal: number; // marked-up appliance total — the LOCKED bucket
+  nonApplianceCost: number;    // pre-markup cost of every non-appliance line
+}
+
+function assertBucket(b: NegotiationBucket): void {
+  if (!Number.isFinite(b.appliancePriceTotal) || b.appliancePriceTotal < 0) {
+    throw new Error(`negotiation: appliancePriceTotal must be >= 0 (got ${b.appliancePriceTotal})`);
+  }
+  if (!Number.isFinite(b.nonApplianceCost) || b.nonApplianceCost < 0) {
+    throw new Error(`negotiation: nonApplianceCost must be >= 0 (got ${b.nonApplianceCost})`);
+  }
+}
+
+/** Cost Plus direction: given the agreed override %, the resulting grand total
+ *  (rounded to cents — this is a display prediction; the recompute is truth). */
+export function solveTotalFromMarkup(bucket: NegotiationBucket, overridePct: number): number {
+  assertBucket(bucket);
+  if (!Number.isFinite(overridePct)) {
+    throw new Error(`negotiation: overridePct must be a finite percent (got ${overridePct})`);
+  }
+  const totalCents =
+    toCents(bucket.appliancePriceTotal) +
+    Math.round(toCents(bucket.nonApplianceCost) * (1 + overridePct / 100));
+  return fromCents(totalCents);
+}
+
+/** Lump Sum direction: given the negotiated final price, the override % that
+ *  produces it. Near-full precision: snapped to 10 decimal places, which sheds
+ *  IEEE float noise (e.g. 30.000000000000004) while staying orders of magnitude
+ *  below any cent-level effect. Do NOT round further before feeding the recompute.
+ *  Throws when nonApplianceCost is 0 (nothing adjustable to solve against). */
+export function solveMarkupFromTotal(bucket: NegotiationBucket, targetTotal: number): number {
+  assertBucket(bucket);
+  if (!Number.isFinite(targetTotal)) {
+    throw new Error(`negotiation: targetTotal must be a finite number (got ${targetTotal})`);
+  }
+  if (bucket.nonApplianceCost <= 0) {
+    throw new Error("negotiation: nonApplianceCost must be > 0 to solve for a markup override");
+  }
+  const raw = ((targetTotal - bucket.appliancePriceTotal) / bucket.nonApplianceCost - 1) * 100;
+  return Math.round(raw * 1e10) / 1e10; // snap: kills float noise, preserves solvability
+}
+
+/** Display metric: what the customer's price implies across the WHOLE job
+ *  (total/cost − 1), appliances included. Rounded to 2dp for display. */
+export function effectiveMarkupPct(totalCost: number, grandTotal: number): number {
+  if (!Number.isFinite(totalCost) || totalCost <= 0) {
+    throw new Error(`effective markup: totalCost must be > 0 (got ${totalCost})`);
+  }
+  if (!Number.isFinite(grandTotal)) {
+    throw new Error(`effective markup: grandTotal must be finite (got ${grandTotal})`);
+  }
+  return round2((grandTotal / totalCost - 1) * 100);
+}
+
 /**
  * Seed the ODK default draw schedule: 50% deposit / 50% at completion.
  * Penny-safe on odd cents — the DEPOSIT gets the extra cent, so the two rows
