@@ -757,3 +757,40 @@ function VendorView({
     </div>
   );
 }
+
+function NewVersionButton({ estimateId }: { estimateId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const onClick = async () => {
+    if (busy) return;
+    const ok = window.confirm(
+      "Create a new version of this estimate? A duplicate of the current version will become the new current version.",
+    );
+    if (!ok) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await cloneEstimateVersion(estimateId);
+      window.location.reload();
+    } catch (e) {
+      const m = e as { message?: string };
+      setErr(m.message ?? "Failed to create new version.");
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={busy}
+        className={actionButtonClasses("secondary")}
+      >
+        <GitBranch className="h-4 w-4" strokeWidth={3} />
+        {busy ? "Creating…" : "New version"}
+      </button>
+      {err && <span className="text-xs text-red-600">{err}</span>}
+    </div>
+  );
+}
+
