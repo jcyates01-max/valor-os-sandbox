@@ -1,6 +1,7 @@
 import { forwardRef, useImperativeHandle, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
+import { NegotiationPanel } from "@/components/valor/NegotiationPanel";
 import { estimatePdfFilename } from "@/lib/utils";
 
 export type ContractType = "lump_sum" | "cost_plus" | "cost_plus_management";
@@ -256,7 +257,6 @@ export const ContractForm = forwardRef<
 
   const strapLink = useMemo(() => strapLinkFor(row.county ?? ""), [row.county]);
   const isLumpSum = row.contract_type === "lump_sum";
-  const isCostPlus = row.contract_type === "cost_plus";
   const isCPM = row.contract_type === "cost_plus_management";
   const typeLabel = CONTRACT_TYPE_LABEL[row.contract_type];
   const isDraft = (row.status ?? "draft") === "draft";
@@ -360,27 +360,30 @@ export const ContractForm = forwardRef<
         </div>
       )}
 
-      <div>
-        <h3 className="text-[13px] font-semibold text-[#111] mb-3">Money</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className={labelCls}>Grand total ($)</label>
-            <input type="number" step="0.01" className={inputCls} value={row.grand_total ?? ""} onChange={(e) => upd("grand_total", e.target.value === "" ? null : Number(e.target.value))} />
-          </div>
-          {(isCostPlus || isCPM) && (
-            <div>
-              <label className={labelCls}>Cost amount ($)</label>
-              <input type="number" step="0.01" className={inputCls} value={row.cost_amount ?? ""} onChange={(e) => upd("cost_amount", e.target.value === "" ? null : Number(e.target.value))} />
-            </div>
-          )}
-          {isCPM && (
+      <NegotiationPanel estimateId={row.estimate_id} isDraft={isDraft} />
+
+      {isCPM && (
+        <div>
+          <h3 className="text-[13px] font-semibold text-[#111] mb-3">Management</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className={labelCls}>Management rate ($/hr)</label>
-              <input type="number" step="0.01" className={inputCls} value={row.management_hourly_rate ?? ""} onChange={(e) => upd("management_hourly_rate", e.target.value === "" ? null : Number(e.target.value))} />
+              <input
+                type="number"
+                step="0.01"
+                className={inputCls}
+                value={row.management_hourly_rate ?? ""}
+                onChange={(e) =>
+                  upd(
+                    "management_hourly_rate",
+                    e.target.value === "" ? null : Number(e.target.value),
+                  )
+                }
+              />
             </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div>
         <h3 className="text-[13px] font-semibold text-[#111] mb-3">Completion Terms</h3>
