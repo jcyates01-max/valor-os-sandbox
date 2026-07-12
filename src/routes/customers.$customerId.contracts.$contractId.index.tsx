@@ -67,8 +67,6 @@ function ContractDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewMode, setPreviewMode] = useState<"frameplan" | "estimate" | null>(null);
-  const [frameplanUrl, setFrameplanUrl] = useState<string | null>(null);
-  const [frameplanUrlLoading, setFrameplanUrlLoading] = useState(false);
 
   async function load() {
     setLoading(true);
