@@ -4,7 +4,7 @@ import { ArrowLeft, FileText, Pencil, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
-import { getCustomerFileUrl } from "@/lib/customerFiles";
+import { PdfPreview } from "@/components/valor/PdfPreview";
 import {
   CONTRACT_TYPE_LABEL,
   type ContractRow,
