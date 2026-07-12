@@ -242,6 +242,47 @@ function ContractDetailPage() {
           )}
         </div>
 
+        <div>
+          <h3 className="text-[13px] font-semibold text-[#111] mb-3 border-b border-[var(--brand-border)] pb-2">
+            Source Documents
+          </h3>
+          <ul className="divide-y divide-border rounded-md border border-border bg-card">
+            {frameplan && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode("frameplan")}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors"
+                >
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)] w-[90px] shrink-0">
+                    Frameplan
+                  </span>
+                  <span className="flex-1 truncate text-[13px] text-[#111]">
+                    {frameplan.file_name ?? frameplan.storage_path.split("/").pop()}
+                  </span>
+                </button>
+              </li>
+            )}
+            <li>
+              <button
+                type="button"
+                onClick={() => setPreviewMode("estimate")}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors"
+              >
+                <FileText className="h-4 w-4 text-muted-foreground" />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)] w-[90px] shrink-0">
+                  Estimate
+                </span>
+                <span className="flex-1 truncate text-[13px] text-[#111]">
+                  {estimateName ?? row.estimate_title ?? "View estimate"}
+                </span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+
         <Group title="Parties & Property">
           <Field label="Execution date" value={fmt(row.execution_date)} />
           <Field label="County" value={fmt(row.county)} />
