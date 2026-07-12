@@ -10,7 +10,7 @@ import {
   type ContractStatus,
 } from "@/components/valor/ContractPanel";
 
-export const Route = createFileRoute("/customers/$customerId/contracts/$contractId")({
+export const Route = createFileRoute("/customers/$customerId/contracts/$contractId/")({
   head: () => ({ meta: [{ title: "Contract — Valor Estimator" }] }),
   component: () => (
     <AuthGate>
