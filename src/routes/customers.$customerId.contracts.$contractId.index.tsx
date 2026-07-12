@@ -341,8 +341,89 @@ function ContractDetailPage() {
           <Field label="Notes" value={fmt(row.notes)} full />
         </Group>
       </section>
+
+      {previewMode === "frameplan" && frameplan && (
+        <PreviewModal
+          title={frameplan.file_name ?? "Frameplan"}
+          onClose={() => setPreviewMode(null)}
+        >
+          {frameplanUrlLoading || !frameplanUrl ? (
+            <div className="flex h-full items-center justify-center">
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/30 border-t-white" />
+            </div>
+          ) : (
+            <object
+              data={frameplanUrl}
+              type="application/pdf"
+              className="w-full h-full bg-white"
+            >
+              <div className="p-6 text-sm text-white">
+                Preview not available in this browser.{" "}
+                <a
+                  href={frameplanUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#04bcbc] hover:underline"
+                >
+                  Open PDF
+                </a>
+              </div>
+            </object>
+          )}
+        </PreviewModal>
+      )}
+
+      {previewMode === "estimate" && (
+        <PreviewModal
+          title={estimateName ?? row.estimate_title ?? "Estimate"}
+          onClose={() => setPreviewMode(null)}
+        >
+          <iframe
+            title="Estimate preview"
+            src={`/estimates/${row.estimate_id}`}
+            className="w-full h-full bg-white"
+            style={{ border: "0" }}
+          />
+        </PreviewModal>
+      )}
     </main>
   );
+}
+
+function PreviewModal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="relative flex h-[90vh] w-[90vw] max-w-6xl flex-col rounded-md bg-black shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between gap-4 px-4 py-2 bg-black text-white">
+          <span className="truncate text-sm">{title}</span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close preview"
+            className="rounded-full bg-white/10 p-1.5 hover:bg-white/20"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-hidden">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 }
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
