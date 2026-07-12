@@ -314,17 +314,21 @@ function ViewEstimate() {
             Back
           </ActionLink>
         )}
-        {estimate.status === "draft" && (
-          <ActionLink
-            to="/estimates/create/setup"
-            search={{ id: estimate.id }}
-            variant="primary"
-          >
-            <Pencil className="h-4 w-4" strokeWidth={3} />
-            Edit
-          </ActionLink>
-        )}
+        <div className="flex items-center gap-2">
+          <NewVersionButton estimateId={estimate.id} />
+          {estimate.status === "draft" && (
+            <ActionLink
+              to="/estimates/create/setup"
+              search={{ id: estimate.id }}
+              variant="primary"
+            >
+              <Pencil className="h-4 w-4" strokeWidth={3} />
+              Edit
+            </ActionLink>
+          )}
+        </div>
       </div>
+
 
 
       <BrandHeader />
