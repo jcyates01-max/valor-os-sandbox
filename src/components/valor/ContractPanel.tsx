@@ -217,6 +217,7 @@ export const ContractForm = forwardRef<
     setMsg(null);
     setErr(null);
     const payload = {
+      contract_type: row.contract_type,
       execution_date: row.execution_date,
       owner1_name: row.owner1_name,
       owner2_name: row.owner2_name,
@@ -258,16 +259,35 @@ export const ContractForm = forwardRef<
   const isCostPlus = row.contract_type === "cost_plus";
   const isCPM = row.contract_type === "cost_plus_management";
   const typeLabel = CONTRACT_TYPE_LABEL[row.contract_type];
+  const isDraft = (row.status ?? "draft") === "draft";
 
   return (
     <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-6 shadow-[var(--shadow-card)] space-y-6">
-      <div>
-        <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111]">
-          Contract — {typeLabel}
-        </h2>
-        <p className="text-[11px] text-[var(--brand-muted)] mt-1">
-          Overhead % (snapshot): {row.overhead_pct ?? "—"}
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-display font-bold text-[16px] uppercase tracking-[0.06em] text-[#111]">
+            Contract — {typeLabel}
+          </h2>
+          <p className="text-[11px] text-[var(--brand-muted)] mt-1">
+            Overhead % (snapshot): {row.overhead_pct ?? "—"}
+          </p>
+        </div>
+        <div className="min-w-[220px]">
+          <label className={labelCls}>Contract type</label>
+          {isDraft ? (
+            <select
+              className={inputCls}
+              value={row.contract_type}
+              onChange={(e) => upd("contract_type", e.target.value as ContractType)}
+            >
+              {CONTRACT_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+            </select>
+          ) : (
+            <p className="text-[13px] text-[#111]">{typeLabel}</p>
+          )}
+        </div>
       </div>
 
       <div>
