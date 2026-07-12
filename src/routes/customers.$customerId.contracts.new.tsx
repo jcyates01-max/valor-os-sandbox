@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
-import { getCustomerFileUrl } from "@/lib/customerFiles";
+import { PdfPreview } from "@/components/valor/PdfPreview";
 import {
   CONTRACT_TYPES,
   ContractForm,
@@ -62,7 +62,6 @@ function NewContractWizard() {
   const [frameplans, setFrameplans] = useState<FrameplanFile[] | null>(null);
   const [frameplanId, setFrameplanId] = useState<string | null>(null);
   const [frameplanSkipped, setFrameplanSkipped] = useState(false);
-  const [frameplanPreviewUrl, setFrameplanPreviewUrl] = useState<string | null>(null);
 
   // Step 2 state
   const [estimates, setEstimates] = useState<EstimateOption[] | null>(null);
@@ -123,26 +122,10 @@ function NewContractWizard() {
     };
   }, [customerId]);
 
-  // Sign frameplan preview URL when selected
-  useEffect(() => {
-    if (!frameplanId) {
-      setFrameplanPreviewUrl(null);
-      return;
-    }
-    const f = (frameplans ?? []).find((x) => x.id === frameplanId);
-    if (!f) return;
-    let cancelled = false;
-    getCustomerFileUrl(f.storage_path)
-      .then((u) => {
-        if (!cancelled) setFrameplanPreviewUrl(u);
-      })
-      .catch(() => {
-        if (!cancelled) setFrameplanPreviewUrl(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [frameplanId, frameplans]);
+  const selectedFrameplan = useMemo(
+    () => (frameplans ?? []).find((x) => x.id === frameplanId) ?? null,
+    [frameplans, frameplanId],
+  );
 
   const canContinue = useMemo(() => {
     if (step === 0) return frameplanId !== null || frameplanSkipped;
@@ -275,7 +258,7 @@ function NewContractWizard() {
                 setFrameplanId(null);
                 setFrameplanSkipped(true);
               }}
-              previewUrl={frameplanPreviewUrl}
+              selectedFrameplan={selectedFrameplan}
             />
           )}
 
@@ -377,7 +360,7 @@ function StepFrameplan({
   onSelect,
   skipped,
   onSkip,
-  previewUrl,
+  selectedFrameplan,
 }: {
   customerId: string;
   frameplans: FrameplanFile[] | null;
@@ -385,7 +368,7 @@ function StepFrameplan({
   onSelect: (id: string) => void;
   skipped: boolean;
   onSkip: () => void;
-  previewUrl: string | null;
+  selectedFrameplan: FrameplanFile | null;
 }) {
   return (
     <section className="space-y-5">
@@ -451,27 +434,12 @@ function StepFrameplan({
             })}
           </ul>
 
-          {previewUrl && (
-            <div className="rounded-md border border-border overflow-hidden bg-white">
-              <object
-                data={previewUrl}
-                type="application/pdf"
-                className="w-full"
-                style={{ height: "600px" }}
-              >
-                <div className="p-4 text-sm">
-                  Preview not available in this browser.{" "}
-                  <a
-                    href={previewUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary hover:underline"
-                  >
-                    Open PDF
-                  </a>
-                </div>
-              </object>
-            </div>
+          {selectedFrameplan && (
+            <PdfPreview
+              storagePath={selectedFrameplan.storage_path}
+              title={selectedFrameplan.file_name ?? "Frameplan"}
+              height={600}
+            />
           )}
         </>
       )}

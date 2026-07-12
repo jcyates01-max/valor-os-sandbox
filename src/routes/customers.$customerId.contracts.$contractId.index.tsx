@@ -4,7 +4,7 @@ import { ArrowLeft, FileText, Pencil, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
-import { getCustomerFileUrl } from "@/lib/customerFiles";
+import { PdfPreview } from "@/components/valor/PdfPreview";
 import {
   CONTRACT_TYPE_LABEL,
   type ContractRow,
@@ -67,8 +67,6 @@ function ContractDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewMode, setPreviewMode] = useState<"frameplan" | "estimate" | null>(null);
-  const [frameplanUrl, setFrameplanUrl] = useState<string | null>(null);
-  const [frameplanUrlLoading, setFrameplanUrlLoading] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -112,27 +110,7 @@ function ContractDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId]);
 
-  useEffect(() => {
-    if (previewMode !== "frameplan" || !frameplan) {
-      if (previewMode !== "frameplan") setFrameplanUrl(null);
-      return;
-    }
-    let cancelled = false;
-    setFrameplanUrlLoading(true);
-    getCustomerFileUrl(frameplan.storage_path)
-      .then((u) => {
-        if (!cancelled) setFrameplanUrl(u);
-      })
-      .catch(() => {
-        if (!cancelled) setFrameplanUrl(null);
-      })
-      .finally(() => {
-        if (!cancelled) setFrameplanUrlLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [previewMode, frameplan]);
+
 
   useEffect(() => {
     if (previewMode === null) return;
@@ -347,29 +325,13 @@ function ContractDetailPage() {
           title={frameplan.file_name ?? "Frameplan"}
           onClose={() => setPreviewMode(null)}
         >
-          {frameplanUrlLoading || !frameplanUrl ? (
-            <div className="flex h-full items-center justify-center">
-              <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/30 border-t-white" />
-            </div>
-          ) : (
-            <object
-              data={frameplanUrl}
-              type="application/pdf"
-              className="w-full h-full bg-white"
-            >
-              <div className="p-6 text-sm text-white">
-                Preview not available in this browser.{" "}
-                <a
-                  href={frameplanUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[#04bcbc] hover:underline"
-                >
-                  Open PDF
-                </a>
-              </div>
-            </object>
-          )}
+          <div className="h-full w-full bg-white p-3 overflow-auto">
+            <PdfPreview
+              storagePath={frameplan.storage_path}
+              title={frameplan.file_name ?? "Frameplan"}
+              height="calc(90vh - 100px)"
+            />
+          </div>
         </PreviewModal>
       )}
 
