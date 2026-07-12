@@ -417,6 +417,33 @@ export const ContractForm = forwardRef<
         </div>
       )}
 
+      {!isLumpSum && (
+        <div>
+          <h3 className="text-[13px] font-semibold text-[#111] mb-3">Money</h3>
+          <FeeLines
+            contractType={row.contract_type}
+            costAmount={row.cost_amount}
+            grandTotal={row.grand_total}
+            overheadPct={row.overhead_pct}
+            managementHourlyRate={row.management_hourly_rate}
+          />
+          <p className="text-[11px] text-[var(--brand-muted)] mt-2">
+            Fees are recomputed and saved when you Save the contract.
+          </p>
+        </div>
+      )}
+
+      <div>
+        <h3 className="text-[13px] font-semibold text-[#111] mb-3">Draw Schedule</h3>
+        <DrawSchedule
+          contractId={row.id}
+          grandTotal={row.grand_total}
+          editable={isDraft}
+        />
+      </div>
+
+
+
       <div>
         <h3 className="text-[13px] font-semibold text-[#111] mb-3">Completion Terms</h3>
         <label className="flex items-center gap-2 text-[13px] text-[#111] mb-3">
