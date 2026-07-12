@@ -385,13 +385,25 @@ export function NegotiationPanel({
       const upd = await supabase.from("contracts").update(snapshot).eq("id", contractId);
       if (upd.error) throw new Error("contract snapshot failed: " + upd.error.message);
 
+      // Recompute + persist fee columns so they match the new cost/total/overhead trio.
+      const feePatch = await writeContractFees(contractId, {
+        contract_type: contractType,
+        cost_amount: totalCost,
+        grand_total: grandTotal,
+        overhead_pct: overheadPct,
+      });
+
       // Local UI reflects the newly-snapshotted values.
       onApplied?.({
         grand_total: grandTotal,
         cost_amount: totalCost,
         estimate_title: estimateTitle,
         estimate_date: estimateDate,
+        overhead_amount: feePatch.overhead_amount,
+        profit_amount: feePatch.profit_amount,
+        profit_pct: feePatch.profit_pct,
       });
+
 
       // Refresh in-panel figures (current grand total, effective markup, prefill).
       setLoaded({
