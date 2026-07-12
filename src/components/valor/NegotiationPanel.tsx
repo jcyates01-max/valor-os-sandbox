@@ -43,15 +43,24 @@ const labelCls =
 const inputCls =
   "w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[13px] text-[#111] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent,#111)] disabled:bg-neutral-100 disabled:text-neutral-500";
 
+export type ContractSnapshotPatch = Partial<
+  Pick<ContractRow, "grand_total" | "cost_amount" | "estimate_title" | "estimate_date">
+>;
+
 export function NegotiationPanel({
+  contractId,
   estimateId,
   isDraft,
+  onApplied,
 }: {
+  contractId: string;
   estimateId: string;
   isDraft: boolean;
+  onApplied?: (patch: ContractSnapshotPatch) => void;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
+
 
   // Live inputs — never persisted.
   const [overrideStr, setOverrideStr] = useState<string>("");
