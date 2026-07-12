@@ -7,6 +7,7 @@ import {
   validateDraws,
   type DrawRow as MathDrawRow,
 } from "@/lib/contract";
+import { evaluateFormula } from "@/lib/formula";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
 import type { ContractType } from "@/components/valor/ContractPanel";
 
@@ -496,16 +497,34 @@ function DrawAmountInput({
   useEffect(() => setV(value == null ? "" : String(value)), [value]);
   return (
     <input
-      type="number"
-      step="0.01"
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      spellCheck={false}
       className={`${inputCls} text-right tabular-nums`}
       value={v}
       onChange={(e) => setV(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          (e.currentTarget as HTMLInputElement).blur();
+        }
+      }}
       onBlur={() => {
-        const parsed = v.trim() === "" ? null : Number(v);
-        if (parsed != null && !Number.isFinite(parsed)) return;
+        const result = evaluateFormula(v);
+        if (!result.ok) {
+          setV(value == null ? "" : String(value));
+          return;
+        }
+        const raw = result.value;
+        const parsed =
+          raw == null ? null : Math.round(Number(raw) * 100) / 100;
         const cur = value == null ? null : Number(value);
-        if (parsed === cur) return;
+        if (parsed === cur) {
+          setV(parsed == null ? "" : String(parsed));
+          return;
+        }
+        setV(parsed == null ? "" : String(parsed));
         onCommit(parsed);
       }}
     />
@@ -537,22 +556,40 @@ function DrawPctInput({
   }
   return (
     <input
-      type="number"
-      step="0.01"
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      spellCheck={false}
       className={`${inputCls} text-right tabular-nums`}
       value={v}
       onChange={(e) => setV(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          (e.currentTarget as HTMLInputElement).blur();
+        }
+      }}
       onBlur={() => {
-        const trimmed = v.trim();
-        if (trimmed === "") {
+        if (v.trim() === "") {
           if (amount != null) onCommit(null);
           return;
         }
-        const pct = Number(trimmed);
-        if (!Number.isFinite(pct)) return;
-        const newAmount = Math.round((pct / 100) * grandTotal * 100) / 100;
+        const result = evaluateFormula(v);
+        if (!result.ok) {
+          setV(derived);
+          return;
+        }
+        const pct = result.value;
+        if (pct == null) {
+          if (amount != null) onCommit(null);
+          return;
+        }
+        const newAmount = Math.round((Number(pct) / 100) * grandTotal * 100) / 100;
         const cur = amount == null ? null : Number(amount);
-        if (newAmount === cur) return;
+        if (newAmount === cur) {
+          setV(derived);
+          return;
+        }
         onCommit(newAmount);
       }}
     />
