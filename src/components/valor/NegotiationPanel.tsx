@@ -9,7 +9,9 @@ import {
 import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import { recomputeLines } from "@/lib/recompute";
 import { estimatePdfFilename } from "@/lib/utils";
-import type { ContractRow } from "@/components/valor/ContractPanel";
+import { writeContractFees } from "@/lib/contractFees";
+import type { ContractRow, ContractType } from "@/components/valor/ContractPanel";
+
 
 
 
@@ -44,20 +46,34 @@ const inputCls =
   "w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[13px] text-[#111] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent,#111)] disabled:bg-neutral-100 disabled:text-neutral-500";
 
 export type ContractSnapshotPatch = Partial<
-  Pick<ContractRow, "grand_total" | "cost_amount" | "estimate_title" | "estimate_date">
+  Pick<
+    ContractRow,
+    | "grand_total"
+    | "cost_amount"
+    | "estimate_title"
+    | "estimate_date"
+    | "overhead_amount"
+    | "profit_amount"
+    | "profit_pct"
+  >
 >;
 
 export function NegotiationPanel({
   contractId,
   estimateId,
+  contractType,
+  overheadPct,
   isDraft,
   onApplied,
 }: {
   contractId: string;
   estimateId: string;
+  contractType: ContractType;
+  overheadPct: number | null;
   isDraft: boolean;
   onApplied?: (patch: ContractSnapshotPatch) => void;
 }) {
+
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -369,13 +385,25 @@ export function NegotiationPanel({
       const upd = await supabase.from("contracts").update(snapshot).eq("id", contractId);
       if (upd.error) throw new Error("contract snapshot failed: " + upd.error.message);
 
+      // Recompute + persist fee columns so they match the new cost/total/overhead trio.
+      const feePatch = await writeContractFees(contractId, {
+        contract_type: contractType,
+        cost_amount: totalCost,
+        grand_total: grandTotal,
+        overhead_pct: overheadPct,
+      });
+
       // Local UI reflects the newly-snapshotted values.
       onApplied?.({
         grand_total: grandTotal,
         cost_amount: totalCost,
         estimate_title: estimateTitle,
         estimate_date: estimateDate,
+        overhead_amount: feePatch.overhead_amount,
+        profit_amount: feePatch.profit_amount,
+        profit_pct: feePatch.profit_pct,
       });
+
 
       // Refresh in-panel figures (current grand total, effective markup, prefill).
       setLoaded({

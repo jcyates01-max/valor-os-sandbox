@@ -2,7 +2,10 @@ import { forwardRef, useImperativeHandle, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
 import { NegotiationPanel } from "@/components/valor/NegotiationPanel";
+import { DrawSchedule, FeeLines } from "@/components/valor/ContractExtras";
+import { writeContractFees } from "@/lib/contractFees";
 import { estimatePdfFilename } from "@/lib/utils";
+
 
 export type ContractType = "lump_sum" | "cost_plus" | "cost_plus_management";
 export type ContractStatus = "draft" | "sent" | "approved";
@@ -75,8 +78,12 @@ export type ContractRow = {
   completion_days: number | null;
   start_date: string | null;
   notes: string | null;
+  overhead_amount: number | null;
+  profit_amount: number | null;
+  profit_pct: number | null;
   created_at: string;
 };
+
 
 /**
  * Create a new contract row for a customer + estimate. Runs the full prefill
@@ -242,7 +249,25 @@ export const ContractForm = forwardRef<
     if (res.error) {
       setErr(res.error.message);
     } else {
-      const updated = res.data as unknown as ContractRow;
+      let updated = res.data as unknown as ContractRow;
+      // Recompute and persist fee columns so they always match the stored
+      // cost/total/overhead trio. Lump Sum writes nulls.
+      try {
+        const fees = await writeContractFees(row.id, {
+          contract_type: updated.contract_type,
+          cost_amount: updated.cost_amount,
+          grand_total: updated.grand_total,
+          overhead_pct: updated.overhead_pct,
+        });
+        updated = {
+          ...updated,
+          overhead_amount: fees.overhead_amount,
+          profit_amount: fees.profit_amount,
+          profit_pct: fees.profit_pct,
+        };
+      } catch (e) {
+        setErr((e as { message?: string }).message ?? "Failed to write contract fees.");
+      }
       setRow(updated);
       onSaved?.(updated);
       setMsg("Saved.");
@@ -251,6 +276,7 @@ export const ContractForm = forwardRef<
     setSaving(false);
     return ok;
   }
+
 
   useImperativeHandle(ref, () => ({ save }));
 
@@ -363,9 +389,12 @@ export const ContractForm = forwardRef<
       <NegotiationPanel
         contractId={row.id}
         estimateId={row.estimate_id}
+        contractType={row.contract_type}
+        overheadPct={row.overhead_pct}
         isDraft={isDraft}
         onApplied={(next) => setRow((r) => ({ ...r, ...next }))}
       />
+
 
 
       {isCPM && (
@@ -390,6 +419,33 @@ export const ContractForm = forwardRef<
           </div>
         </div>
       )}
+
+      {!isLumpSum && (
+        <div>
+          <h3 className="text-[13px] font-semibold text-[#111] mb-3">Money</h3>
+          <FeeLines
+            contractType={row.contract_type}
+            costAmount={row.cost_amount}
+            grandTotal={row.grand_total}
+            overheadPct={row.overhead_pct}
+            managementHourlyRate={row.management_hourly_rate}
+          />
+          <p className="text-[11px] text-[var(--brand-muted)] mt-2">
+            Fees are recomputed and saved when you Save the contract.
+          </p>
+        </div>
+      )}
+
+      <div>
+        <h3 className="text-[13px] font-semibold text-[#111] mb-3">Draw Schedule</h3>
+        <DrawSchedule
+          contractId={row.id}
+          grandTotal={row.grand_total}
+          editable={isDraft}
+        />
+      </div>
+
+
 
       <div>
         <h3 className="text-[13px] font-semibold text-[#111] mb-3">Completion Terms</h3>
