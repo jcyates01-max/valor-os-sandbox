@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   effectiveMarkupPct,
@@ -6,6 +6,12 @@ import {
   solveTotalFromMarkup,
   type NegotiationBucket,
 } from "@/lib/contract";
+import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
+import { recomputeLines } from "@/lib/recompute";
+import { estimatePdfFilename } from "@/lib/utils";
+import type { ContractRow } from "@/components/valor/ContractPanel";
+
+
 
 type LineItem = {
   section: string | null;
@@ -37,19 +43,40 @@ const labelCls =
 const inputCls =
   "w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[13px] text-[#111] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent,#111)] disabled:bg-neutral-100 disabled:text-neutral-500";
 
+export type ContractSnapshotPatch = Partial<
+  Pick<ContractRow, "grand_total" | "cost_amount" | "estimate_title" | "estimate_date">
+>;
+
 export function NegotiationPanel({
+  contractId,
   estimateId,
   isDraft,
+  onApplied,
 }: {
+  contractId: string;
   estimateId: string;
   isDraft: boolean;
+  onApplied?: (patch: ContractSnapshotPatch) => void;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+
   // Live inputs — never persisted.
   const [overrideStr, setOverrideStr] = useState<string>("");
   const [priceStr, setPriceStr] = useState<string>("");
+  // Tracks whichever input the user last edited, so Apply can use the
+  // full-precision source (avoids the 4-dp display rounding on markup).
+  const lastSourceRef = useRef<"override" | "price">("override");
+
+  // Apply state
+  const [applying, setApplying] = useState(false);
+  const [applyErr, setApplyErr] = useState<string | null>(null);
+  const [applyResult, setApplyResult] = useState<
+    | { achieved: number; target: number | null; createdNewVersion: boolean }
+    | null
+  >(null);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -169,7 +196,9 @@ export function NegotiationPanel({
   const belowCost = overrideNum != null && Number.isFinite(overrideNum) && overrideNum < 0;
 
   function onOverrideChange(v: string) {
+    lastSourceRef.current = "override";
     setOverrideStr(v);
+    setApplyResult(null);
     if (!bucket) return;
     const n = Number(v);
     if (v.trim() === "" || !Number.isFinite(n)) {
@@ -185,7 +214,9 @@ export function NegotiationPanel({
   }
 
   function onPriceChange(v: string) {
+    lastSourceRef.current = "price";
     setPriceStr(v);
+    setApplyResult(null);
     if (!bucket) return;
     const n = Number(v);
     if (v.trim() === "" || !Number.isFinite(n)) {
@@ -202,35 +233,228 @@ export function NegotiationPanel({
     }
   }
 
+  async function onApply() {
+    if (!isDraft || applying) return;
+    if (!bucket || !loaded) return;
+
+    // Resolve the whole-percent override at full precision. If the user last
+    // typed a target price and we have an adjustable bucket, resolve from that
+    // price so the achieved total lands within cents of the target. Otherwise
+    // use whatever's in the override input.
+    let overridePctWhole: number | null = null;
+    let targetPrice: number | null = null;
+    if (
+      lastSourceRef.current === "price" &&
+      priceStr.trim() !== "" &&
+      bucket.nonApplianceCost > 0
+    ) {
+      const p = Number(priceStr);
+      if (!Number.isFinite(p)) {
+        setApplyErr("Final price must be a number.");
+        return;
+      }
+      targetPrice = p;
+      try {
+        overridePctWhole = solveMarkupFromTotal(bucket, p);
+      } catch (e) {
+        setApplyErr((e as { message?: string }).message ?? "Could not solve markup.");
+        return;
+      }
+    } else {
+      if (overrideStr.trim() === "") {
+        setApplyErr("Enter a markup override or a final price first.");
+        return;
+      }
+      const n = Number(overrideStr);
+      if (!Number.isFinite(n)) {
+        setApplyErr("Markup override must be a number.");
+        return;
+      }
+      overridePctWhole = n;
+    }
+
+    const overrideFraction = overridePctWhole / 100;
+
+    const projected =
+      overridePctWhole != null ? solveTotalFromMarkup(bucket, overridePctWhole) : null;
+    const confirmMsg =
+      `Create a new estimate version with a ${overridePctWhole.toFixed(2)}% markup override` +
+      (projected != null ? ` (projected ${fmtMoney(projected)})` : "") +
+      ` and snapshot its figures onto this contract?`;
+    if (!window.confirm(confirmMsg)) return;
+
+    setApplying(true);
+    setApplyErr(null);
+    setApplyResult(null);
+    try {
+      // 1. Look up the current job + its current override.
+      const curRes = await supabase
+        .from("jobs")
+        .select("id, markup_override_pct")
+        .eq("estimate_id", estimateId)
+        .eq("is_current_version", true)
+        .maybeSingle();
+      if (curRes.error) throw new Error(curRes.error.message);
+      const cur = curRes.data as { id: string; markup_override_pct: number | null } | null;
+      if (!cur) throw new Error("No current job version found for estimate.");
+
+      const curOverride = cur.markup_override_pct == null ? null : Number(cur.markup_override_pct);
+      const overridesEqual =
+        curOverride != null && Math.abs(curOverride - overrideFraction) < 1e-9;
+
+      let jobId = cur.id;
+      let createdNewVersion = false;
+      if (!overridesEqual) {
+        // 2. Clone → set override at full precision → recompute lines.
+        //    All three must complete or the contract snapshot is skipped.
+        const newJobId = await cloneEstimateVersion(estimateId);
+        const { error: updErr } = await supabase
+          .from("jobs")
+          .update({ markup_override_pct: overrideFraction })
+          .eq("id", newJobId);
+        if (updErr) throw new Error("jobs override update failed: " + updErr.message);
+        await recomputeLines(newJobId);
+        jobId = newJobId;
+        createdNewVersion = true;
+      }
+
+      // 3. Re-read line_items on the (now) current job to compute snapshot totals.
+      const liRes = await supabase
+        .from("line_items")
+        .select("section, quantity, unit_cost, line_total")
+        .eq("job_id", jobId);
+      if (liRes.error) throw new Error(liRes.error.message);
+      const lines = (liRes.data ?? []) as LineItem[];
+
+      let totalCost = 0;
+      let grandTotal = 0;
+      let appliancePriceTotal = 0;
+      let applianceCostTotal = 0;
+      for (const l of lines) {
+        const qty = Number(l.quantity ?? 0);
+        const uc = Number(l.unit_cost ?? 0);
+        const lt = Number(l.line_total ?? 0);
+        totalCost += qty * uc;
+        grandTotal += lt;
+        if ((l.section ?? "").toLowerCase() === "appliances") {
+          appliancePriceTotal += lt;
+          applianceCostTotal += qty * uc;
+        }
+      }
+
+      // 4. Refresh the estimate title from the (possibly renamed) estimate.
+      const estRes = await supabase
+        .from("estimates")
+        .select("name")
+        .eq("id", estimateId)
+        .maybeSingle();
+      if (estRes.error) throw new Error(estRes.error.message);
+      const estName = (estRes.data as { name: string | null } | null)?.name ?? "Estimate";
+      const estimateTitle = estimatePdfFilename(estName);
+      const today = new Date();
+      const estimateDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+      // 5. Snapshot onto the contract. markup_override_pct on contracts is the
+      //    whole-number percent (25 = 25%); the estimate side keeps its
+      //    decimal-fraction convention.
+      const snapshot: Record<string, unknown> = {
+        cost_amount: totalCost,
+        grand_total: grandTotal,
+        markup_override_pct: overridePctWhole,
+        appliance_price_total: appliancePriceTotal,
+        appliance_cost_total: applianceCostTotal,
+        estimate_title: estimateTitle,
+        estimate_date: estimateDate,
+      };
+      const upd = await supabase.from("contracts").update(snapshot).eq("id", contractId);
+      if (upd.error) throw new Error("contract snapshot failed: " + upd.error.message);
+
+      // Local UI reflects the newly-snapshotted values.
+      onApplied?.({
+        grand_total: grandTotal,
+        cost_amount: totalCost,
+        estimate_title: estimateTitle,
+        estimate_date: estimateDate,
+      });
+
+      // Refresh in-panel figures (current grand total, effective markup, prefill).
+      setLoaded({
+        totalCost,
+        currentGrandTotal: grandTotal,
+        appliancePriceTotal,
+        applianceCostTotal,
+        nonApplianceCost: Math.max(0, totalCost - applianceCostTotal),
+        currentEffectiveMarkup:
+          totalCost > 0 ? effectiveMarkupPct(totalCost, grandTotal) : null,
+        overridePrefill: String(Math.round(overrideFraction * 10000) / 100),
+      });
+      setApplyResult({ achieved: grandTotal, target: targetPrice, createdNewVersion });
+    } catch (e) {
+      setApplyErr((e as { message?: string }).message ?? "Apply failed.");
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  const applyDisabled =
+    !isDraft ||
+    applying ||
+    !loaded ||
+    (overrideStr.trim() === "" && priceStr.trim() === "");
+
   return (
     <section className="rounded-[6px] border border-[var(--brand-border)] bg-white p-5 space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-[13px] font-semibold text-[#111]">Negotiation</h3>
           <p className="text-[11px] text-[var(--brand-muted)] mt-1">
-            Live from the estimate's current version. Nothing here is saved.
+            Live from the estimate's current version. Nothing here is saved until you Apply.
           </p>
         </div>
-        <div className="relative group">
+        <div>
           <button
             type="button"
-            disabled
-            className="rounded-md border border-border bg-neutral-100 px-3 py-1.5 text-[12px] font-semibold text-neutral-500 cursor-not-allowed"
-            aria-disabled
+            onClick={() => void onApply()}
+            disabled={applyDisabled}
+            className="rounded-md border border-[#04bcbc] bg-[#04bcbc] px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:border-border disabled:bg-neutral-100 disabled:text-neutral-500"
           >
-            Apply to estimate
+            {applying ? "Applying…" : "Apply to estimate"}
           </button>
-          <span className="pointer-events-none absolute right-0 top-full mt-1 whitespace-nowrap rounded bg-black/80 px-2 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100">
-            Coming in the next update
-          </span>
         </div>
       </div>
+
 
       {error && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[12px] text-destructive">
           {error}
         </p>
       )}
+
+      {applyErr && (
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[12px] text-destructive">
+          {applyErr}
+        </p>
+      )}
+
+      {applyResult && (
+        <div className="rounded-md border border-[#04bcbc]/40 bg-[#04bcbc]/10 p-3 text-[12px] text-[#111]">
+          {applyResult.createdNewVersion
+            ? "New estimate version created and contract snapshot updated."
+            : "Override unchanged — contract snapshot refreshed."}{" "}
+          {applyResult.target != null &&
+          Math.abs(applyResult.target - applyResult.achieved) >= 0.005 ? (
+            <span className="font-semibold">
+              Target {fmtMoney(applyResult.target)} → Achieved{" "}
+              {fmtMoney(applyResult.achieved)}
+            </span>
+          ) : (
+            <span className="font-semibold">
+              Achieved {fmtMoney(applyResult.achieved)}
+            </span>
+          )}
+        </div>
+      )}
+
 
       {!loaded && !error ? (
         <p className="text-[13px] text-muted-foreground">Loading…</p>
