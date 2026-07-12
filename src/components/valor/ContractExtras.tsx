@@ -382,7 +382,18 @@ export function DrawSchedule({
                       )}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums text-[var(--brand-muted)]">
-                      {pct}
+                      {editable ? (
+                        <DrawPctInput
+                          amount={r.amount}
+                          grandTotal={gt}
+                          onCommit={(newAmount) => {
+                            setRows((cur) => cur.map((x) => (x.id === r.id ? { ...x, amount: newAmount } : x)));
+                            void persistAmount(r.id, newAmount);
+                          }}
+                        />
+                      ) : (
+                        pct
+                      )}
                     </td>
                     {editable && (
                       <td className="px-3 py-2">
