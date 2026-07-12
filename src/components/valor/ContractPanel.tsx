@@ -257,7 +257,6 @@ export const ContractForm = forwardRef<
 
   const strapLink = useMemo(() => strapLinkFor(row.county ?? ""), [row.county]);
   const isLumpSum = row.contract_type === "lump_sum";
-  const isCostPlus = row.contract_type === "cost_plus";
   const isCPM = row.contract_type === "cost_plus_management";
   const typeLabel = CONTRACT_TYPE_LABEL[row.contract_type];
   const isDraft = (row.status ?? "draft") === "draft";
