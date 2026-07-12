@@ -60,11 +60,15 @@ function fmtMoney(v: number | null): string {
 
 function ContractDetailPage() {
   const { customerId, contractId } = Route.useParams();
-  const [row, setRow] = useState<ContractRow | null>(null);
+  const [row, setRow] = useState<(ContractRow & { frameplan_file_id: string | null }) | null>(null);
   const [estimateName, setEstimateName] = useState<string | null>(null);
+  const [frameplan, setFrameplan] = useState<FrameplanRef | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"frameplan" | "estimate" | null>(null);
+  const [frameplanUrl, setFrameplanUrl] = useState<string | null>(null);
+  const [frameplanUrlLoading, setFrameplanUrlLoading] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -73,15 +77,35 @@ function ContractDetailPage() {
       .select("*, estimates(name)")
       .eq("id", contractId)
       .maybeSingle();
-    if (res.error) setError(res.error.message);
-    else if (!res.data) setError("Contract not found.");
-    else {
-      const data = res.data as unknown as ContractRow & { estimates: { name: string | null } | null };
-      setRow(data);
-      setEstimateName(data.estimates?.name ?? null);
+    if (res.error) {
+      setError(res.error.message);
+      setLoading(false);
+      return;
+    }
+    if (!res.data) {
+      setError("Contract not found.");
+      setLoading(false);
+      return;
+    }
+    const data = res.data as unknown as ContractRow & {
+      frameplan_file_id: string | null;
+      estimates: { name: string | null } | null;
+    };
+    setRow(data);
+    setEstimateName(data.estimates?.name ?? null);
+    if (data.frameplan_file_id) {
+      const fp = await supabase
+        .from("customer_files")
+        .select("id, file_name, storage_path, mime_type")
+        .eq("id", data.frameplan_file_id)
+        .maybeSingle();
+      if (!fp.error && fp.data) setFrameplan(fp.data as unknown as FrameplanRef);
+    } else {
+      setFrameplan(null);
     }
     setLoading(false);
   }
+
 
   useEffect(() => {
     void load();
