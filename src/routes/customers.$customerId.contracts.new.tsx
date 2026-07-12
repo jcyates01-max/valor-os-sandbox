@@ -550,32 +550,33 @@ function StepBuild({
         </p>
       </div>
 
-      <div>
-        <label className="text-[11px] font-sans font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)] mb-2 block">
-          Contract type
-        </label>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {CONTRACT_TYPES.map((t) => {
-            const selected = contractType === t.value;
-            const disabled = contract !== null && !selected;
-            return (
-              <button
-                key={t.value}
-                type="button"
-                onClick={() => !contract && onSelectType(t.value)}
-                disabled={disabled || creating}
-                className={`rounded-md border p-4 text-left transition-colors ${
-                  selected
-                    ? "border-[#04bcbc] bg-[rgba(4,188,188,0.10)]"
-                    : "border-border bg-white hover:bg-muted/40"
-                } ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
-              >
-                <div className="text-[13px] font-semibold text-[#111]">{t.label}</div>
-              </button>
-            );
-          })}
+      {!contract && (
+        <div>
+          <label className="text-[11px] font-sans font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)] mb-2 block">
+            Contract type
+          </label>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {CONTRACT_TYPES.map((t) => {
+              const selected = contractType === t.value;
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => onSelectType(t.value)}
+                  disabled={creating}
+                  className={`rounded-md border p-4 text-left transition-colors ${
+                    selected
+                      ? "border-[#04bcbc] bg-[rgba(4,188,188,0.10)]"
+                      : "border-border bg-white hover:bg-muted/40"
+                  }`}
+                >
+                  <div className="text-[13px] font-semibold text-[#111]">{t.label}</div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {creating && <p className="text-sm text-muted-foreground">Creating contract…</p>}
 
