@@ -1,14 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, FileText, Pencil, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
+import { getCustomerFileUrl } from "@/lib/customerFiles";
 import {
   CONTRACT_TYPE_LABEL,
   type ContractRow,
   type ContractStatus,
 } from "@/components/valor/ContractPanel";
+
+type FrameplanRef = {
+  id: string;
+  file_name: string | null;
+  storage_path: string;
+  mime_type: string | null;
+};
+
 
 export const Route = createFileRoute("/customers/$customerId/contracts/$contractId/")({
   head: () => ({ meta: [{ title: "Contract — Valor Estimator" }] }),
@@ -51,11 +60,15 @@ function fmtMoney(v: number | null): string {
 
 function ContractDetailPage() {
   const { customerId, contractId } = Route.useParams();
-  const [row, setRow] = useState<ContractRow | null>(null);
+  const [row, setRow] = useState<(ContractRow & { frameplan_file_id: string | null }) | null>(null);
   const [estimateName, setEstimateName] = useState<string | null>(null);
+  const [frameplan, setFrameplan] = useState<FrameplanRef | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"frameplan" | "estimate" | null>(null);
+  const [frameplanUrl, setFrameplanUrl] = useState<string | null>(null);
+  const [frameplanUrlLoading, setFrameplanUrlLoading] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -64,20 +77,72 @@ function ContractDetailPage() {
       .select("*, estimates(name)")
       .eq("id", contractId)
       .maybeSingle();
-    if (res.error) setError(res.error.message);
-    else if (!res.data) setError("Contract not found.");
-    else {
-      const data = res.data as unknown as ContractRow & { estimates: { name: string | null } | null };
-      setRow(data);
-      setEstimateName(data.estimates?.name ?? null);
+    if (res.error) {
+      setError(res.error.message);
+      setLoading(false);
+      return;
+    }
+    if (!res.data) {
+      setError("Contract not found.");
+      setLoading(false);
+      return;
+    }
+    const data = res.data as unknown as ContractRow & {
+      frameplan_file_id: string | null;
+      estimates: { name: string | null } | null;
+    };
+    setRow(data);
+    setEstimateName(data.estimates?.name ?? null);
+    if (data.frameplan_file_id) {
+      const fp = await supabase
+        .from("customer_files")
+        .select("id, file_name, storage_path, mime_type")
+        .eq("id", data.frameplan_file_id)
+        .maybeSingle();
+      if (!fp.error && fp.data) setFrameplan(fp.data as unknown as FrameplanRef);
+    } else {
+      setFrameplan(null);
     }
     setLoading(false);
   }
+
 
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId]);
+
+  useEffect(() => {
+    if (previewMode !== "frameplan" || !frameplan) {
+      if (previewMode !== "frameplan") setFrameplanUrl(null);
+      return;
+    }
+    let cancelled = false;
+    setFrameplanUrlLoading(true);
+    getCustomerFileUrl(frameplan.storage_path)
+      .then((u) => {
+        if (!cancelled) setFrameplanUrl(u);
+      })
+      .catch(() => {
+        if (!cancelled) setFrameplanUrl(null);
+      })
+      .finally(() => {
+        if (!cancelled) setFrameplanUrlLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewMode, frameplan]);
+
+  useEffect(() => {
+    if (previewMode === null) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setPreviewMode(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewMode]);
+
 
   async function advanceStatus() {
     if (!row) return;
@@ -95,7 +160,7 @@ function ContractDetailPage() {
       .single();
     setBusy(false);
     if (res.error) setError(res.error.message);
-    else setRow({ ...(res.data as unknown as ContractRow), });
+    else setRow({ ...(res.data as unknown as ContractRow & { frameplan_file_id: string | null }) });
   }
 
   if (loading) {
@@ -177,6 +242,47 @@ function ContractDetailPage() {
           )}
         </div>
 
+        <div>
+          <h3 className="text-[13px] font-semibold text-[#111] mb-3 border-b border-[var(--brand-border)] pb-2">
+            Source Documents
+          </h3>
+          <ul className="divide-y divide-border rounded-md border border-border bg-card">
+            {frameplan && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode("frameplan")}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors"
+                >
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)] w-[90px] shrink-0">
+                    Frameplan
+                  </span>
+                  <span className="flex-1 truncate text-[13px] text-[#111]">
+                    {frameplan.file_name ?? frameplan.storage_path.split("/").pop()}
+                  </span>
+                </button>
+              </li>
+            )}
+            <li>
+              <button
+                type="button"
+                onClick={() => setPreviewMode("estimate")}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors"
+              >
+                <FileText className="h-4 w-4 text-muted-foreground" />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)] w-[90px] shrink-0">
+                  Estimate
+                </span>
+                <span className="flex-1 truncate text-[13px] text-[#111]">
+                  {estimateName ?? row.estimate_title ?? "View estimate"}
+                </span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+
         <Group title="Parties & Property">
           <Field label="Execution date" value={fmt(row.execution_date)} />
           <Field label="County" value={fmt(row.county)} />
@@ -235,9 +341,90 @@ function ContractDetailPage() {
           <Field label="Notes" value={fmt(row.notes)} full />
         </Group>
       </section>
+
+      {previewMode === "frameplan" && frameplan && (
+        <PreviewModal
+          title={frameplan.file_name ?? "Frameplan"}
+          onClose={() => setPreviewMode(null)}
+        >
+          {frameplanUrlLoading || !frameplanUrl ? (
+            <div className="flex h-full items-center justify-center">
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/30 border-t-white" />
+            </div>
+          ) : (
+            <object
+              data={frameplanUrl}
+              type="application/pdf"
+              className="w-full h-full bg-white"
+            >
+              <div className="p-6 text-sm text-white">
+                Preview not available in this browser.{" "}
+                <a
+                  href={frameplanUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#04bcbc] hover:underline"
+                >
+                  Open PDF
+                </a>
+              </div>
+            </object>
+          )}
+        </PreviewModal>
+      )}
+
+      {previewMode === "estimate" && (
+        <PreviewModal
+          title={estimateName ?? row.estimate_title ?? "Estimate"}
+          onClose={() => setPreviewMode(null)}
+        >
+          <iframe
+            title="Estimate preview"
+            src={`/estimates/${row.estimate_id}`}
+            className="w-full h-full bg-white"
+            style={{ border: "0" }}
+          />
+        </PreviewModal>
+      )}
     </main>
   );
 }
+
+function PreviewModal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="relative flex h-[90vh] w-[90vw] max-w-6xl flex-col rounded-md bg-black shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between gap-4 px-4 py-2 bg-black text-white">
+          <span className="truncate text-sm">{title}</span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close preview"
+            className="rounded-full bg-white/10 p-1.5 hover:bg-white/20"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-hidden">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
