@@ -7,6 +7,7 @@ import {
   validateDraws,
   type DrawRow as MathDrawRow,
 } from "@/lib/contract";
+import { evaluateFormula } from "@/lib/formula";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
 import type { ContractType } from "@/components/valor/ContractPanel";
 
