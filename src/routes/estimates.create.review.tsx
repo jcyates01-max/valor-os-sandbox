@@ -67,12 +67,7 @@ function computeLineTotal(q: number, uc: number, mp: number) {
 }
 
 
-const CLEAN_CORE_NAMES = [
-  "Aluminum 2x2 stick",
-  "Aluminum 2x3 stick",
-  "Durock backer sheet",
-  "Schluter strip",
-];
+
 
 function fmtMoney(n: number | null | undefined) {
   if (n == null || Number.isNaN(n)) return "—";
