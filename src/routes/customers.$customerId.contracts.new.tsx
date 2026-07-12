@@ -360,7 +360,7 @@ function StepFrameplan({
   onSelect,
   skipped,
   onSkip,
-  previewUrl,
+  selectedFrameplan,
 }: {
   customerId: string;
   frameplans: FrameplanFile[] | null;
@@ -368,7 +368,7 @@ function StepFrameplan({
   onSelect: (id: string) => void;
   skipped: boolean;
   onSkip: () => void;
-  previewUrl: string | null;
+  selectedFrameplan: FrameplanFile | null;
 }) {
   return (
     <section className="space-y-5">
