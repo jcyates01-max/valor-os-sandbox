@@ -10,6 +10,8 @@ import {
   type ContractRow,
   type ContractStatus,
 } from "@/components/valor/ContractPanel";
+import { DrawSchedule, FeeLines } from "@/components/valor/ContractExtras";
+
 
 type FrameplanRef = {
   id: string;
