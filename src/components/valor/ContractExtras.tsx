@@ -382,7 +382,18 @@ export function DrawSchedule({
                       )}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums text-[var(--brand-muted)]">
-                      {pct}
+                      {editable ? (
+                        <DrawPctInput
+                          amount={r.amount}
+                          grandTotal={gt}
+                          onCommit={(newAmount) => {
+                            setRows((cur) => cur.map((x) => (x.id === r.id ? { ...x, amount: newAmount } : x)));
+                            void persistAmount(r.id, newAmount);
+                          }}
+                        />
+                      ) : (
+                        pct
+                      )}
                     </td>
                     {editable && (
                       <td className="px-3 py-2">
@@ -496,6 +507,53 @@ function DrawAmountInput({
         const cur = value == null ? null : Number(value);
         if (parsed === cur) return;
         onCommit(parsed);
+      }}
+    />
+  );
+}
+
+function DrawPctInput({
+  amount,
+  grandTotal,
+  onCommit,
+}: {
+  amount: number | null;
+  grandTotal: number;
+  onCommit: (newAmount: number | null) => void;
+}) {
+  const disabled = !(grandTotal > 0);
+  const derived =
+    amount != null && grandTotal > 0
+      ? ((Number(amount) / grandTotal) * 100).toFixed(2)
+      : "";
+  const [v, setV] = useState<string>(derived);
+  useEffect(() => setV(derived), [derived]);
+  if (disabled) {
+    return (
+      <span title="No contract total yet" className="text-[var(--brand-muted)]">
+        —
+      </span>
+    );
+  }
+  return (
+    <input
+      type="number"
+      step="0.01"
+      className={`${inputCls} text-right tabular-nums`}
+      value={v}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={() => {
+        const trimmed = v.trim();
+        if (trimmed === "") {
+          if (amount != null) onCommit(null);
+          return;
+        }
+        const pct = Number(trimmed);
+        if (!Number.isFinite(pct)) return;
+        const newAmount = Math.round((pct / 100) * grandTotal * 100) / 100;
+        const cur = amount == null ? null : Number(amount);
+        if (newAmount === cur) return;
+        onCommit(newAmount);
       }}
     />
   );
