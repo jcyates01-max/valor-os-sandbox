@@ -35,22 +35,35 @@ function stripRow(row: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * Bump the version segment in an estimate name.
- * Naming schema: "Customer Name | Project Type [Vn] | Month Year".
- *  - no Vn in the middle → insert " V{newN}"
- *  - existing " Vn"      → replace with " V{newN}"
- * Legacy names (no pipe format) fall back to a trailing " V{n}".
+ * Bump the MINOR version segment in an estimate name.
+ * Naming schema: "Customer Name | Project Type [version] | Month Year".
+ *  - no token           → insert " V1.1"
+ *  - existing " V{n}"   → replace with " V{n}.1"
+ *  - existing " V{n}.{m}" → replace with " V{n}.{m+1}"
+ * Majors (V2, V3, ...) are reserved for new-estimate collisions and are
+ * NOT bumped here. Legacy names (no pipe format) fall back to a trailing
+ * minor-bumped token.
  */
-export function bumpEstimateVersionName(name: string, newN: number): string {
+export function bumpEstimateVersionMinor(name: string): string {
+  const tokenRe = /\s+V(\d+)(?:\.(\d+))?$/;
+  const bumpSegment = (seg: string): string => {
+    const m = seg.match(tokenRe);
+    if (m) {
+      const major = Number(m[1]);
+      const minor = Number(m[2] ?? 0);
+      return seg.replace(tokenRe, ` V${major}.${minor + 1}`);
+    }
+    return `${seg} V1.1`;
+  };
+
   const parts = name.split(" | ");
   if (parts.length === 3) {
     const [left, mid, right] = parts;
-    const stripped = mid.replace(/\s+V\d+$/, "");
-    return `${left} | ${stripped} V${newN} | ${right}`;
+    return `${left} | ${bumpSegment(mid)} | ${right}`;
   }
-  const stripped = name.replace(/\s+V\d+$/, "");
-  return `${stripped} V${newN}`;
+  return bumpSegment(name);
 }
+
 
 /**
  * Clone the CURRENT jobs row for `estimateId` — plus all job_* child tables
@@ -192,7 +205,7 @@ export async function cloneEstimateVersion(estimateId: string): Promise<string> 
   if (eErr) throw new Error("estimates read failed: " + eErr.message);
   const oldName = (estRow?.name as string | null) ?? "";
   if (oldName) {
-    const nextName = bumpEstimateVersionName(oldName, newVersion);
+    const nextName = bumpEstimateVersionMinor(oldName);
     if (nextName !== oldName) {
       const { error: uErr } = await supabase
         .from("estimates")
