@@ -335,7 +335,7 @@ export const ContractForm = forwardRef<
 
       <div>
         <h3 className="text-[13px] font-semibold text-[#111] mb-3">Exhibit A</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <div>
             <label className={labelCls}>Estimate title</label>
             <input type="text" className={inputCls} value={row.estimate_title ?? ""} onChange={(e) => upd("estimate_title", e.target.value)} />
