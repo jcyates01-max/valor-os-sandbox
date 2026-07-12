@@ -304,6 +304,33 @@ function ContractDetailPage() {
           <Field label="Overhead % (snapshot)" value={fmt(row.overhead_pct)} />
         </Group>
 
+        {!isLumpSum && (
+          <div>
+            <h3 className="text-[13px] font-semibold text-[#111] mb-3 border-b border-[var(--brand-border)] pb-2">
+              Fee Lines
+            </h3>
+            <FeeLines
+              contractType={row.contract_type}
+              costAmount={row.cost_amount}
+              grandTotal={row.grand_total}
+              overheadPct={row.overhead_pct}
+              managementHourlyRate={row.management_hourly_rate}
+            />
+          </div>
+        )}
+
+        <div>
+          <h3 className="text-[13px] font-semibold text-[#111] mb-3 border-b border-[var(--brand-border)] pb-2">
+            Draw Schedule
+          </h3>
+          <DrawSchedule
+            contractId={row.id}
+            grandTotal={row.grand_total}
+            editable={false}
+          />
+        </div>
+
+
         <Group title="Completion Terms">
           <Field
             label="Included"
