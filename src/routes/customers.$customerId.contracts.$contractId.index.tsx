@@ -112,6 +112,38 @@ function ContractDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractId]);
 
+  useEffect(() => {
+    if (previewMode !== "frameplan" || !frameplan) {
+      if (previewMode !== "frameplan") setFrameplanUrl(null);
+      return;
+    }
+    let cancelled = false;
+    setFrameplanUrlLoading(true);
+    getCustomerFileUrl(frameplan.storage_path)
+      .then((u) => {
+        if (!cancelled) setFrameplanUrl(u);
+      })
+      .catch(() => {
+        if (!cancelled) setFrameplanUrl(null);
+      })
+      .finally(() => {
+        if (!cancelled) setFrameplanUrlLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewMode, frameplan]);
+
+  useEffect(() => {
+    if (previewMode === null) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setPreviewMode(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewMode]);
+
+
   async function advanceStatus() {
     if (!row) return;
     const current = (row.status ?? "draft") as ContractStatus;
