@@ -430,6 +430,32 @@ export function NegotiationPanel({
         </p>
       )}
 
+      {applyErr && (
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[12px] text-destructive">
+          {applyErr}
+        </p>
+      )}
+
+      {applyResult && (
+        <div className="rounded-md border border-[#04bcbc]/40 bg-[#04bcbc]/10 p-3 text-[12px] text-[#111]">
+          {applyResult.createdNewVersion
+            ? "New estimate version created and contract snapshot updated."
+            : "Override unchanged — contract snapshot refreshed."}{" "}
+          {applyResult.target != null &&
+          Math.abs(applyResult.target - applyResult.achieved) >= 0.005 ? (
+            <span className="font-semibold">
+              Target {fmtMoney(applyResult.target)} → Achieved{" "}
+              {fmtMoney(applyResult.achieved)}
+            </span>
+          ) : (
+            <span className="font-semibold">
+              Achieved {fmtMoney(applyResult.achieved)}
+            </span>
+          )}
+        </div>
+      )}
+
+
       {!loaded && !error ? (
         <p className="text-[13px] text-muted-foreground">Loading…</p>
       ) : loaded ? (
