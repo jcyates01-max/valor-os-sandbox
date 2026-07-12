@@ -249,7 +249,25 @@ export const ContractForm = forwardRef<
     if (res.error) {
       setErr(res.error.message);
     } else {
-      const updated = res.data as unknown as ContractRow;
+      let updated = res.data as unknown as ContractRow;
+      // Recompute and persist fee columns so they always match the stored
+      // cost/total/overhead trio. Lump Sum writes nulls.
+      try {
+        const fees = await writeContractFees(row.id, {
+          contract_type: updated.contract_type,
+          cost_amount: updated.cost_amount,
+          grand_total: updated.grand_total,
+          overhead_pct: updated.overhead_pct,
+        });
+        updated = {
+          ...updated,
+          overhead_amount: fees.overhead_amount,
+          profit_amount: fees.profit_amount,
+          profit_pct: fees.profit_pct,
+        };
+      } catch (e) {
+        setErr((e as { message?: string }).message ?? "Failed to write contract fees.");
+      }
       setRow(updated);
       onSaved?.(updated);
       setMsg("Saved.");
@@ -258,6 +276,7 @@ export const ContractForm = forwardRef<
     setSaving(false);
     return ok;
   }
+
 
   useImperativeHandle(ref, () => ({ save }));
 
