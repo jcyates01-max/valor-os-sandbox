@@ -128,7 +128,7 @@ function ContractDetailPage() {
       .single();
     setBusy(false);
     if (res.error) setError(res.error.message);
-    else setRow({ ...(res.data as unknown as ContractRow), });
+    else setRow({ ...(res.data as unknown as ContractRow & { frameplan_file_id: string | null }) });
   }
 
   if (loading) {
