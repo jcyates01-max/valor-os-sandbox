@@ -6,8 +6,12 @@ import {
   computeContractFees,
   validateDraws,
   seedFiftyFifty,
+  solveTotalFromMarkup,
+  solveMarkupFromTotal,
+  effectiveMarkupPct,
   round2,
   type DrawRow,
+  type NegotiationBucket,
 } from "./contract";
 
 let pass = 0;
@@ -115,6 +119,48 @@ eq("C10 labels are the standing ODK terms", c10even.map((d) => d.label), [
   "Final payment at construction completion (50%)",
 ]);
 throws("C10 negative total throws", () => seedFiftyFifty(-1));
+
+// ----- S1: Cost Plus direction — override % -> total (appliances locked) ---------
+// Appliances priced $1,400 (locked). Non-appliance cost $9,000 at 25%:
+//   total = 1,400 + 9,000 × 1.25 = 12,650
+const bucket: NegotiationBucket = { appliancePriceTotal: 1400, nonApplianceCost: 9000 };
+eq("S1 total from 25% override", solveTotalFromMarkup(bucket, 25), 12650);
+eq("S1 total at 0% override", solveTotalFromMarkup(bucket, 0), 10400);
+
+// ----- S2: Lump Sum direction — total -> override %, exact round trip ------------
+eq("S2 markup from clean total", solveMarkupFromTotal(bucket, 12650), 25);
+// Ugly negotiated price round-trips to the cent through full precision:
+const s2m = solveMarkupFromTotal({ appliancePriceTotal: 6234.56, nonApplianceCost: 28901.23 }, 45000);
+eq("S2 ugly target round-trips",
+  solveTotalFromMarkup({ appliancePriceTotal: 6234.56, nonApplianceCost: 28901.23 }, s2m), 45000);
+
+// ----- S3: effective markup ≠ override when appliances carry their own margin ----
+// Whole-job cost $10,000 (incl. appliance cost $1,000); customer pays $12,650:
+//   effective = 12,650 / 10,000 − 1 = 26.5%  (override was 25 — appliances lifted it)
+eq("S3 effective markup", effectiveMarkupPct(10000, 12650), 26.5);
+
+// ----- S4: the Maisano-shaped Lump Sum negotiation --------------------------------
+// Cost $34,000 total ($4,000 appliances at cost, $30,000 else); appliances price
+// out at $5,200 (locked). Josh types the final price $47,480:
+const s4bucket: NegotiationBucket = { appliancePriceTotal: 5200, nonApplianceCost: 30000 };
+const s4m = solveMarkupFromTotal(s4bucket, 47480);
+eq("S4 solved override recovers the price", solveTotalFromMarkup(s4bucket, s4m), 47480);
+eq("S4 effective markup display", effectiveMarkupPct(34000, 47480), 39.65);
+eq("S4 override exceeds effective (locked bucket drags)", s4m > 39.65, true);
+
+// ----- S5: no-appliance job degrades to plain markup -------------------------------
+const s5 = { appliancePriceTotal: 0, nonApplianceCost: 20000 };
+eq("S5 total is pure markup", solveTotalFromMarkup(s5, 30), 26000);
+eq("S5 markup from total", solveMarkupFromTotal(s5, 26000), 30);
+
+// ----- S6: guards ------------------------------------------------------------------
+throws("S6 negative appliance bucket throws", () => solveTotalFromMarkup({ appliancePriceTotal: -1, nonApplianceCost: 100 }, 25));
+throws("S6 zero non-appliance cost throws on inverse solve", () => solveMarkupFromTotal({ appliancePriceTotal: 500, nonApplianceCost: 0 }, 1000));
+throws("S6 NaN override throws", () => solveTotalFromMarkup(bucket, NaN));
+throws("S6 NaN target throws", () => solveMarkupFromTotal(bucket, NaN));
+throws("S6 zero cost throws on effective markup", () => effectiveMarkupPct(0, 1000));
+// Below-appliance-price target computes a deeply negative override (UI warns, math doesn't block):
+eq("S6 negative override computes", solveMarkupFromTotal(bucket, 1000) < -100, true);
 
 // ----- summary -------------------------------------------------------------------
 console.log(`\n${pass} passed, ${fail} failed`);
