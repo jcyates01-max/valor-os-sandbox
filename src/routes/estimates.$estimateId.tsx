@@ -139,6 +139,21 @@ type VendorNotes = Record<VendorKey, string | null>;
 const EMPTY_NOTES: VendorNotes = { granite: null, plumbing: null, electric: null, gas: null };
 
 
+type VersionRow = {
+  id: string;
+  created_at: string;
+  is_current_version: boolean;
+  grand_total: number;
+  label: string;
+};
+
+function parseMajorFromName(name: string | null): number {
+  if (!name) return 1;
+  const m = name.match(/\sV(\d+)(?:\.\d+)?(?=\s|$)/);
+  if (m) return Number(m[1]) || 1;
+  return 1;
+}
+
 function ViewEstimate() {
   const { estimateId } = Route.useParams();
   const [loading, setLoading] = useState(true);
@@ -147,16 +162,29 @@ function ViewEstimate() {
   const [lines, setLines] = useState<LineItem[]>([]);
   const [summaryTotal, setSummaryTotal] = useState<number | null>(null);
   const [view, setView] = useState<ViewKey>("internal");
-  
+
   const [appliances, setAppliances] = useState<AppliancesById>(new Map());
   const [vendorNotes, setVendorNotes] = useState<VendorNotes>(EMPTY_NOTES);
 
+  const [versions, setVersions] = useState<VersionRow[]>([]);
+  const [viewJobId, setViewJobId] = useState<string | null>(null);
+  const [showVersions, setShowVersions] = useState(false);
 
+  const currentVersion = useMemo(
+    () => versions.find((v) => v.is_current_version) ?? null,
+    [versions],
+  );
+  const activeJobId = viewJobId ?? currentVersion?.id ?? null;
+  const isPastVersion = viewJobId != null && viewJobId !== currentVersion?.id;
+  const activeVersionLabel = useMemo(() => {
+    const v = versions.find((x) => x.id === activeJobId);
+    return v?.label ?? null;
+  }, [versions, activeJobId]);
+
+  // Load estimate + versions list once per estimate.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      setError(null);
       try {
         const estRes = await supabase
           .from("estimates")
@@ -166,34 +194,115 @@ function ViewEstimate() {
         if (estRes.error) throw new Error(estRes.error.message);
         if (!estRes.data) throw new Error("Estimate not found.");
         if (cancelled) return;
-        setEstimate(estRes.data as unknown as EstimateRow);
+        const est = estRes.data as unknown as EstimateRow;
+        setEstimate(est);
 
-        const jobRes = await supabase
+        const jobsRes = await supabase
           .from("jobs")
-          .select(
-            "id, vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas",
-          )
+          .select("id, created_at, is_current_version")
           .eq("estimate_id", estimateId)
-          .eq("is_current_version", true)
-          .maybeSingle();
-        if (jobRes.error) throw new Error(jobRes.error.message);
-        const jobRow = jobRes.data as
-          | {
-              id: string;
+          .order("created_at", { ascending: true });
+        if (jobsRes.error) throw new Error(jobsRes.error.message);
+        const jobRows = (jobsRes.data ?? []) as Array<{
+          id: string;
+          created_at: string;
+          is_current_version: boolean;
+        }>;
+
+        // Sum line_total per job.
+        const totals = new Map<string, number>();
+        if (jobRows.length > 0) {
+          const jobIds = jobRows.map((j) => j.id);
+          const liRes = await supabase
+            .from("line_items")
+            .select("job_id, line_total")
+            .in("job_id", jobIds);
+          if (!liRes.error && liRes.data) {
+            for (const r of liRes.data as Array<{ job_id: string; line_total: number | null }>) {
+              totals.set(r.job_id, (totals.get(r.job_id) ?? 0) + (Number(r.line_total) || 0));
+            }
+          }
+        }
+
+        const major = parseMajorFromName(est.name);
+        const withLabels: VersionRow[] = jobRows.map((j, idx) => ({
+          id: j.id,
+          created_at: j.created_at,
+          is_current_version: j.is_current_version,
+          grand_total: totals.get(j.id) ?? 0,
+          label: idx === 0 ? `V${major}` : `V${major}.${idx}`,
+        }));
+        if (cancelled) return;
+        setVersions(withLabels);
+      } catch (e) {
+        const err = e as { message?: string };
+        if (!cancelled) setError(err.message ?? "Failed to load estimate.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [estimateId]);
+
+  // Load lines/appliances/vendor notes for the active job version.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        // Resolve job id: explicit viewJobId, or current version.
+        let jobId: string | null = viewJobId;
+        if (!jobId) {
+          const jobRes = await supabase
+            .from("jobs")
+            .select(
+              "id, vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas",
+            )
+            .eq("estimate_id", estimateId)
+            .eq("is_current_version", true)
+            .maybeSingle();
+          if (jobRes.error) throw new Error(jobRes.error.message);
+          const jobRow = jobRes.data as
+            | {
+                id: string;
+                vendor_note_granite: string | null;
+                vendor_note_plumbing: string | null;
+                vendor_note_electric: string | null;
+                vendor_note_gas: string | null;
+              }
+            | null;
+          jobId = jobRow?.id ?? null;
+          if (!cancelled && jobRow) {
+            setVendorNotes({
+              granite: jobRow.vendor_note_granite ?? null,
+              plumbing: jobRow.vendor_note_plumbing ?? null,
+              electric: jobRow.vendor_note_electric ?? null,
+              gas: jobRow.vendor_note_gas ?? null,
+            });
+          }
+        } else {
+          const jobRes = await supabase
+            .from("jobs")
+            .select(
+              "vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas",
+            )
+            .eq("id", jobId)
+            .maybeSingle();
+          if (!jobRes.error && jobRes.data && !cancelled) {
+            const jobRow = jobRes.data as {
               vendor_note_granite: string | null;
               vendor_note_plumbing: string | null;
               vendor_note_electric: string | null;
               vendor_note_gas: string | null;
-            }
-          | null;
-        const jobId = jobRow?.id;
-        if (!cancelled && jobRow) {
-          setVendorNotes({
-            granite: jobRow.vendor_note_granite ?? null,
-            plumbing: jobRow.vendor_note_plumbing ?? null,
-            electric: jobRow.vendor_note_electric ?? null,
-            gas: jobRow.vendor_note_gas ?? null,
-          });
+            };
+            setVendorNotes({
+              granite: jobRow.vendor_note_granite ?? null,
+              plumbing: jobRow.vendor_note_plumbing ?? null,
+              electric: jobRow.vendor_note_electric ?? null,
+              gas: jobRow.vendor_note_gas ?? null,
+            });
+          }
         }
 
         if (jobId) {
@@ -231,16 +340,24 @@ function ViewEstimate() {
             }
             setAppliances(m);
           }
+        } else {
+          setLines([]);
+          setAppliances(new Map());
         }
 
-        const sumRes = await supabase
-          .from("estimate_summaries")
-          .select("grand_total")
-          .eq("id", estimateId)
-          .maybeSingle();
-        if (!sumRes.error && sumRes.data && !cancelled) {
-          const s = sumRes.data as SummaryRow;
-          setSummaryTotal(s.grand_total == null ? null : Number(s.grand_total));
+        // Only pull estimate_summaries for the current version.
+        if (!viewJobId) {
+          const sumRes = await supabase
+            .from("estimate_summaries")
+            .select("grand_total")
+            .eq("id", estimateId)
+            .maybeSingle();
+          if (!sumRes.error && sumRes.data && !cancelled) {
+            const s = sumRes.data as SummaryRow;
+            setSummaryTotal(s.grand_total == null ? null : Number(s.grand_total));
+          }
+        } else {
+          setSummaryTotal(null);
         }
       } catch (e) {
         const err = e as { message?: string };
@@ -252,7 +369,8 @@ function ViewEstimate() {
     return () => {
       cancelled = true;
     };
-  }, [estimateId]);
+  }, [estimateId, viewJobId]);
+
 
   const grouped = useMemo(() => {
     const map = new Map<string, LineItem[]>();
