@@ -205,7 +205,7 @@ export async function cloneEstimateVersion(estimateId: string): Promise<string> 
   if (eErr) throw new Error("estimates read failed: " + eErr.message);
   const oldName = (estRow?.name as string | null) ?? "";
   if (oldName) {
-    const nextName = bumpEstimateVersionName(oldName, newVersion);
+    const nextName = bumpEstimateVersionMinor(oldName);
     if (nextName !== oldName) {
       const { error: uErr } = await supabase
         .from("estimates")
