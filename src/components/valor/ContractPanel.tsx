@@ -362,6 +362,29 @@ export const ContractForm = forwardRef<
 
       <NegotiationPanel estimateId={row.estimate_id} isDraft={isDraft} />
 
+      {isCPM && (
+        <div>
+          <h3 className="text-[13px] font-semibold text-[#111] mb-3">Management</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className={labelCls}>Management rate ($/hr)</label>
+              <input
+                type="number"
+                step="0.01"
+                className={inputCls}
+                value={row.management_hourly_rate ?? ""}
+                onChange={(e) =>
+                  upd(
+                    "management_hourly_rate",
+                    e.target.value === "" ? null : Number(e.target.value),
+                  )
+                }
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       <div>
         <h3 className="text-[13px] font-semibold text-[#111] mb-3">Completion Terms</h3>
         <label className="flex items-center gap-2 text-[13px] text-[#111] mb-3">
