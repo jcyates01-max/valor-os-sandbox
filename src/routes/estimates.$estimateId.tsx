@@ -613,14 +613,17 @@ function ViewEstimate() {
                 );
               })}
             </div>
-            <EstimatePdfDownloadLoader
-              view={view}
-              estimateName={estimate.name ?? "Estimate"}
-              customer={estimate.customers ?? null}
-              lines={pdfLines}
-              appliances={appliances}
-              vendorNotes={vendorNotes}
-            />
+            {!isPastVersion && (
+              <EstimatePdfDownloadLoader
+                view={view}
+                estimateName={estimate.name ?? "Estimate"}
+                customer={estimate.customers ?? null}
+                lines={pdfLines}
+                appliances={appliances}
+                vendorNotes={vendorNotes}
+              />
+            )}
+
           </div>
         );
       })()}
