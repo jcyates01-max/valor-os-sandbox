@@ -16,6 +16,27 @@ function sanitizeFilename(name: string): string {
   return name.replace(/[^A-Za-z0-9._-]/g, "_");
 }
 
+const EXTENSION_MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  heic: "image/heic",
+  heif: "image/heif",
+  svg: "image/svg+xml",
+  skb: "application/octet-stream",
+  pln: "application/octet-stream",
+};
+
+function resolveContentType(file: File): string {
+  if (file.type) return file.type;
+  const idx = file.name.lastIndexOf(".");
+  const ext = idx >= 0 ? file.name.slice(idx + 1).toLowerCase() : "";
+  return EXTENSION_MIME[ext] ?? "application/octet-stream";
+}
+
 export async function uploadCustomerFile(params: {
   customerId: string;
   fileType: CustomerFileType;
@@ -25,11 +46,12 @@ export async function uploadCustomerFile(params: {
   const { customerId, fileType, file, estimateId } = params;
   const sanitized = sanitizeFilename(file.name);
   const key = `${customerId}/${fileType}/${crypto.randomUUID()}-${sanitized}`;
+  const contentType = resolveContentType(file);
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET)
     .upload(key, file, {
-      contentType: file.type,
+      contentType,
       upsert: false,
     });
   if (uploadError) throw uploadError;
