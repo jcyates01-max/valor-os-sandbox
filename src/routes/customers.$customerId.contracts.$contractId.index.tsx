@@ -285,8 +285,8 @@ function ContractDetailPage() {
             }
             full
           />
-          <Field label="Estimate title" value={fmt(row.estimate_title)} />
-          <Field label="Estimate date" value={fmt(row.estimate_date)} />
+          <Field label="Estimate title" value={fmt(row.estimate_title)} full />
+          <Field label="Estimate date" value={fmt(row.estimate_date)} full />
         </Group>
 
         {isLumpSum && (
