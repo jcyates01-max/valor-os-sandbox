@@ -389,9 +389,12 @@ export const ContractForm = forwardRef<
       <NegotiationPanel
         contractId={row.id}
         estimateId={row.estimate_id}
+        contractType={row.contract_type}
+        overheadPct={row.overhead_pct}
         isDraft={isDraft}
         onApplied={(next) => setRow((r) => ({ ...r, ...next }))}
       />
+
 
 
       {isCPM && (
