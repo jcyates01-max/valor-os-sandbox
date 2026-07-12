@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil, GitBranch } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { sortSections } from "@/lib/section-order";
+import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
 import { EstimatePdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
+
 import {
   filterForVendor,
   gasTypeSummary,
@@ -312,17 +314,21 @@ function ViewEstimate() {
             Back
           </ActionLink>
         )}
-        {estimate.status === "draft" && (
-          <ActionLink
-            to="/estimates/create/setup"
-            search={{ id: estimate.id }}
-            variant="primary"
-          >
-            <Pencil className="h-4 w-4" strokeWidth={3} />
-            Edit
-          </ActionLink>
-        )}
+        <div className="flex items-center gap-2">
+          <NewVersionButton estimateId={estimate.id} />
+          {estimate.status === "draft" && (
+            <ActionLink
+              to="/estimates/create/setup"
+              search={{ id: estimate.id }}
+              variant="primary"
+            >
+              <Pencil className="h-4 w-4" strokeWidth={3} />
+              Edit
+            </ActionLink>
+          )}
+        </div>
       </div>
+
 
 
       <BrandHeader />
@@ -751,3 +757,40 @@ function VendorView({
     </div>
   );
 }
+
+function NewVersionButton({ estimateId }: { estimateId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const onClick = async () => {
+    if (busy) return;
+    const ok = window.confirm(
+      "Create a new version of this estimate? A duplicate of the current version will become the new current version.",
+    );
+    if (!ok) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await cloneEstimateVersion(estimateId);
+      window.location.reload();
+    } catch (e) {
+      const m = e as { message?: string };
+      setErr(m.message ?? "Failed to create new version.");
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={busy}
+        className={actionButtonClasses("secondary")}
+      >
+        <GitBranch className="h-4 w-4" strokeWidth={3} />
+        {busy ? "Creating…" : "New version"}
+      </button>
+      {err && <span className="text-xs text-red-600">{err}</span>}
+    </div>
+  );
+}
+
