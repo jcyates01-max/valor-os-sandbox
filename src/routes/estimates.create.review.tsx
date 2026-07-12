@@ -3,22 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { supabase } from "@/integrations/supabase/client";
 import { useCreateEstimate } from "./-create-estimate/context";
 import { sortSections } from "@/lib/section-order";
-import { calculateTakeoff, STONE_CORNER_COVERAGE_SF, type JobInput } from "@/lib/takeoff";
-import {
-  priceLineItems,
-  priceStone,
-  priceTile,
-  priceBacksplash,
-  priceSchluter,
-  priceCabinetry,
-  priceCountertop,
-  priceTrades,
-  priceAppliances,
-  priceLabor,
-  priceStandardItems,
-  type PricedLine,
-  type TradeAllowanceInputs,
-} from "@/lib/pricing";
+import { recomputeLines } from "@/lib/recompute";
+
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { Trash2 } from "lucide-react";
 import {
