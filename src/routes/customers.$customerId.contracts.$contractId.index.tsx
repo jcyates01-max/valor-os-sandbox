@@ -325,29 +325,13 @@ function ContractDetailPage() {
           title={frameplan.file_name ?? "Frameplan"}
           onClose={() => setPreviewMode(null)}
         >
-          {frameplanUrlLoading || !frameplanUrl ? (
-            <div className="flex h-full items-center justify-center">
-              <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/30 border-t-white" />
-            </div>
-          ) : (
-            <object
-              data={frameplanUrl}
-              type="application/pdf"
-              className="w-full h-full bg-white"
-            >
-              <div className="p-6 text-sm text-white">
-                Preview not available in this browser.{" "}
-                <a
-                  href={frameplanUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[#04bcbc] hover:underline"
-                >
-                  Open PDF
-                </a>
-              </div>
-            </object>
-          )}
+          <div className="h-full w-full bg-white p-3 overflow-auto">
+            <PdfPreview
+              storagePath={frameplan.storage_path}
+              title={frameplan.file_name ?? "Frameplan"}
+              height="calc(90vh - 100px)"
+            />
+          </div>
         </PreviewModal>
       )}
 
