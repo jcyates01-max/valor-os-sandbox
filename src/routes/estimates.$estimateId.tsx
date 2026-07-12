@@ -599,20 +599,22 @@ function ViewEstimate() {
         return (
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
-              {allViews.map((v) => {
-                const selected = v.key === view;
-                return (
-                  <button
-                    key={v.key}
-                    type="button"
-                    onClick={() => setView(v.key)}
-                    className={actionButtonClasses(selected ? "primary" : "secondary")}
-                  >
-                    {v.label}
-                  </button>
-                );
-              })}
+              {!isPastVersion &&
+                allViews.map((v) => {
+                  const selected = v.key === view;
+                  return (
+                    <button
+                      key={v.key}
+                      type="button"
+                      onClick={() => setView(v.key)}
+                      className={actionButtonClasses(selected ? "primary" : "secondary")}
+                    >
+                      {v.label}
+                    </button>
+                  );
+                })}
             </div>
+
             {!isPastVersion && (
               <EstimatePdfDownloadLoader
                 view={view}
