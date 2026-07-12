@@ -360,7 +360,13 @@ export const ContractForm = forwardRef<
         </div>
       )}
 
-      <NegotiationPanel estimateId={row.estimate_id} isDraft={isDraft} />
+      <NegotiationPanel
+        contractId={row.id}
+        estimateId={row.estimate_id}
+        isDraft={isDraft}
+        onApplied={(next) => setRow((r) => ({ ...r, ...next }))}
+      />
+
 
       {isCPM && (
         <div>
