@@ -434,8 +434,18 @@ function ViewEstimate() {
           </ActionLink>
         )}
         <div className="flex items-center gap-2">
-          <NewVersionButton estimateId={estimate.id} />
-          {estimate.status === "draft" && (
+          {versions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowVersions((s) => !s)}
+              className={actionButtonClasses("secondary")}
+            >
+              <History className="h-4 w-4" strokeWidth={3} />
+              Versions ({versions.length})
+            </button>
+          )}
+          {!isPastVersion && <NewVersionButton estimateId={estimate.id} />}
+          {!isPastVersion && estimate.status === "draft" && (
             <ActionLink
               to="/estimates/create/setup"
               search={{ id: estimate.id }}
@@ -447,6 +457,79 @@ function ViewEstimate() {
           )}
         </div>
       </div>
+
+      {showVersions && versions.length > 0 && (
+        <div className="mb-4 rounded-[6px] border border-[var(--brand-border)] bg-white shadow-[var(--shadow-card)] overflow-hidden">
+          <table className="w-full text-[13px]">
+            <thead>
+              <tr className="bg-black text-white">
+                <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">Version</th>
+                <th className="text-left font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">Created</th>
+                <th className="text-right font-sans font-semibold uppercase tracking-[0.5px] text-[11px] px-4 py-2.5">Grand total</th>
+                <th className="px-4 py-2.5" />
+              </tr>
+            </thead>
+            <tbody>
+              {[...versions].reverse().map((v) => {
+                const isActive = v.id === activeJobId;
+                const created = new Date(v.created_at).toLocaleString();
+                return (
+                  <tr key={v.id} className="border-t border-[var(--brand-border)]">
+                    <td className="px-4 py-2.5 text-[#111] font-semibold">
+                      {v.label}
+                      {v.is_current_version && (
+                        <span className="ml-2 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-800">
+                          Current
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-[#111] tabular-nums">{created}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#111]">
+                      {usd.format(v.grand_total)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {v.is_current_version ? (
+                        <button
+                          type="button"
+                          className={actionButtonClasses("secondary")}
+                          onClick={() => setViewJobId(null)}
+                          disabled={!isPastVersion}
+                        >
+                          {isActive ? "Viewing" : "View"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={actionButtonClasses(isActive ? "primary" : "secondary")}
+                          onClick={() => setViewJobId(v.id)}
+                        >
+                          {isActive ? "Viewing" : "View"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {isPastVersion && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-[6px] border border-amber-300 bg-amber-50 px-4 py-3">
+          <p className="text-[13px] font-semibold text-amber-900">
+            Viewing {activeVersionLabel ?? "past version"} — past version (read-only)
+          </p>
+          <button
+            type="button"
+            onClick={() => setViewJobId(null)}
+            className={actionButtonClasses("primary")}
+          >
+            Return to current
+          </button>
+        </div>
+      )}
+
 
 
 
