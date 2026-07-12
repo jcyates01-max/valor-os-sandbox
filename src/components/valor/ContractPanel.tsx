@@ -193,13 +193,16 @@ const labelCls =
 const inputCls =
   "w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[13px] text-[#111] focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent,#111)]";
 
-export function ContractForm({
-  initial,
-  onSaved,
-}: {
-  initial: ContractRow;
-  onSaved?: (row: ContractRow) => void;
-}) {
+export type ContractFormHandle = { save: () => Promise<boolean> };
+
+export const ContractForm = forwardRef<
+  ContractFormHandle,
+  {
+    initial: ContractRow;
+    onSaved?: (row: ContractRow) => void;
+    hideSaveButton?: boolean;
+  }
+>(function ContractForm({ initial, onSaved, hideSaveButton }, ref) {
   const [row, setRow] = useState<ContractRow>(initial);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -209,7 +212,7 @@ export function ContractForm({
     setRow((r) => ({ ...r, [k]: v }));
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setSaving(true);
     setMsg(null);
     setErr(null);
@@ -233,6 +236,7 @@ export function ContractForm({
       notes: row.notes,
     };
     const res = await supabase.from("contracts").update(payload).eq("id", row.id).select("*").single();
+    let ok = false;
     if (res.error) {
       setErr(res.error.message);
     } else {
@@ -240,9 +244,14 @@ export function ContractForm({
       setRow(updated);
       onSaved?.(updated);
       setMsg("Saved.");
+      ok = true;
     }
     setSaving(false);
+    return ok;
   }
+
+  useImperativeHandle(ref, () => ({ save }));
+
 
   const strapLink = useMemo(() => strapLinkFor(row.county ?? ""), [row.county]);
   const isLumpSum = row.contract_type === "lump_sum";
