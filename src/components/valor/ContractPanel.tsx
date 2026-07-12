@@ -394,11 +394,14 @@ export const ContractForm = forwardRef<
       {err && <p className="text-[13px] text-red-600">{err}</p>}
       {msg && <p className="text-[13px] text-green-700">{msg}</p>}
 
-      <div className="flex justify-end">
-        <button type="button" disabled={saving} onClick={save} className={actionButtonClasses("primary")}>
-          {saving ? "Saving…" : "Save"}
-        </button>
-      </div>
+      {!hideSaveButton && (
+        <div className="flex justify-end">
+          <button type="button" disabled={saving} onClick={save} className={actionButtonClasses("primary")}>
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </div>
+      )}
     </section>
   );
-}
+});
+
