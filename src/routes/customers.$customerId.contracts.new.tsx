@@ -122,26 +122,10 @@ function NewContractWizard() {
     };
   }, [customerId]);
 
-  // Sign frameplan preview URL when selected
-  useEffect(() => {
-    if (!frameplanId) {
-      setFrameplanPreviewUrl(null);
-      return;
-    }
-    const f = (frameplans ?? []).find((x) => x.id === frameplanId);
-    if (!f) return;
-    let cancelled = false;
-    getCustomerFileUrl(f.storage_path)
-      .then((u) => {
-        if (!cancelled) setFrameplanPreviewUrl(u);
-      })
-      .catch(() => {
-        if (!cancelled) setFrameplanPreviewUrl(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [frameplanId, frameplans]);
+  const selectedFrameplan = useMemo(
+    () => (frameplans ?? []).find((x) => x.id === frameplanId) ?? null,
+    [frameplans, frameplanId],
+  );
 
   const canContinue = useMemo(() => {
     if (step === 0) return frameplanId !== null || frameplanSkipped;
