@@ -217,6 +217,7 @@ export const ContractForm = forwardRef<
     setMsg(null);
     setErr(null);
     const payload = {
+      contract_type: row.contract_type,
       execution_date: row.execution_date,
       owner1_name: row.owner1_name,
       owner2_name: row.owner2_name,
