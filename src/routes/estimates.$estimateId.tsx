@@ -170,6 +170,11 @@ function ViewEstimate() {
   const [viewJobId, setViewJobId] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
 
+  useEffect(() => {
+    if (viewJobId != null) setView("internal");
+  }, [viewJobId]);
+
+
   const currentVersion = useMemo(
     () => versions.find((v) => v.is_current_version) ?? null,
     [versions],
