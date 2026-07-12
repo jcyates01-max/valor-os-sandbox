@@ -81,7 +81,16 @@ function EditContractPage() {
           Back to contract
         </ActionLink>
       </div>
-      <ContractForm initial={row} onSaved={setRow} />
+      <ContractForm
+        initial={row}
+        onSaved={() => {
+          navigate({
+            to: "/customers/$customerId/contracts/$contractId",
+            params: { customerId, contractId },
+          });
+        }}
+      />
+
     </main>
   );
 }
