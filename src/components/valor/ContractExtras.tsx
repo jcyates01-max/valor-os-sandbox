@@ -497,16 +497,34 @@ function DrawAmountInput({
   useEffect(() => setV(value == null ? "" : String(value)), [value]);
   return (
     <input
-      type="number"
-      step="0.01"
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      spellCheck={false}
       className={`${inputCls} text-right tabular-nums`}
       value={v}
       onChange={(e) => setV(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          (e.currentTarget as HTMLInputElement).blur();
+        }
+      }}
       onBlur={() => {
-        const parsed = v.trim() === "" ? null : Number(v);
-        if (parsed != null && !Number.isFinite(parsed)) return;
+        const result = evaluateFormula(v);
+        if (!result.ok) {
+          setV(value == null ? "" : String(value));
+          return;
+        }
+        const raw = result.value;
+        const parsed =
+          raw == null ? null : Math.round(Number(raw) * 100) / 100;
         const cur = value == null ? null : Number(value);
-        if (parsed === cur) return;
+        if (parsed === cur) {
+          setV(parsed == null ? "" : String(parsed));
+          return;
+        }
+        setV(parsed == null ? "" : String(parsed));
         onCommit(parsed);
       }}
     />
