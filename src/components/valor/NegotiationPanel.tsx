@@ -65,6 +65,18 @@ export function NegotiationPanel({
   // Live inputs — never persisted.
   const [overrideStr, setOverrideStr] = useState<string>("");
   const [priceStr, setPriceStr] = useState<string>("");
+  // Tracks whichever input the user last edited, so Apply can use the
+  // full-precision source (avoids the 4-dp display rounding on markup).
+  const lastSourceRef = useRef<"override" | "price">("override");
+
+  // Apply state
+  const [applying, setApplying] = useState(false);
+  const [applyErr, setApplyErr] = useState<string | null>(null);
+  const [applyResult, setApplyResult] = useState<
+    | { achieved: number; target: number | null; createdNewVersion: boolean }
+    | null
+  >(null);
+
 
   useEffect(() => {
     let cancelled = false;
