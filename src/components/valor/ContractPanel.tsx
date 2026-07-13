@@ -392,6 +392,22 @@ export const ContractForm = forwardRef<
         </div>
       )}
 
+      {row.customer_id && isDraft && (
+        <SourceDocumentsSection
+          customerId={row.customer_id}
+          contractId={row.id}
+          contractType={row.contract_type}
+          overheadPct={row.overhead_pct}
+          frameplanFileId={row.frameplan_file_id}
+          estimateId={row.estimate_id}
+          onFrameplanChange={(id) => upd("frameplan_file_id", id)}
+          onEstimateSwitched={(patch) => {
+            setRow((r) => ({ ...r, ...patch }));
+            onSaved?.({ ...row, ...patch });
+          }}
+        />
+      )}
+
       <NegotiationPanel
         contractId={row.id}
         estimateId={row.estimate_id}
