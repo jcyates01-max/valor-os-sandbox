@@ -100,10 +100,11 @@ function ContractDetailPage() {
     }
     const data = res.data as unknown as ContractRow & {
       frameplan_file_id: string | null;
-      estimates: { name: string | null } | null;
+      estimates: { name: string | null; job_type: string | null } | null;
     };
     setRow(data);
     setEstimateName(data.estimates?.name ?? null);
+    setEstimateJobType(data.estimates?.job_type ?? null);
     if (data.frameplan_file_id) {
       const fp = await supabase
         .from("customer_files")
@@ -113,6 +114,36 @@ function ContractDetailPage() {
       if (!fp.error && fp.data) setFrameplan(fp.data as unknown as FrameplanRef);
     } else {
       setFrameplan(null);
+    }
+    // Customer name for PDF filename
+    if (data.customer_id) {
+      const cr = await supabase
+        .from("customers")
+        .select("full_name")
+        .eq("id", data.customer_id)
+        .maybeSingle();
+      setCustomerName(
+        (cr.data as { full_name: string | null } | null)?.full_name ?? "",
+      );
+    }
+    // Contract draws
+    const dr = await supabase
+      .from("contract_draws")
+      .select("label, amount, sort_order")
+      .eq("contract_id", contractId)
+      .order("sort_order", { ascending: true });
+    if (!dr.error) {
+      setDraws(
+        ((dr.data ?? []) as Array<{
+          label: string;
+          amount: number | null;
+          sort_order: number;
+        }>).map((r) => ({
+          label: r.label,
+          amount: r.amount == null ? null : Number(r.amount),
+          sort_order: r.sort_order,
+        })),
+      );
     }
     setLoading(false);
   }
