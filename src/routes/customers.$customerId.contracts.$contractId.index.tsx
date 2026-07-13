@@ -1,6 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, FileText, Pencil, X } from "lucide-react";
+import { ArrowLeft, FileText, Pencil, Trash2, X } from "lucide-react";
+import {
+  DeleteContractDialog,
+  type PendingContractDelete,
+} from "@/components/valor/DeleteContractDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
@@ -68,6 +72,9 @@ function fmtMoney(v: number | null): string {
 
 function ContractDetailPage() {
   const { customerId, contractId } = Route.useParams();
+  const navigate = useNavigate();
+  const [pendingContractDelete, setPendingContractDelete] =
+    useState<PendingContractDelete | null>(null);
   const [row, setRow] = useState<(ContractRow & { frameplan_file_id: string | null }) | null>(null);
   const [estimateName, setEstimateName] = useState<string | null>(null);
   const [frameplan, setFrameplan] = useState<FrameplanRef | null>(null);
