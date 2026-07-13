@@ -1,6 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, FileText, Pencil, X } from "lucide-react";
+import { ArrowLeft, FileText, Pencil, Trash2, X } from "lucide-react";
+import {
+  DeleteContractDialog,
+  type PendingContractDelete,
+} from "@/components/valor/DeleteContractDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
@@ -68,6 +72,9 @@ function fmtMoney(v: number | null): string {
 
 function ContractDetailPage() {
   const { customerId, contractId } = Route.useParams();
+  const navigate = useNavigate();
+  const [pendingContractDelete, setPendingContractDelete] =
+    useState<PendingContractDelete | null>(null);
   const [row, setRow] = useState<(ContractRow & { frameplan_file_id: string | null }) | null>(null);
   const [estimateName, setEstimateName] = useState<string | null>(null);
   const [frameplan, setFrameplan] = useState<FrameplanRef | null>(null);
@@ -219,16 +226,33 @@ function ContractDetailPage() {
           <ArrowLeft className="h-4 w-4" strokeWidth={3} />
           Back to customer
         </ActionLink>
-        {isDraft && (
-          <ActionLink
-            to="/customers/$customerId/contracts/$contractId/edit"
-            params={{ customerId, contractId: row.id }}
-            variant="primary"
+        <div className="flex items-center gap-2">
+          {isDraft && (
+            <ActionLink
+              to="/customers/$customerId/contracts/$contractId/edit"
+              params={{ customerId, contractId: row.id }}
+              variant="primary"
+            >
+              <Pencil className="h-4 w-4" strokeWidth={3} />
+              Edit
+            </ActionLink>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              setPendingContractDelete({
+                id: row.id,
+                contract_type: row.contract_type,
+                status: row.status,
+                estimate_name: estimateName ?? row.estimate_title ?? null,
+              })
+            }
+            className="inline-flex items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-destructive hover:bg-destructive/10 transition-colors"
           >
-            <Pencil className="h-4 w-4" strokeWidth={3} />
-            Edit
-          </ActionLink>
-        )}
+            <Trash2 className="h-4 w-4" strokeWidth={3} />
+            Delete
+          </button>
+        </div>
       </div>
 
       <div className="mb-6 flex items-center gap-3">
@@ -482,6 +506,18 @@ function ContractDetailPage() {
           />
         </PreviewModal>
       )}
+
+      <DeleteContractDialog
+        pending={pendingContractDelete}
+        onClose={() => setPendingContractDelete(null)}
+        onDeleted={() => {
+          navigate({
+            to: "/customers/$customerId",
+            params: { customerId },
+            replace: true,
+          });
+        }}
+      />
     </main>
   );
 }
