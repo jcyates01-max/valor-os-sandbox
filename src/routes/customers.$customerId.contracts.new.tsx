@@ -1,18 +1,17 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Home } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
 import {
   FrameplanPicker,
   useCustomerFrameplans,
-  type FrameplanFile,
 } from "@/components/valor/pickers/FrameplanPicker";
 import {
   EstimatePicker,
   useCustomerEstimates,
-  type EstimateOption,
 } from "@/components/valor/pickers/EstimatePicker";
 import {
   CONTRACT_TYPES,
