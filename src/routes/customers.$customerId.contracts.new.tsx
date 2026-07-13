@@ -45,12 +45,12 @@ function NewContractWizard() {
   const [step, setStep] = useState<0 | 1 | 2>(0);
 
   // Step 1 state
-  const [frameplans, setFrameplans] = useState<FrameplanFile[] | null>(null);
+  const { frameplans, error: frameplansErr } = useCustomerFrameplans(customerId);
   const [frameplanId, setFrameplanId] = useState<string | null>(null);
   const [frameplanSkipped, setFrameplanSkipped] = useState(false);
 
   // Step 2 state
-  const [estimates, setEstimates] = useState<EstimateOption[] | null>(null);
+  const { estimates, error: estimatesErr } = useCustomerEstimates(customerId);
   const [estimateId, setEstimateId] = useState<string | null>(null);
 
   // Step 3 state
@@ -62,51 +62,12 @@ function NewContractWizard() {
 
   const formRef = useRef<ContractFormHandle | null>(null);
 
-  // Load frameplan PDFs
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const res = await supabase
-        .from("customer_files")
-        .select("id, file_name, storage_path, mime_type, created_at")
-        .eq("customer_id", customerId)
-        .eq("file_type", "frameplan")
-        .order("created_at", { ascending: false });
-      if (cancelled) return;
-      if (res.error) {
-        setError(res.error.message);
-        setFrameplans([]);
-        return;
-      }
-      const rows = ((res.data ?? []) as FrameplanFile[]).filter(isPdfFile);
-      setFrameplans(rows);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [customerId]);
-
-  // Load estimates
+    if (frameplansErr) setError(frameplansErr);
+  }, [frameplansErr]);
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const res = await supabase
-        .from("estimates")
-        .select("id, name, job_type, status, created_at")
-        .eq("customer_id", customerId)
-        .order("created_at", { ascending: false });
-      if (cancelled) return;
-      if (res.error) {
-        setError(res.error.message);
-        setEstimates([]);
-        return;
-      }
-      setEstimates((res.data ?? []) as EstimateOption[]);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [customerId]);
+    if (estimatesErr) setError(estimatesErr);
+  }, [estimatesErr]);
 
   const selectedFrameplan = useMemo(
     () => (frameplans ?? []).find((x) => x.id === frameplanId) ?? null,
