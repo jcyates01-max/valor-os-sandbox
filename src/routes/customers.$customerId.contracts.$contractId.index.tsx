@@ -226,16 +226,33 @@ function ContractDetailPage() {
           <ArrowLeft className="h-4 w-4" strokeWidth={3} />
           Back to customer
         </ActionLink>
-        {isDraft && (
-          <ActionLink
-            to="/customers/$customerId/contracts/$contractId/edit"
-            params={{ customerId, contractId: row.id }}
-            variant="primary"
+        <div className="flex items-center gap-2">
+          {isDraft && (
+            <ActionLink
+              to="/customers/$customerId/contracts/$contractId/edit"
+              params={{ customerId, contractId: row.id }}
+              variant="primary"
+            >
+              <Pencil className="h-4 w-4" strokeWidth={3} />
+              Edit
+            </ActionLink>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              setPendingContractDelete({
+                id: row.id,
+                contract_type: row.contract_type,
+                status: row.status,
+                estimate_name: estimateName ?? row.estimate_title ?? null,
+              })
+            }
+            className="inline-flex items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-destructive hover:bg-destructive/10 transition-colors"
           >
-            <Pencil className="h-4 w-4" strokeWidth={3} />
-            Edit
-          </ActionLink>
-        )}
+            <Trash2 className="h-4 w-4" strokeWidth={3} />
+            Delete
+          </button>
+        </div>
       </div>
 
       <div className="mb-6 flex items-center gap-3">
