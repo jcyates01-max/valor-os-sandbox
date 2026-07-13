@@ -389,7 +389,70 @@ function ContractDetailPage() {
         <Group title="Notes">
           <Field label="Notes" value={fmt(row.notes)} full />
         </Group>
+
+        <div>
+          <div className="mb-3 flex items-center justify-between border-b border-[var(--brand-border)] pb-2">
+            <h3 className="text-[13px] font-semibold text-[#111]">
+              Contract PDF
+            </h3>
+            <ContractPdfDownloadLoader
+              contractId={row.id}
+              customerId={customerId}
+              customerName={customerName}
+              estimateId={row.estimate_id}
+              estimateJobType={estimateJobType}
+              contractType={row.contract_type}
+              contract={{
+                execution_date: row.execution_date,
+                owner1_name: row.owner1_name,
+                owner2_name: row.owner2_name,
+                owner_mailing_address: row.owner_mailing_address,
+                property_address: row.property_address,
+                strap_number: row.strap_number,
+                county: row.county,
+                estimate_title: row.estimate_title,
+                estimate_date: row.estimate_date,
+                scope_description: row.scope_description,
+                grand_total: row.grand_total,
+                cost_amount: row.cost_amount,
+                overhead_pct: row.overhead_pct,
+                overhead_amount: row.overhead_amount,
+                profit_amount: row.profit_amount,
+                profit_pct: row.profit_pct,
+                management_hourly_rate: row.management_hourly_rate,
+                include_completion_terms: row.include_completion_terms,
+                completion_days: row.completion_days,
+                start_date: row.start_date,
+              }}
+              draws={draws}
+              onGenerated={() => setPdfRefreshKey((k) => k + 1)}
+            />
+          </div>
+          <p className="text-[11px] text-[var(--brand-muted)] mb-2">
+            Generated PDFs
+          </p>
+          <GeneratedContractPdfs
+            contractId={row.id}
+            refreshKey={pdfRefreshKey}
+            onPreview={(r) => setPreviewPdf(r)}
+          />
+        </div>
       </section>
+
+      {previewPdf && (
+        <PreviewModal
+          title={previewPdf.file_name ?? "Contract PDF"}
+          onClose={() => setPreviewPdf(null)}
+        >
+          <div className="h-full w-full bg-white p-3 overflow-auto">
+            <PdfPreview
+              storagePath={previewPdf.storage_path}
+              title={previewPdf.file_name ?? "Contract PDF"}
+              height="calc(90vh - 100px)"
+            />
+          </div>
+        </PreviewModal>
+      )}
 
       {previewMode === "frameplan" && frameplan && (
         <PreviewModal
