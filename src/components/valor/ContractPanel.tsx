@@ -322,6 +322,22 @@ export const ContractForm = forwardRef<
         </div>
       </div>
 
+      {row.customer_id && isDraft && (
+        <SourceDocumentsSection
+          customerId={row.customer_id}
+          contractId={row.id}
+          contractType={row.contract_type}
+          overheadPct={row.overhead_pct}
+          frameplanFileId={row.frameplan_file_id}
+          estimateId={row.estimate_id}
+          onFrameplanChange={(id) => upd("frameplan_file_id", id)}
+          onEstimateSwitched={(patch) => {
+            setRow((r) => ({ ...r, ...patch }));
+            onSaved?.({ ...row, ...patch });
+          }}
+        />
+      )}
+
       <div>
         <h3 className="text-[13px] font-semibold text-[#111] mb-3">Parties & Property</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
