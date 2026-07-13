@@ -32,33 +32,11 @@ export const Route = createFileRoute("/customers/$customerId/contracts/new")({
   ),
 });
 
-type FrameplanFile = {
-  id: string;
-  file_name: string | null;
-  storage_path: string;
-  mime_type: string | null;
-  created_at: string | null;
-};
-
-type EstimateOption = {
-  id: string;
-  name: string | null;
-  job_type: string | null;
-  status: string | null;
-  created_at: string | null;
-};
-
 const STEPS = [
   { key: "frameplan", label: "Frameplan" },
   { key: "estimate", label: "Estimate" },
   { key: "build", label: "Build" },
 ] as const;
-
-function isPdfFile(f: FrameplanFile): boolean {
-  if (f.mime_type && f.mime_type.toLowerCase() === "application/pdf") return true;
-  const name = (f.file_name ?? f.storage_path ?? "").toLowerCase();
-  return name.endsWith(".pdf");
-}
 
 function NewContractWizard() {
   const { customerId } = Route.useParams();
