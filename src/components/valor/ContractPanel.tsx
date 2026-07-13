@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
 import { NegotiationPanel } from "@/components/valor/NegotiationPanel";
 import { DrawSchedule, FeeLines } from "@/components/valor/ContractExtras";
+import { SourceDocumentsSection } from "@/components/valor/SourceDocumentsSection";
 import { writeContractFees } from "@/lib/contractFees";
 import { estimatePdfFilename } from "@/lib/utils";
 
@@ -81,6 +82,10 @@ export type ContractRow = {
   overhead_amount: number | null;
   profit_amount: number | null;
   profit_pct: number | null;
+  frameplan_file_id: string | null;
+  appliance_price_total: number | null;
+  appliance_cost_total: number | null;
+  markup_override_pct: number | null;
   created_at: string;
 };
 
