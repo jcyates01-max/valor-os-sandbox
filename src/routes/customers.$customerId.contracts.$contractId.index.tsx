@@ -506,6 +506,18 @@ function ContractDetailPage() {
           />
         </PreviewModal>
       )}
+
+      <DeleteContractDialog
+        pending={pendingContractDelete}
+        onClose={() => setPendingContractDelete(null)}
+        onDeleted={() => {
+          navigate({
+            to: "/customers/$customerId",
+            params: { customerId },
+            replace: true,
+          });
+        }}
+      />
     </main>
   );
 }
