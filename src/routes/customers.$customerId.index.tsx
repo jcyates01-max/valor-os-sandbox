@@ -420,11 +420,11 @@ function CustomerOverview() {
                       ? "bg-blue-100 text-blue-800"
                       : "bg-gray-100 text-gray-800";
                 return (
-                  <li key={c.id}>
+                  <li key={c.id} className="relative">
                     <Link
                       to="/customers/$customerId/contracts/$contractId"
                       params={{ customerId, contractId: c.id }}
-                      className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors"
+                      className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 pr-10 rounded-sm transition-colors"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -444,6 +444,23 @@ function CustomerOverview() {
                         </div>
                       </div>
                     </Link>
+                    <button
+                      type="button"
+                      aria-label="Delete contract"
+                      onClick={(ev) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        setPendingContractDelete({
+                          id: c.id,
+                          contract_type: c.contract_type,
+                          status: c.status,
+                          estimate_name: c.estimates?.name ?? null,
+                        });
+                      }}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </li>
                 );
               })}
