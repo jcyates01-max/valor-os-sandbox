@@ -248,6 +248,7 @@ export const ContractForm = forwardRef<
       completion_days: row.completion_days,
       start_date: row.start_date,
       notes: row.notes,
+      frameplan_file_id: row.frameplan_file_id,
     };
     const res = await supabase.from("contracts").update(payload).eq("id", row.id).select("*").single();
     let ok = false;
