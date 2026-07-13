@@ -11,6 +11,12 @@ import {
   type ContractStatus,
 } from "@/components/valor/ContractPanel";
 import { DrawSchedule, FeeLines } from "@/components/valor/ContractExtras";
+import { ContractPdfDownloadLoader } from "@/components/valor/contract-pdf/ContractPdfDownloadLoader";
+import {
+  GeneratedContractPdfs,
+  type GeneratedPdfRow,
+} from "@/components/valor/contract-pdf/GeneratedContractPdfs";
+import type { ContractDrawLine } from "@/components/valor/contract-pdf/ContractDocument";
 
 
 type FrameplanRef = {
@@ -69,12 +75,17 @@ function ContractDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewMode, setPreviewMode] = useState<"frameplan" | "estimate" | null>(null);
+  const [customerName, setCustomerName] = useState<string>("");
+  const [estimateJobType, setEstimateJobType] = useState<string | null>(null);
+  const [draws, setDraws] = useState<ContractDrawLine[]>([]);
+  const [pdfRefreshKey, setPdfRefreshKey] = useState(0);
+  const [previewPdf, setPreviewPdf] = useState<GeneratedPdfRow | null>(null);
 
   async function load() {
     setLoading(true);
     const res = await supabase
       .from("contracts")
-      .select("*, estimates(name)")
+      .select("*, estimates(name, job_type)")
       .eq("id", contractId)
       .maybeSingle();
     if (res.error) {
@@ -89,10 +100,11 @@ function ContractDetailPage() {
     }
     const data = res.data as unknown as ContractRow & {
       frameplan_file_id: string | null;
-      estimates: { name: string | null } | null;
+      estimates: { name: string | null; job_type: string | null } | null;
     };
     setRow(data);
     setEstimateName(data.estimates?.name ?? null);
+    setEstimateJobType(data.estimates?.job_type ?? null);
     if (data.frameplan_file_id) {
       const fp = await supabase
         .from("customer_files")
@@ -102,6 +114,36 @@ function ContractDetailPage() {
       if (!fp.error && fp.data) setFrameplan(fp.data as unknown as FrameplanRef);
     } else {
       setFrameplan(null);
+    }
+    // Customer name for PDF filename
+    if (data.customer_id) {
+      const cr = await supabase
+        .from("customers")
+        .select("full_name")
+        .eq("id", data.customer_id)
+        .maybeSingle();
+      setCustomerName(
+        (cr.data as { full_name: string | null } | null)?.full_name ?? "",
+      );
+    }
+    // Contract draws
+    const dr = await supabase
+      .from("contract_draws")
+      .select("label, amount, sort_order")
+      .eq("contract_id", contractId)
+      .order("sort_order", { ascending: true });
+    if (!dr.error) {
+      setDraws(
+        ((dr.data ?? []) as Array<{
+          label: string;
+          amount: number | null;
+          sort_order: number;
+        }>).map((r) => ({
+          label: r.label,
+          amount: r.amount == null ? null : Number(r.amount),
+          sort_order: r.sort_order,
+        })),
+      );
     }
     setLoading(false);
   }
@@ -347,7 +389,70 @@ function ContractDetailPage() {
         <Group title="Notes">
           <Field label="Notes" value={fmt(row.notes)} full />
         </Group>
+
+        <div>
+          <div className="mb-3 flex items-center justify-between border-b border-[var(--brand-border)] pb-2">
+            <h3 className="text-[13px] font-semibold text-[#111]">
+              Contract PDF
+            </h3>
+            <ContractPdfDownloadLoader
+              contractId={row.id}
+              customerId={customerId}
+              customerName={customerName}
+              estimateId={row.estimate_id}
+              estimateJobType={estimateJobType}
+              contractType={row.contract_type}
+              contract={{
+                execution_date: row.execution_date,
+                owner1_name: row.owner1_name,
+                owner2_name: row.owner2_name,
+                owner_mailing_address: row.owner_mailing_address,
+                property_address: row.property_address,
+                strap_number: row.strap_number,
+                county: row.county,
+                estimate_title: row.estimate_title,
+                estimate_date: row.estimate_date,
+                scope_description: row.scope_description,
+                grand_total: row.grand_total,
+                cost_amount: row.cost_amount,
+                overhead_pct: row.overhead_pct,
+                overhead_amount: row.overhead_amount,
+                profit_amount: row.profit_amount,
+                profit_pct: row.profit_pct,
+                management_hourly_rate: row.management_hourly_rate,
+                include_completion_terms: row.include_completion_terms,
+                completion_days: row.completion_days,
+                start_date: row.start_date,
+              }}
+              draws={draws}
+              onGenerated={() => setPdfRefreshKey((k) => k + 1)}
+            />
+          </div>
+          <p className="text-[11px] text-[var(--brand-muted)] mb-2">
+            Generated PDFs
+          </p>
+          <GeneratedContractPdfs
+            contractId={row.id}
+            refreshKey={pdfRefreshKey}
+            onPreview={(r) => setPreviewPdf(r)}
+          />
+        </div>
       </section>
+
+      {previewPdf && (
+        <PreviewModal
+          title={previewPdf.file_name ?? "Contract PDF"}
+          onClose={() => setPreviewPdf(null)}
+        >
+          <div className="h-full w-full bg-white p-3 overflow-auto">
+            <PdfPreview
+              storagePath={previewPdf.storage_path}
+              title={previewPdf.file_name ?? "Contract PDF"}
+              height="calc(90vh - 100px)"
+            />
+          </div>
+        </PreviewModal>
+      )}
 
       {previewMode === "frameplan" && frameplan && (
         <PreviewModal
