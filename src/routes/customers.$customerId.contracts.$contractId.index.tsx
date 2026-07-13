@@ -85,7 +85,7 @@ function ContractDetailPage() {
     setLoading(true);
     const res = await supabase
       .from("contracts")
-      .select("*, estimates(name)")
+      .select("*, estimates(name, job_type)")
       .eq("id", contractId)
       .maybeSingle();
     if (res.error) {
