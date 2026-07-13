@@ -192,29 +192,44 @@ function NewContractWizard() {
           )}
 
           {step === 0 && (
-            <StepFrameplan
-              customerId={customerId}
-              frameplans={frameplans}
-              frameplanId={frameplanId}
-              onSelect={(id) => {
-                setFrameplanId(id);
-                setFrameplanSkipped(false);
-              }}
-              skipped={frameplanSkipped}
-              onSkip={() => {
-                setFrameplanId(null);
-                setFrameplanSkipped(true);
-              }}
-              selectedFrameplan={selectedFrameplan}
-            />
+            <section className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-bold text-[#111]">Select a Frameplan</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Choose the frameplan PDF this contract references.
+                </p>
+              </div>
+              <FrameplanPicker
+                customerId={customerId}
+                frameplans={frameplans}
+                frameplanId={frameplanId}
+                onSelect={(id) => {
+                  setFrameplanId(id);
+                  setFrameplanSkipped(false);
+                }}
+                skipped={frameplanSkipped}
+                onSkip={() => {
+                  setFrameplanId(null);
+                  setFrameplanSkipped(true);
+                }}
+              />
+            </section>
           )}
 
           {step === 1 && (
-            <StepEstimate
-              estimates={estimates}
-              estimateId={estimateId}
-              onSelect={setEstimateId}
-            />
+            <section className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-bold text-[#111]">Select an Estimate</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  The contract will be tied to this estimate.
+                </p>
+              </div>
+              <EstimatePicker
+                estimates={estimates}
+                estimateId={estimateId}
+                onSelect={setEstimateId}
+              />
+            </section>
           )}
 
           {step === 2 && (
