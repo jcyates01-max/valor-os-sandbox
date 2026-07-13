@@ -501,6 +501,14 @@ function CustomerOverview() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <DeleteContractDialog
+        pending={pendingContractDelete}
+        onClose={() => setPendingContractDelete(null)}
+        onDeleted={(id) => {
+          setContracts((prev) => prev.filter((c) => c.id !== id));
+        }}
+      />
     </main>
   );
 
