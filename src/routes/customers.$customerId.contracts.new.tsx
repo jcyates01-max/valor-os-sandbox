@@ -4,8 +4,16 @@ import { Check, Home } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
-import { actionButtonClasses } from "@/components/valor/ActionButton";
-import { PdfPreview } from "@/components/valor/PdfPreview";
+import {
+  FrameplanPicker,
+  useCustomerFrameplans,
+  type FrameplanFile,
+} from "@/components/valor/pickers/FrameplanPicker";
+import {
+  EstimatePicker,
+  useCustomerEstimates,
+  type EstimateOption,
+} from "@/components/valor/pickers/EstimatePicker";
 import {
   CONTRACT_TYPES,
   ContractForm,
