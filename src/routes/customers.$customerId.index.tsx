@@ -26,6 +26,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  DeleteContractDialog,
+  type PendingContractDelete,
+} from "@/components/valor/DeleteContractDialog";
 
 
 
@@ -96,6 +100,8 @@ function CustomerOverview() {
   const [jobTypeFilter, setJobTypeFilter] = useState<string>(ALL_JOB_TYPES);
   const [pendingDelete, setPendingDelete] = useState<EstimateSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [pendingContractDelete, setPendingContractDelete] =
+    useState<PendingContractDelete | null>(null);
 
   async function handleConfirmDelete() {
     if (!pendingDelete) return;
