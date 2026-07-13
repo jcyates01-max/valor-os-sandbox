@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
 import { NegotiationPanel } from "@/components/valor/NegotiationPanel";
 import { DrawSchedule, FeeLines } from "@/components/valor/ContractExtras";
+import { SourceDocumentsSection } from "@/components/valor/SourceDocumentsSection";
 import { writeContractFees } from "@/lib/contractFees";
 import { estimatePdfFilename } from "@/lib/utils";
 
@@ -81,6 +82,10 @@ export type ContractRow = {
   overhead_amount: number | null;
   profit_amount: number | null;
   profit_pct: number | null;
+  frameplan_file_id: string | null;
+  appliance_price_total: number | null;
+  appliance_cost_total: number | null;
+  markup_override_pct: number | null;
   created_at: string;
 };
 
@@ -243,6 +248,7 @@ export const ContractForm = forwardRef<
       completion_days: row.completion_days,
       start_date: row.start_date,
       notes: row.notes,
+      frameplan_file_id: row.frameplan_file_id,
     };
     const res = await supabase.from("contracts").update(payload).eq("id", row.id).select("*").single();
     let ok = false;
@@ -384,6 +390,22 @@ export const ContractForm = forwardRef<
             onChange={(e) => upd("scope_description", e.target.value)}
           />
         </div>
+      )}
+
+      {row.customer_id && isDraft && (
+        <SourceDocumentsSection
+          customerId={row.customer_id}
+          contractId={row.id}
+          contractType={row.contract_type}
+          overheadPct={row.overhead_pct}
+          frameplanFileId={row.frameplan_file_id}
+          estimateId={row.estimate_id}
+          onFrameplanChange={(id) => upd("frameplan_file_id", id)}
+          onEstimateSwitched={(patch) => {
+            setRow((r) => ({ ...r, ...patch }));
+            onSaved?.({ ...row, ...patch });
+          }}
+        />
       )}
 
       <NegotiationPanel

@@ -1,11 +1,18 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Home } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { PrimaryButton, SecondaryButton, TertiaryButton } from "@/components/valor/buttons";
-import { actionButtonClasses } from "@/components/valor/ActionButton";
-import { PdfPreview } from "@/components/valor/PdfPreview";
+import {
+  FrameplanPicker,
+  useCustomerFrameplans,
+} from "@/components/valor/pickers/FrameplanPicker";
+import {
+  EstimatePicker,
+  useCustomerEstimates,
+} from "@/components/valor/pickers/EstimatePicker";
 import {
   CONTRACT_TYPES,
   ContractForm,
@@ -24,33 +31,11 @@ export const Route = createFileRoute("/customers/$customerId/contracts/new")({
   ),
 });
 
-type FrameplanFile = {
-  id: string;
-  file_name: string | null;
-  storage_path: string;
-  mime_type: string | null;
-  created_at: string | null;
-};
-
-type EstimateOption = {
-  id: string;
-  name: string | null;
-  job_type: string | null;
-  status: string | null;
-  created_at: string | null;
-};
-
 const STEPS = [
   { key: "frameplan", label: "Frameplan" },
   { key: "estimate", label: "Estimate" },
   { key: "build", label: "Build" },
 ] as const;
-
-function isPdfFile(f: FrameplanFile): boolean {
-  if (f.mime_type && f.mime_type.toLowerCase() === "application/pdf") return true;
-  const name = (f.file_name ?? f.storage_path ?? "").toLowerCase();
-  return name.endsWith(".pdf");
-}
 
 function NewContractWizard() {
   const { customerId } = Route.useParams();
@@ -59,12 +44,12 @@ function NewContractWizard() {
   const [step, setStep] = useState<0 | 1 | 2>(0);
 
   // Step 1 state
-  const [frameplans, setFrameplans] = useState<FrameplanFile[] | null>(null);
+  const { frameplans, error: frameplansErr } = useCustomerFrameplans(customerId);
   const [frameplanId, setFrameplanId] = useState<string | null>(null);
   const [frameplanSkipped, setFrameplanSkipped] = useState(false);
 
   // Step 2 state
-  const [estimates, setEstimates] = useState<EstimateOption[] | null>(null);
+  const { estimates, error: estimatesErr } = useCustomerEstimates(customerId);
   const [estimateId, setEstimateId] = useState<string | null>(null);
 
   // Step 3 state
@@ -76,56 +61,12 @@ function NewContractWizard() {
 
   const formRef = useRef<ContractFormHandle | null>(null);
 
-  // Load frameplan PDFs
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const res = await supabase
-        .from("customer_files")
-        .select("id, file_name, storage_path, mime_type, created_at")
-        .eq("customer_id", customerId)
-        .eq("file_type", "frameplan")
-        .order("created_at", { ascending: false });
-      if (cancelled) return;
-      if (res.error) {
-        setError(res.error.message);
-        setFrameplans([]);
-        return;
-      }
-      const rows = ((res.data ?? []) as FrameplanFile[]).filter(isPdfFile);
-      setFrameplans(rows);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [customerId]);
-
-  // Load estimates
+    if (frameplansErr) setError(frameplansErr);
+  }, [frameplansErr]);
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const res = await supabase
-        .from("estimates")
-        .select("id, name, job_type, status, created_at")
-        .eq("customer_id", customerId)
-        .order("created_at", { ascending: false });
-      if (cancelled) return;
-      if (res.error) {
-        setError(res.error.message);
-        setEstimates([]);
-        return;
-      }
-      setEstimates((res.data ?? []) as EstimateOption[]);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [customerId]);
-
-  const selectedFrameplan = useMemo(
-    () => (frameplans ?? []).find((x) => x.id === frameplanId) ?? null,
-    [frameplans, frameplanId],
-  );
+    if (estimatesErr) setError(estimatesErr);
+  }, [estimatesErr]);
 
   const canContinue = useMemo(() => {
     if (step === 0) return frameplanId !== null || frameplanSkipped;
@@ -245,29 +186,44 @@ function NewContractWizard() {
           )}
 
           {step === 0 && (
-            <StepFrameplan
-              customerId={customerId}
-              frameplans={frameplans}
-              frameplanId={frameplanId}
-              onSelect={(id) => {
-                setFrameplanId(id);
-                setFrameplanSkipped(false);
-              }}
-              skipped={frameplanSkipped}
-              onSkip={() => {
-                setFrameplanId(null);
-                setFrameplanSkipped(true);
-              }}
-              selectedFrameplan={selectedFrameplan}
-            />
+            <section className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-bold text-[#111]">Select a Frameplan</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Choose the frameplan PDF this contract references.
+                </p>
+              </div>
+              <FrameplanPicker
+                customerId={customerId}
+                frameplans={frameplans}
+                frameplanId={frameplanId}
+                onSelect={(id) => {
+                  setFrameplanId(id);
+                  setFrameplanSkipped(false);
+                }}
+                skipped={frameplanSkipped}
+                onSkip={() => {
+                  setFrameplanId(null);
+                  setFrameplanSkipped(true);
+                }}
+              />
+            </section>
           )}
 
           {step === 1 && (
-            <StepEstimate
-              estimates={estimates}
-              estimateId={estimateId}
-              onSelect={setEstimateId}
-            />
+            <section className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-bold text-[#111]">Select an Estimate</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  The contract will be tied to this estimate.
+                </p>
+              </div>
+              <EstimatePicker
+                estimates={estimates}
+                estimateId={estimateId}
+                onSelect={setEstimateId}
+              />
+            </section>
           )}
 
           {step === 2 && (
@@ -353,178 +309,6 @@ function Stepper({ activeIndex, fillPct }: { activeIndex: number; fillPct: numbe
   );
 }
 
-function StepFrameplan({
-  customerId,
-  frameplans,
-  frameplanId,
-  onSelect,
-  skipped,
-  onSkip,
-  selectedFrameplan,
-}: {
-  customerId: string;
-  frameplans: FrameplanFile[] | null;
-  frameplanId: string | null;
-  onSelect: (id: string) => void;
-  skipped: boolean;
-  onSkip: () => void;
-  selectedFrameplan: FrameplanFile | null;
-}) {
-  return (
-    <section className="space-y-5">
-      <div>
-        <h2 className="font-display text-xl font-bold text-[#111]">Select a Frameplan</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Choose the frameplan PDF this contract references.
-        </p>
-      </div>
-
-      {frameplans === null ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : frameplans.length === 0 ? (
-        <div className="rounded-md border border-dashed border-border p-6 text-center">
-          <p className="text-sm text-muted-foreground mb-3">
-            This customer has no frameplan PDFs.
-          </p>
-          <button
-            type="button"
-            onClick={onSkip}
-            className={actionButtonClasses(skipped ? "primary" : "secondary")}
-          >
-            {skipped ? "Skipping frameplan ✓" : "Skip — no frameplan"}
-          </button>
-          <div className="mt-3">
-            <Link
-              to="/customers/$customerId"
-              params={{ customerId }}
-              className="text-xs text-primary hover:underline"
-            >
-              Upload a frameplan on the customer page
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <>
-          <ul className="divide-y divide-border rounded-md border border-border bg-card">
-            {frameplans.map((f) => {
-              const selected = f.id === frameplanId;
-              return (
-                <li key={f.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(f.id)}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${
-                      selected ? "bg-[rgba(4,188,188,0.10)]" : "hover:bg-muted/40"
-                    }`}
-                  >
-                    <span
-                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
-                        selected ? "border-[#04bcbc] bg-[#04bcbc]" : "border-border"
-                      }`}
-                      aria-hidden
-                    >
-                      {selected && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
-                    </span>
-                    <span className="flex-1 truncate text-sm text-foreground">
-                      {f.file_name ?? f.storage_path.split("/").pop()}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          {selectedFrameplan && (
-            <PdfPreview
-              storagePath={selectedFrameplan.storage_path}
-              title={selectedFrameplan.file_name ?? "Frameplan"}
-              height={600}
-            />
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-function StepEstimate({
-  estimates,
-  estimateId,
-  onSelect,
-}: {
-  estimates: EstimateOption[] | null;
-  estimateId: string | null;
-  onSelect: (id: string) => void;
-}) {
-  return (
-    <section className="space-y-5">
-      <div>
-        <h2 className="font-display text-xl font-bold text-[#111]">Select an Estimate</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          The contract will be tied to this estimate.
-        </p>
-      </div>
-
-      {estimates === null ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : estimates.length === 0 ? (
-        <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          This customer has no estimates yet.
-        </p>
-      ) : (
-        <>
-          <ul className="divide-y divide-border rounded-md border border-border bg-card">
-            {estimates.map((e) => {
-              const selected = e.id === estimateId;
-              const created = e.created_at ? new Date(e.created_at).toLocaleDateString() : "—";
-              return (
-                <li key={e.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(e.id)}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${
-                      selected ? "bg-[rgba(4,188,188,0.10)]" : "hover:bg-muted/40"
-                    }`}
-                  >
-                    <span
-                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
-                        selected ? "border-[#04bcbc] bg-[#04bcbc]" : "border-border"
-                      }`}
-                      aria-hidden
-                    >
-                      {selected && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
-                    </span>
-                    <span className="flex-1 truncate text-sm text-foreground">
-                      {e.name ?? "Untitled estimate"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {e.job_type ?? "—"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {e.status ?? "—"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{created}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          {estimateId && (
-            <div className="rounded-md border border-border overflow-hidden bg-white">
-              <iframe
-                title="Estimate preview"
-                src={`/estimates/${estimateId}`}
-                className="w-full"
-                style={{ height: "700px", border: "0" }}
-              />
-            </div>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
 
 function StepBuild({
   contract,
