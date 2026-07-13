@@ -37,7 +37,7 @@ export const FL_COUNTIES = [
 ];
 
 const DEFAULT_ODK_SCOPE =
-  "Fabrication and installation of outdoor cabinetry, countertops, and appliances. Electrical, plumbing, and gas hook-ups as specified in the estimate. Tile, stone, or cladding finishes. Non-structural framing or aluminum components.";
+  "Fabrication and installation of outdoor cabinetry, countertops, and appliances.\nElectrical, plumbing, and gas hook-ups as specified in the estimate.\nTile, stone, or cladding finishes.\nNon-structural framing or aluminum components.";
 
 const ODK_JOB_TYPES = new Set(["ODK Aluminum", "ODK HDPE", "ODK Composite"]);
 
@@ -405,6 +405,9 @@ export const ContractForm = forwardRef<
             value={row.scope_description ?? ""}
             onChange={(e) => upd("scope_description", e.target.value)}
           />
+          <p className="text-[11px] text-[var(--brand-muted)] mt-1.5">
+            One line per bullet — each line prints as a bullet in the contract.
+          </p>
         </div>
       )}
 
