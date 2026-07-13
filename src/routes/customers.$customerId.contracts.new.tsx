@@ -68,11 +68,6 @@ function NewContractWizard() {
     if (estimatesErr) setError(estimatesErr);
   }, [estimatesErr]);
 
-  const selectedFrameplan = useMemo(
-    () => (frameplans ?? []).find((x) => x.id === frameplanId) ?? null,
-    [frameplans, frameplanId],
-  );
-
   const canContinue = useMemo(() => {
     if (step === 0) return frameplanId !== null || frameplanSkipped;
     if (step === 1) return estimateId !== null;
