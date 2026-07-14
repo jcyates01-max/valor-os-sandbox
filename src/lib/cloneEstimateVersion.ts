@@ -157,7 +157,7 @@ export async function cloneEstimateVersion(
       const { data: rows, error: rErr } = await supabase
         .from(table)
         .select("*")
-        .eq("job_id", oldJobId);
+        .eq("job_id", sourceJobId);
       if (rErr) throw new Error(`${table} read failed: ${rErr.message}`);
       if (!rows || rows.length === 0) continue;
       const payload = (rows as Array<Record<string, unknown>>).map((r) => {
