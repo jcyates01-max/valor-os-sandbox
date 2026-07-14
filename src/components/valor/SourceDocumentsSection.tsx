@@ -206,12 +206,15 @@ export function SourceDocumentsSection({
               appliance_price_total: result.appliance_price_total,
               appliance_cost_total: result.appliance_cost_total,
               markup_override_pct: result.markup_override_pct,
+              scope_description: result.scope_description,
             };
             onEstimateSwitched(patch);
+            setHandEditedNotice(result.scope_hand_edited);
             setCurrentEstimateName(null); // force refetch on estimateId change
             setEstimateModalOpen(false);
             return result;
           }}
+
         />
       )}
     </div>
