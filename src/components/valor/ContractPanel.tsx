@@ -178,7 +178,6 @@ export async function createContractForCustomer(args: {
     }
   }
 
-  const isOdk = est?.job_type != null && ODK_JOB_TYPES.has(est.job_type);
   const insert = {
     customer_id: customerId,
     estimate_id: estimateId,
@@ -194,8 +193,9 @@ export async function createContractForCustomer(args: {
     estimate_date: todayISO(),
     grand_total: grandTotal,
     cost_amount: costAmount,
-    scope_description: isOdk ? DEFAULT_ODK_SCOPE : "",
+    scope_description: defaultScopeFor(est?.job_type),
   };
+
   const ins = await supabase.from("contracts").insert(insert).select("*").single();
   if (ins.error) throw new Error(ins.error.message);
   return ins.data as unknown as ContractRow;
