@@ -30,7 +30,10 @@ export type SwitchContractEstimateResult = {
   overhead_amount: number | null;
   profit_amount: number | null;
   profit_pct: number | null;
+  scope_description: string;
+  scope_hand_edited: boolean; // true = kept user text; false = refreshed to default
 };
+
 
 function todayISO(): string {
   const d = new Date();
