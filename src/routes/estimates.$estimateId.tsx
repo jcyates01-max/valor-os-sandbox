@@ -503,13 +503,21 @@ function ViewEstimate() {
                           {isActive ? "Viewing" : "View"}
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          className={actionButtonClasses(isActive ? "primary" : "secondary")}
-                          onClick={() => setViewJobId(v.id)}
-                        >
-                          {isActive ? "Viewing" : "View"}
-                        </button>
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            className={actionButtonClasses(isActive ? "primary" : "secondary")}
+                            onClick={() => setViewJobId(v.id)}
+                          >
+                            {isActive ? "Viewing" : "View"}
+                          </button>
+                          <RestoreVersionButton
+                            estimateId={estimate.id}
+                            fromJobId={v.id}
+                            fromLabel={v.label}
+                            nextLabel={nextVersionLabel(versions)}
+                          />
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -1005,4 +1013,58 @@ function NewVersionButton({ estimateId }: { estimateId: string }) {
     </div>
   );
 }
+
+function nextVersionLabel(versions: VersionRow[]): string {
+  const current = versions.find((v) => v.is_current_version);
+  const base = current?.label ?? versions[0]?.label ?? "V1";
+  const m = base.match(/^V(\d+)(?:\.(\d+))?$/);
+  if (!m) return `${base}.1`;
+  const major = Number(m[1]);
+  const minor = Number(m[2] ?? 0);
+  return `V${major}.${minor + 1}`;
+}
+
+function RestoreVersionButton({
+  estimateId,
+  fromJobId,
+  fromLabel,
+  nextLabel,
+}: {
+  estimateId: string;
+  fromJobId: string;
+  fromLabel: string;
+  nextLabel: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const onClick = async () => {
+    if (busy) return;
+    const ok = window.confirm(
+      `${fromLabel} will be copied as a new current version (${nextLabel}). Past versions are never modified.`,
+    );
+    if (!ok) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await cloneEstimateVersion(estimateId, fromJobId);
+      window.location.reload();
+    } catch (e) {
+      const m = e as { message?: string };
+      setErr(m.message ?? "Failed to restore version.");
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      className={actionButtonClasses("secondary")}
+      title={err ?? undefined}
+    >
+      {busy ? "Restoring…" : "Restore"}
+    </button>
+  );
+}
+
 
