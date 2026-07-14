@@ -392,9 +392,11 @@ function EstimatePickerModal({
           <p className="font-semibold mb-1">Confirm estimate switch</p>
           <p>
             Switching the estimate refreshes this contract's snapshot: cost, grand
-            total, appliance buckets, markup override, fee lines, and the Exhibit A
-            title/date. The draw schedule is NOT changed and may become unbalanced.
+            total, appliance buckets, markup override, fee lines, the Exhibit A
+            title/date, and scope (if not hand-edited). The draw schedule is NOT
+            changed and may become unbalanced.
           </p>
+
           {switchErr && (
             <p className="mt-2 rounded border border-destructive/40 bg-destructive/10 p-2 text-destructive">
               {switchErr}
