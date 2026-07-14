@@ -503,13 +503,21 @@ function ViewEstimate() {
                           {isActive ? "Viewing" : "View"}
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          className={actionButtonClasses(isActive ? "primary" : "secondary")}
-                          onClick={() => setViewJobId(v.id)}
-                        >
-                          {isActive ? "Viewing" : "View"}
-                        </button>
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            className={actionButtonClasses(isActive ? "primary" : "secondary")}
+                            onClick={() => setViewJobId(v.id)}
+                          >
+                            {isActive ? "Viewing" : "View"}
+                          </button>
+                          <RestoreVersionButton
+                            estimateId={estimate.id}
+                            fromJobId={v.id}
+                            fromLabel={v.label}
+                            nextLabel={`V${curVersionNumber + 1 - 1}.${0}`.replace(/.*/, "")}
+                          />
+                        </div>
                       )}
                     </td>
                   </tr>
