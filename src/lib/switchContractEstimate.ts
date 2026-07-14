@@ -85,14 +85,16 @@ export async function switchContractEstimate(args: {
     }
   }
 
-  // 3. Estimate title / date (same convention as Apply).
+  // 3. Estimate title / date + job_type for the scope-refresh decision.
   const estRes = await supabase
     .from("estimates")
-    .select("name")
+    .select("name, job_type")
     .eq("id", newEstimateId)
     .maybeSingle();
   if (estRes.error) throw new Error(estRes.error.message);
-  const estName = (estRes.data as { name: string | null } | null)?.name ?? "Estimate";
+  const estData = estRes.data as { name: string | null; job_type: string | null } | null;
+  const estName = estData?.name ?? "Estimate";
+  const newJobType = estData?.job_type ?? null;
   const estimate_title = estimatePdfFilename(estName);
   const estimate_date = todayISO();
 
@@ -100,6 +102,20 @@ export async function switchContractEstimate(args: {
   // jobs.markup_override_pct is a fraction (0.25). Preserve null.
   const markup_override_pct =
     job.markup_override_pct == null ? null : Number(job.markup_override_pct) * 100;
+
+  // Scope: refresh only when blank OR still equal to a known default.
+  const curRes = await supabase
+    .from("contracts")
+    .select("scope_description")
+    .eq("id", contractId)
+    .maybeSingle();
+  if (curRes.error) throw new Error(curRes.error.message);
+  const currentScope =
+    (curRes.data as { scope_description: string | null } | null)?.scope_description ?? "";
+  const scope_hand_edited = !isDefaultScope(currentScope);
+  const scope_description = scope_hand_edited
+    ? currentScope
+    : defaultScopeFor(newJobType);
 
   // 4. Snapshot onto the contract (same fields Apply writes, plus estimate_id).
   const snapshot: Record<string, unknown> = {
@@ -112,6 +128,9 @@ export async function switchContractEstimate(args: {
     estimate_title,
     estimate_date,
   };
+  if (!scope_hand_edited) {
+    snapshot.scope_description = scope_description;
+  }
   const upd = await supabase.from("contracts").update(snapshot).eq("id", contractId);
   if (upd.error) throw new Error("contract snapshot failed: " + upd.error.message);
 
@@ -135,5 +154,8 @@ export async function switchContractEstimate(args: {
     overhead_amount: fee.overhead_amount,
     profit_amount: fee.profit_amount,
     profit_pct: fee.profit_pct,
+    scope_description,
+    scope_hand_edited,
   };
 }
+
