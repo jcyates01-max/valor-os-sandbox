@@ -5,7 +5,9 @@ import { NegotiationPanel } from "@/components/valor/NegotiationPanel";
 import { DrawSchedule, FeeLines } from "@/components/valor/ContractExtras";
 import { SourceDocumentsSection } from "@/components/valor/SourceDocumentsSection";
 import { writeContractFees } from "@/lib/contractFees";
+import { defaultScopeFor } from "@/lib/defaultScope";
 import { estimatePdfFilename } from "@/lib/utils";
+
 
 
 export type ContractType = "lump_sum" | "cost_plus" | "cost_plus_management";
