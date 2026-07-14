@@ -82,8 +82,12 @@ export function bumpEstimateVersionMinor(name: string): string {
  *
  * @returns the id of the newly-current jobs row.
  */
-export async function cloneEstimateVersion(estimateId: string): Promise<string> {
-  // 1. Load current job (full row so we clone every column).
+export async function cloneEstimateVersion(
+  estimateId: string,
+  fromJobId?: string,
+): Promise<string> {
+  // 1. Load current job — needed for name/version_number bump and for the
+  //    flip step, regardless of which version we clone content from.
   const { data: cur, error: curErr } = await supabase
     .from("jobs")
     .select("*")
@@ -98,7 +102,23 @@ export async function cloneEstimateVersion(estimateId: string): Promise<string> 
   const curVersion = Number(curRow.version_number ?? 1);
   const newVersion = curVersion + 1;
 
-  const newJobPayload = stripRow(curRow);
+  // Source row we actually clone content from. Defaults to the current row.
+  let sourceRow: Record<string, unknown> = curRow;
+  let sourceJobId = oldJobId;
+  if (fromJobId && fromJobId !== oldJobId) {
+    const { data: src, error: srcErr } = await supabase
+      .from("jobs")
+      .select("*")
+      .eq("id", fromJobId)
+      .eq("estimate_id", estimateId)
+      .maybeSingle();
+    if (srcErr) throw new Error("jobs source read failed: " + srcErr.message);
+    if (!src) throw new Error("Source version not found for estimate.");
+    sourceRow = src as Record<string, unknown>;
+    sourceJobId = fromJobId;
+  }
+
+  const newJobPayload = stripRow(sourceRow);
   newJobPayload.version_number = newVersion;
   newJobPayload.is_current_version = false;
 
