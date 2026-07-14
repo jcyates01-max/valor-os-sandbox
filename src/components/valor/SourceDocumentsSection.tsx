@@ -60,6 +60,8 @@ export function SourceDocumentsSection({
   const [currentEstimateName, setCurrentEstimateName] = useState<string | null>(null);
   const [frameplanModalOpen, setFrameplanModalOpen] = useState(false);
   const [estimateModalOpen, setEstimateModalOpen] = useState(false);
+  const [handEditedNotice, setHandEditedNotice] = useState(false);
+
 
   useEffect(() => {
     let cancelled = false;
