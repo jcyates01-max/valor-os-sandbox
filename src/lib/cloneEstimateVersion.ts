@@ -173,7 +173,7 @@ export async function cloneEstimateVersion(
     const { data: liRows, error: liErr } = await supabase
       .from("line_items")
       .select("*")
-      .eq("job_id", oldJobId);
+      .eq("job_id", sourceJobId);
     if (liErr) throw new Error("line_items read failed: " + liErr.message);
     if (liRows && liRows.length > 0) {
       const liPayload = (liRows as Array<Record<string, unknown>>).map((r) => {
