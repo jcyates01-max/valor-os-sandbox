@@ -515,7 +515,7 @@ function ViewEstimate() {
                             estimateId={estimate.id}
                             fromJobId={v.id}
                             fromLabel={v.label}
-                            nextLabel={`V${curVersionNumber + 1 - 1}.${0}`.replace(/.*/, "")}
+                            nextLabel={nextVersionLabel(versions)}
                           />
                         </div>
                       )}
