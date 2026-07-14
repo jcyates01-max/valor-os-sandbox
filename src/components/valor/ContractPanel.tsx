@@ -38,10 +38,8 @@ export const FL_COUNTIES = [
   "Wakulla","Walton","Washington",
 ];
 
-const DEFAULT_ODK_SCOPE =
-  "Fabrication and installation of outdoor cabinetry, countertops, and appliances.\nElectrical, plumbing, and gas hook-ups as specified in the estimate.\nTile, stone, or cladding finishes.\nNon-structural framing or aluminum components.";
 
-const ODK_JOB_TYPES = new Set(["ODK Aluminum", "ODK HDPE", "ODK Composite"]);
+
 
 export function strapLinkFor(county: string): string | null {
   if (county === "Lee") return "https://www.leepa.org";
