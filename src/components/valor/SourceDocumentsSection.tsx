@@ -32,8 +32,10 @@ export type EstimateSwitchPatch = Partial<
     | "appliance_price_total"
     | "appliance_cost_total"
     | "markup_override_pct"
+    | "scope_description"
   >
 >;
+
 
 export function SourceDocumentsSection({
   customerId,
