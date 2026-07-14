@@ -7,7 +7,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { estimatePdfFilename } from "@/lib/utils";
 import { writeContractFees } from "@/lib/contractFees";
+import { defaultScopeFor, isDefaultScope } from "@/lib/defaultScope";
 import type { ContractType } from "@/components/valor/ContractPanel";
+
 
 type LineItem = {
   section: string | null;
