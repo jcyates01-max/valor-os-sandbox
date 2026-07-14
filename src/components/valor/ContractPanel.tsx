@@ -5,7 +5,9 @@ import { NegotiationPanel } from "@/components/valor/NegotiationPanel";
 import { DrawSchedule, FeeLines } from "@/components/valor/ContractExtras";
 import { SourceDocumentsSection } from "@/components/valor/SourceDocumentsSection";
 import { writeContractFees } from "@/lib/contractFees";
+import { defaultScopeFor } from "@/lib/defaultScope";
 import { estimatePdfFilename } from "@/lib/utils";
+
 
 
 export type ContractType = "lump_sum" | "cost_plus" | "cost_plus_management";
@@ -36,10 +38,8 @@ export const FL_COUNTIES = [
   "Wakulla","Walton","Washington",
 ];
 
-const DEFAULT_ODK_SCOPE =
-  "Fabrication and installation of outdoor cabinetry, countertops, and appliances.\nElectrical, plumbing, and gas hook-ups as specified in the estimate.\nTile, stone, or cladding finishes.\nNon-structural framing or aluminum components.";
 
-const ODK_JOB_TYPES = new Set(["ODK Aluminum", "ODK HDPE", "ODK Composite"]);
+
 
 export function strapLinkFor(county: string): string | null {
   if (county === "Lee") return "https://www.leepa.org";
@@ -178,7 +178,6 @@ export async function createContractForCustomer(args: {
     }
   }
 
-  const isOdk = est?.job_type != null && ODK_JOB_TYPES.has(est.job_type);
   const insert = {
     customer_id: customerId,
     estimate_id: estimateId,
@@ -194,8 +193,9 @@ export async function createContractForCustomer(args: {
     estimate_date: todayISO(),
     grand_total: grandTotal,
     cost_amount: costAmount,
-    scope_description: isOdk ? DEFAULT_ODK_SCOPE : "",
+    scope_description: defaultScopeFor(est?.job_type),
   };
+
   const ins = await supabase.from("contracts").insert(insert).select("*").single();
   if (ins.error) throw new Error(ins.error.message);
   return ins.data as unknown as ContractRow;

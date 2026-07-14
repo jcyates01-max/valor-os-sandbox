@@ -32,8 +32,10 @@ export type EstimateSwitchPatch = Partial<
     | "appliance_price_total"
     | "appliance_cost_total"
     | "markup_override_pct"
+    | "scope_description"
   >
 >;
+
 
 export function SourceDocumentsSection({
   customerId,
@@ -58,6 +60,8 @@ export function SourceDocumentsSection({
   const [currentEstimateName, setCurrentEstimateName] = useState<string | null>(null);
   const [frameplanModalOpen, setFrameplanModalOpen] = useState(false);
   const [estimateModalOpen, setEstimateModalOpen] = useState(false);
+  const [handEditedNotice, setHandEditedNotice] = useState(false);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -105,7 +109,21 @@ export function SourceDocumentsSection({
   return (
     <div>
       <h3 className="text-[13px] font-semibold text-[#111] mb-3">Source Documents</h3>
+      {handEditedNotice && (
+        <div className="mb-3 flex items-start justify-between gap-3 rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-[12px] text-[#111]">
+          <span>Scope was written by hand — review it against the new estimate.</span>
+          <button
+            type="button"
+            onClick={() => setHandEditedNotice(false)}
+            className="rounded p-0.5 text-muted-foreground hover:bg-amber-100"
+            aria-label="Dismiss"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       <div className="rounded-md border border-border bg-card divide-y divide-border">
+
         <div className="flex items-center gap-3 px-4 py-3">
           <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
           <div className="min-w-0 flex-1">
@@ -188,12 +206,15 @@ export function SourceDocumentsSection({
               appliance_price_total: result.appliance_price_total,
               appliance_cost_total: result.appliance_cost_total,
               markup_override_pct: result.markup_override_pct,
+              scope_description: result.scope_description,
             };
             onEstimateSwitched(patch);
+            setHandEditedNotice(result.scope_hand_edited);
             setCurrentEstimateName(null); // force refetch on estimateId change
             setEstimateModalOpen(false);
             return result;
           }}
+
         />
       )}
     </div>
@@ -371,9 +392,11 @@ function EstimatePickerModal({
           <p className="font-semibold mb-1">Confirm estimate switch</p>
           <p>
             Switching the estimate refreshes this contract's snapshot: cost, grand
-            total, appliance buckets, markup override, fee lines, and the Exhibit A
-            title/date. The draw schedule is NOT changed and may become unbalanced.
+            total, appliance buckets, markup override, fee lines, the Exhibit A
+            title/date, and scope (if not hand-edited). The draw schedule is NOT
+            changed and may become unbalanced.
           </p>
+
           {switchErr && (
             <p className="mt-2 rounded border border-destructive/40 bg-destructive/10 p-2 text-destructive">
               {switchErr}
