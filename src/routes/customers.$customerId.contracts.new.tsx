@@ -50,8 +50,11 @@ function NewContractWizard() {
   const [frameplanSkipped, setFrameplanSkipped] = useState(false);
 
   // Step 2 state
-  const { estimates, error: estimatesErr } = useCustomerEstimates(customerId);
-  const [estimateId, setEstimateId] = useState<string | null>(null);
+  const [estimateSelection, setEstimateSelection] =
+    useState<EstimateVersionSelection | null>(null);
+  const [showPromoteConfirm, setShowPromoteConfirm] = useState(false);
+  const [promoting, setPromoting] = useState(false);
+  const estimateId = estimateSelection?.estimateId ?? null;
 
   // Step 3 state
   const [contractType, setContractType] = useState<ContractType | null>(null);
@@ -65,15 +68,12 @@ function NewContractWizard() {
   useEffect(() => {
     if (frameplansErr) setError(frameplansErr);
   }, [frameplansErr]);
-  useEffect(() => {
-    if (estimatesErr) setError(estimatesErr);
-  }, [estimatesErr]);
 
   const canContinue = useMemo(() => {
     if (step === 0) return frameplanId !== null || frameplanSkipped;
-    if (step === 1) return estimateId !== null;
+    if (step === 1) return estimateSelection !== null;
     return contract !== null; // step 2: form present after create
-  }, [step, frameplanId, frameplanSkipped, estimateId, contract]);
+  }, [step, frameplanId, frameplanSkipped, estimateSelection, contract]);
 
   async function ensureContractCreated(t: ContractType) {
     if (contract || !estimateId) return;
