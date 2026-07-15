@@ -159,6 +159,7 @@ function parseMajorFromName(name: string | null): number {
 
 function ViewEstimate() {
   const { estimateId } = Route.useParams();
+  const { job: jobFromSearch } = Route.useSearch();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<EstimateRow | null>(null);
@@ -170,8 +171,13 @@ function ViewEstimate() {
   const [vendorNotes, setVendorNotes] = useState<VendorNotes>(EMPTY_NOTES);
 
   const [versions, setVersions] = useState<VersionRow[]>([]);
-  const [viewJobId, setViewJobId] = useState<string | null>(null);
+  const [viewJobId, setViewJobId] = useState<string | null>(jobFromSearch ?? null);
   const [showVersions, setShowVersions] = useState(false);
+
+  useEffect(() => {
+    // React to changes in the ?job=... search param (e.g. picker iframe swaps versions).
+    setViewJobId(jobFromSearch ?? null);
+  }, [jobFromSearch]);
 
   useEffect(() => {
     if (viewJobId != null) setView("internal");
