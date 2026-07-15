@@ -274,18 +274,18 @@ function NewContractWizard() {
       <footer className="w-full bg-white border-t border-[var(--brand-border)]">
         <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <TertiaryButton type="button" onClick={onCancel} disabled={saving || creating}>
+            <TertiaryButton type="button" onClick={onCancel} disabled={saving || creating || promoting}>
               Cancel
             </TertiaryButton>
           </div>
           <div className="flex items-center gap-3">
-            <SecondaryButton type="button" onClick={onBack} disabled={isFirst || saving || creating}>
+            <SecondaryButton type="button" onClick={onBack} disabled={isFirst || saving || creating || promoting}>
               Back
             </SecondaryButton>
             <PrimaryButton
               type="button"
               onClick={onContinue}
-              disabled={!canContinue || saving || creating}
+              disabled={!canContinue || saving || creating || promoting}
               trailingArrow={!isLast}
             >
               {isLast ? (saving ? "Saving…" : "Save & Finish") : "Continue"}
@@ -293,6 +293,52 @@ function NewContractWizard() {
           </div>
         </div>
       </footer>
+
+      {showPromoteConfirm && estimateSelection && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !promoting) setShowPromoteConfirm(false);
+          }}
+        >
+          <div className="w-full max-w-md rounded-md border border-border bg-white shadow-xl">
+            <div className="border-b border-border px-5 py-3">
+              <h4 className="font-display text-[15px] font-bold text-[#111]">Promote past version</h4>
+            </div>
+            <div className="px-5 py-4 text-[13px] text-[#111]">
+              <p>
+                <span className="font-semibold">{estimateSelection.versionLabel}</span> will be copied
+                forward as a new current version (
+                <span className="font-semibold">{estimateSelection.nextVersionLabel}</span>), and the
+                contract will use it. Past versions are never modified.
+              </p>
+              {error && (
+                <p className="mt-3 rounded border border-destructive/40 bg-destructive/10 p-2 text-destructive">
+                  {error}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setShowPromoteConfirm(false)}
+                disabled={promoting}
+                className="rounded border border-border bg-white px-3 py-1.5 text-[12px] font-semibold text-[#111] hover:bg-muted/50 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void onConfirmPromote()}
+                disabled={promoting}
+                className="rounded border border-[#04bcbc] bg-[#04bcbc] px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
+              >
+                {promoting ? "Promoting…" : "Promote & continue"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
