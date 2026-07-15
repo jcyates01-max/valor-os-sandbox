@@ -118,20 +118,49 @@ export async function cloneEstimateVersion(
     sourceJobId = fromJobId;
   }
 
-  const newJobPayload = stripRow(sourceRow);
-  newJobPayload.version_number = newVersion;
-  newJobPayload.is_current_version = false;
+/**
+ * Copy a jobs row (with all job_* children AND line_items) into a NEW jobs
+ * row. Manual lines and every display/override field are preserved exactly;
+ * no recompute. Overrides let callers set the target estimate_id,
+ * version_number, and is_current_version.
+ *
+ * Failure-safe: if any child/line insert fails, the just-inserted jobs row
+ * and any partial children are cleaned up before throwing.
+ *
+ * @returns id of the newly inserted jobs row.
+ */
+export async function copyJobWithChildren(
+  sourceJobId: string,
+  overrides: {
+    estimate_id?: string;
+    version_number?: number;
+    is_current_version?: boolean;
+  },
+): Promise<string> {
+  const { data: src, error: srcErr } = await supabase
+    .from("jobs")
+    .select("*")
+    .eq("id", sourceJobId)
+    .maybeSingle();
+  if (srcErr) throw new Error("jobs source read failed: " + srcErr.message);
+  if (!src) throw new Error("Source job row not found.");
+
+  const payload: Record<string, unknown> = stripRow(src as Record<string, unknown>);
+  if (overrides.estimate_id !== undefined) payload.estimate_id = overrides.estimate_id;
+  if (overrides.version_number !== undefined) payload.version_number = overrides.version_number;
+  if (overrides.is_current_version !== undefined) {
+    payload.is_current_version = overrides.is_current_version;
+  }
 
   const { data: inserted, error: insErr } = await supabase
     .from("jobs")
-    .insert(newJobPayload)
+    .insert(payload)
     .select("id")
     .single();
   if (insErr) throw new Error("jobs insert failed: " + insErr.message);
   const newJobId = (inserted as { id: string }).id;
 
-  const cleanupOnFailure = async () => {
-    // Best-effort: unwind whatever we managed to insert under the new job.
+  const cleanup = async () => {
     try {
       await supabase.from("line_items").delete().eq("job_id", newJobId);
     } catch {
@@ -152,7 +181,6 @@ export async function cloneEstimateVersion(
   };
 
   try {
-    // 2. Clone children.
     for (const table of JOB_CHILD_TABLES) {
       const { data: rows, error: rErr } = await supabase
         .from(table)
@@ -160,16 +188,15 @@ export async function cloneEstimateVersion(
         .eq("job_id", sourceJobId);
       if (rErr) throw new Error(`${table} read failed: ${rErr.message}`);
       if (!rows || rows.length === 0) continue;
-      const payload = (rows as Array<Record<string, unknown>>).map((r) => {
+      const payloadChildren = (rows as Array<Record<string, unknown>>).map((r) => {
         const out = stripRow(r);
         out.job_id = newJobId;
         return out;
       });
-      const { error: iErr } = await supabase.from(table).insert(payload);
+      const { error: iErr } = await supabase.from(table).insert(payloadChildren);
       if (iErr) throw new Error(`${table} insert failed: ${iErr.message}`);
     }
 
-    // 3. Clone line_items — preserve manual rows and all display/override fields exactly.
     const { data: liRows, error: liErr } = await supabase
       .from("line_items")
       .select("*")
@@ -185,9 +212,68 @@ export async function cloneEstimateVersion(
       if (iErr) throw new Error("line_items insert failed: " + iErr.message);
     }
   } catch (err) {
-    await cleanupOnFailure();
+    await cleanup();
     throw err;
   }
+
+  return newJobId;
+}
+
+
+/**
+ * Clone the CURRENT jobs row for `estimateId` — plus all job_* child tables
+ * and its line_items — into a new jobs row, then flip is_current_version so
+ * the new row becomes current. Bumps the estimate name's V-segment.
+ *
+ * Failure-safe order (no client-side transactions):
+ *   1. Insert new jobs row + children + line_items (via copyJobWithChildren)
+ *   2. Flip flags: old → false, new → true
+ *   3. Rename estimate
+ * If step 1 fails, current version is untouched (copyJobWithChildren cleans
+ * up its own partial writes). If the flip fails after step 1, we try to
+ * restore the old row as current.
+ *
+ * @returns the id of the newly-current jobs row.
+ */
+export async function cloneEstimateVersion(
+  estimateId: string,
+  fromJobId?: string,
+): Promise<string> {
+  // 1. Load current job — needed for name/version_number bump and for the
+  //    flip step, regardless of which version we clone content from.
+  const { data: cur, error: curErr } = await supabase
+    .from("jobs")
+    .select("*")
+    .eq("estimate_id", estimateId)
+    .eq("is_current_version", true)
+    .maybeSingle();
+  if (curErr) throw new Error("jobs read failed: " + curErr.message);
+  if (!cur) throw new Error("No current job version found for estimate.");
+
+  const curRow = cur as Record<string, unknown>;
+  const oldJobId = curRow.id as string;
+  const curVersion = Number(curRow.version_number ?? 1);
+  const newVersion = curVersion + 1;
+
+  // Source version we actually clone content from. Defaults to the current row.
+  let sourceJobId = oldJobId;
+  if (fromJobId && fromJobId !== oldJobId) {
+    const { data: src, error: srcErr } = await supabase
+      .from("jobs")
+      .select("id")
+      .eq("id", fromJobId)
+      .eq("estimate_id", estimateId)
+      .maybeSingle();
+    if (srcErr) throw new Error("jobs source read failed: " + srcErr.message);
+    if (!src) throw new Error("Source version not found for estimate.");
+    sourceJobId = fromJobId;
+  }
+
+  const newJobId = await copyJobWithChildren(sourceJobId, {
+    version_number: newVersion,
+    is_current_version: false,
+  });
+
 
   // 4. Flip flags — old off first, then new on (only one is_current_version=true allowed).
   const { error: offErr } = await supabase
