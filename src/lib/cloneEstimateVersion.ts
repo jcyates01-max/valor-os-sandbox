@@ -221,6 +221,22 @@ export async function cloneEstimateVersion(
     is_current_version: false,
   });
 
+  // Cleanup helper for post-copy failures (flip step). copyJobWithChildren
+  // already handles its own partial-insert cleanup, but if the flip fails
+  // we must roll back the fully-inserted new job + children + line_items.
+  const cleanupNewJob = async () => {
+    try {
+      await supabase.from("line_items").delete().eq("job_id", newJobId);
+    } catch { /* swallow */ }
+    for (const t of JOB_CHILD_TABLES) {
+      try {
+        await supabase.from(t).delete().eq("job_id", newJobId);
+      } catch { /* swallow */ }
+    }
+    try {
+      await supabase.from("jobs").delete().eq("id", newJobId);
+    } catch { /* swallow */ }
+  };
 
   // 4. Flip flags — old off first, then new on (only one is_current_version=true allowed).
   const { error: offErr } = await supabase
@@ -228,7 +244,7 @@ export async function cloneEstimateVersion(
     .update({ is_current_version: false })
     .eq("id", oldJobId);
   if (offErr) {
-    await cleanupOnFailure();
+    await cleanupNewJob();
     throw new Error("jobs flip (old→false) failed: " + offErr.message);
   }
   const { error: onErr } = await supabase
@@ -245,7 +261,7 @@ export async function cloneEstimateVersion(
     } catch {
       /* swallow */
     }
-    await cleanupOnFailure();
+    await cleanupNewJob();
     throw new Error("jobs flip (new→true) failed: " + onErr.message);
   }
 
