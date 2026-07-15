@@ -250,9 +250,9 @@ function NewContractWizard() {
                 </p>
               </div>
               <EstimatePicker
-                estimates={estimates}
-                estimateId={estimateId}
-                onSelect={setEstimateId}
+                customerId={customerId}
+                selection={estimateSelection}
+                onSelect={setEstimateSelection}
               />
             </section>
           )}
