@@ -113,6 +113,10 @@ function NewContractWizard() {
     void ensureContractCreated(t);
   }
 
+  async function proceedFromEstimateStep() {
+    setStep(2);
+  }
+
   async function onContinue() {
     if (!canContinue) return;
     if (step === 0) {
@@ -120,7 +124,11 @@ function NewContractWizard() {
       return;
     }
     if (step === 1) {
-      setStep(2);
+      if (estimateSelection && !estimateSelection.isCurrent) {
+        setShowPromoteConfirm(true);
+        return;
+      }
+      await proceedFromEstimateStep();
       return;
     }
     // step 2: save form and go to details
@@ -136,6 +144,28 @@ function NewContractWizard() {
       }
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function onConfirmPromote() {
+    if (!estimateSelection || estimateSelection.isCurrent) return;
+    setPromoting(true);
+    setError(null);
+    try {
+      await cloneEstimateVersion(estimateSelection.estimateId, estimateSelection.jobId);
+      // After promotion the new row is current; refresh selection semantics.
+      setEstimateSelection({
+        ...estimateSelection,
+        // jobId is stale but not read past this point; mark as current so
+        // any re-render treats it as current.
+        isCurrent: true,
+      });
+      setShowPromoteConfirm(false);
+      await proceedFromEstimateStep();
+    } catch (e) {
+      setError((e as { message?: string }).message ?? "Failed to promote version.");
+    } finally {
+      setPromoting(false);
     }
   }
 
