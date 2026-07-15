@@ -462,6 +462,13 @@ function ViewEstimate() {
             </button>
           )}
           {!isPastVersion && <NewVersionButton estimateId={estimate.id} />}
+          {!isPastVersion && (
+            <DuplicateEstimateButton
+              estimateId={estimate.id}
+              jobType={estimate.job_type}
+              defaultCustomerId={estimate.customer_id}
+            />
+          )}
           {!isPastVersion && estimate.status === "draft" && (
             <ActionLink
               to="/estimates/create/setup"
