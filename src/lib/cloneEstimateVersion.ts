@@ -67,56 +67,6 @@ export function bumpEstimateVersionMinor(name: string): string {
 
 /**
  * Clone the CURRENT jobs row for `estimateId` — plus all job_* child tables
- * and its line_items — into a new jobs row, then flip is_current_version so
- * the new row becomes current. Bumps the estimate name's V-segment.
- *
- * Failure-safe order (no client-side transactions):
- *   1. Insert new jobs row with is_current_version=false
- *   2. Clone all children
- *   3. Clone line_items
- *   4. Flip flags: old → false, new → true
- *   5. Rename estimate
- * If steps 1–3 fail, current version is untouched and we best-effort
- * clean up the orphan new job. If the flip fails after step 3, we try to
- * restore the old row as current.
- *
- * @returns the id of the newly-current jobs row.
- */
-export async function cloneEstimateVersion(
-  estimateId: string,
-  fromJobId?: string,
-): Promise<string> {
-  // 1. Load current job — needed for name/version_number bump and for the
-  //    flip step, regardless of which version we clone content from.
-  const { data: cur, error: curErr } = await supabase
-    .from("jobs")
-    .select("*")
-    .eq("estimate_id", estimateId)
-    .eq("is_current_version", true)
-    .maybeSingle();
-  if (curErr) throw new Error("jobs read failed: " + curErr.message);
-  if (!cur) throw new Error("No current job version found for estimate.");
-
-  const curRow = cur as Record<string, unknown>;
-  const oldJobId = curRow.id as string;
-  const curVersion = Number(curRow.version_number ?? 1);
-  const newVersion = curVersion + 1;
-
-  // Source row we actually clone content from. Defaults to the current row.
-  let sourceRow: Record<string, unknown> = curRow;
-  let sourceJobId = oldJobId;
-  if (fromJobId && fromJobId !== oldJobId) {
-    const { data: src, error: srcErr } = await supabase
-      .from("jobs")
-      .select("*")
-      .eq("id", fromJobId)
-      .eq("estimate_id", estimateId)
-      .maybeSingle();
-    if (srcErr) throw new Error("jobs source read failed: " + srcErr.message);
-    if (!src) throw new Error("Source version not found for estimate.");
-    sourceRow = src as Record<string, unknown>;
-    sourceJobId = fromJobId;
-  }
 
 /**
  * Copy a jobs row (with all job_* children AND line_items) into a NEW jobs
