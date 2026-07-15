@@ -26,6 +26,9 @@ import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
 
 export const Route = createFileRoute("/estimates/$estimateId")({
   head: () => ({ meta: [{ title: "Estimate — Valor Estimator" }] }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    job: typeof s.job === "string" ? s.job : undefined,
+  }),
   component: () => (
     <AuthGate>
       <ViewEstimate />
