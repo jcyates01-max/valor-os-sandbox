@@ -11,8 +11,9 @@ import {
 } from "@/components/valor/pickers/FrameplanPicker";
 import {
   EstimatePicker,
-  useCustomerEstimates,
+  type EstimateVersionSelection,
 } from "@/components/valor/pickers/EstimatePicker";
+import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import {
   CONTRACT_TYPES,
   ContractForm,
