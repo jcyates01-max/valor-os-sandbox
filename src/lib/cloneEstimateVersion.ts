@@ -66,9 +66,6 @@ export function bumpEstimateVersionMinor(name: string): string {
 
 
 /**
- * Clone the CURRENT jobs row for `estimateId` — plus all job_* child tables
-
-/**
  * Copy a jobs row (with all job_* children AND line_items) into a NEW jobs
  * row. Manual lines and every display/override field are preserved exactly;
  * no recompute. Overrides let callers set the target estimate_id,
