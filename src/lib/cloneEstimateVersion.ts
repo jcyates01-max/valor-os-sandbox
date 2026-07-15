@@ -66,18 +66,118 @@ export function bumpEstimateVersionMinor(name: string): string {
 
 
 /**
+ * Copy a jobs row (with all job_* children AND line_items) into a NEW jobs
+ * row. Manual lines and every display/override field are preserved exactly;
+ * no recompute. Overrides let callers set the target estimate_id,
+ * version_number, and is_current_version.
+ *
+ * Failure-safe: if any child/line insert fails, the just-inserted jobs row
+ * and any partial children are cleaned up before throwing.
+ *
+ * @returns id of the newly inserted jobs row.
+ */
+export async function copyJobWithChildren(
+  sourceJobId: string,
+  overrides: {
+    estimate_id?: string;
+    version_number?: number;
+    is_current_version?: boolean;
+  },
+): Promise<string> {
+  const { data: src, error: srcErr } = await supabase
+    .from("jobs")
+    .select("*")
+    .eq("id", sourceJobId)
+    .maybeSingle();
+  if (srcErr) throw new Error("jobs source read failed: " + srcErr.message);
+  if (!src) throw new Error("Source job row not found.");
+
+  const payload: Record<string, unknown> = stripRow(src as Record<string, unknown>);
+  if (overrides.estimate_id !== undefined) payload.estimate_id = overrides.estimate_id;
+  if (overrides.version_number !== undefined) payload.version_number = overrides.version_number;
+  if (overrides.is_current_version !== undefined) {
+    payload.is_current_version = overrides.is_current_version;
+  }
+
+  const { data: inserted, error: insErr } = await supabase
+    .from("jobs")
+    .insert(payload)
+    .select("id")
+    .single();
+  if (insErr) throw new Error("jobs insert failed: " + insErr.message);
+  const newJobId = (inserted as { id: string }).id;
+
+  const cleanup = async () => {
+    try {
+      await supabase.from("line_items").delete().eq("job_id", newJobId);
+    } catch {
+      /* swallow */
+    }
+    for (const t of JOB_CHILD_TABLES) {
+      try {
+        await supabase.from(t).delete().eq("job_id", newJobId);
+      } catch {
+        /* swallow */
+      }
+    }
+    try {
+      await supabase.from("jobs").delete().eq("id", newJobId);
+    } catch {
+      /* swallow */
+    }
+  };
+
+  try {
+    for (const table of JOB_CHILD_TABLES) {
+      const { data: rows, error: rErr } = await supabase
+        .from(table)
+        .select("*")
+        .eq("job_id", sourceJobId);
+      if (rErr) throw new Error(`${table} read failed: ${rErr.message}`);
+      if (!rows || rows.length === 0) continue;
+      const payloadChildren = (rows as Array<Record<string, unknown>>).map((r) => {
+        const out = stripRow(r);
+        out.job_id = newJobId;
+        return out;
+      });
+      const { error: iErr } = await supabase.from(table).insert(payloadChildren);
+      if (iErr) throw new Error(`${table} insert failed: ${iErr.message}`);
+    }
+
+    const { data: liRows, error: liErr } = await supabase
+      .from("line_items")
+      .select("*")
+      .eq("job_id", sourceJobId);
+    if (liErr) throw new Error("line_items read failed: " + liErr.message);
+    if (liRows && liRows.length > 0) {
+      const liPayload = (liRows as Array<Record<string, unknown>>).map((r) => {
+        const out = stripRow(r);
+        out.job_id = newJobId;
+        return out;
+      });
+      const { error: iErr } = await supabase.from("line_items").insert(liPayload);
+      if (iErr) throw new Error("line_items insert failed: " + iErr.message);
+    }
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
+
+  return newJobId;
+}
+
+
+/**
  * Clone the CURRENT jobs row for `estimateId` — plus all job_* child tables
  * and its line_items — into a new jobs row, then flip is_current_version so
  * the new row becomes current. Bumps the estimate name's V-segment.
  *
  * Failure-safe order (no client-side transactions):
- *   1. Insert new jobs row with is_current_version=false
- *   2. Clone all children
- *   3. Clone line_items
- *   4. Flip flags: old → false, new → true
- *   5. Rename estimate
- * If steps 1–3 fail, current version is untouched and we best-effort
- * clean up the orphan new job. If the flip fails after step 3, we try to
+ *   1. Insert new jobs row + children + line_items (via copyJobWithChildren)
+ *   2. Flip flags: old → false, new → true
+ *   3. Rename estimate
+ * If step 1 fails, current version is untouched (copyJobWithChildren cleans
+ * up its own partial writes). If the flip fails after step 1, we try to
  * restore the old row as current.
  *
  * @returns the id of the newly-current jobs row.
@@ -102,92 +202,41 @@ export async function cloneEstimateVersion(
   const curVersion = Number(curRow.version_number ?? 1);
   const newVersion = curVersion + 1;
 
-  // Source row we actually clone content from. Defaults to the current row.
-  let sourceRow: Record<string, unknown> = curRow;
+  // Source version we actually clone content from. Defaults to the current row.
   let sourceJobId = oldJobId;
   if (fromJobId && fromJobId !== oldJobId) {
     const { data: src, error: srcErr } = await supabase
       .from("jobs")
-      .select("*")
+      .select("id")
       .eq("id", fromJobId)
       .eq("estimate_id", estimateId)
       .maybeSingle();
     if (srcErr) throw new Error("jobs source read failed: " + srcErr.message);
     if (!src) throw new Error("Source version not found for estimate.");
-    sourceRow = src as Record<string, unknown>;
     sourceJobId = fromJobId;
   }
 
-  const newJobPayload = stripRow(sourceRow);
-  newJobPayload.version_number = newVersion;
-  newJobPayload.is_current_version = false;
+  const newJobId = await copyJobWithChildren(sourceJobId, {
+    version_number: newVersion,
+    is_current_version: false,
+  });
 
-  const { data: inserted, error: insErr } = await supabase
-    .from("jobs")
-    .insert(newJobPayload)
-    .select("id")
-    .single();
-  if (insErr) throw new Error("jobs insert failed: " + insErr.message);
-  const newJobId = (inserted as { id: string }).id;
-
-  const cleanupOnFailure = async () => {
-    // Best-effort: unwind whatever we managed to insert under the new job.
+  // Cleanup helper for post-copy failures (flip step). copyJobWithChildren
+  // already handles its own partial-insert cleanup, but if the flip fails
+  // we must roll back the fully-inserted new job + children + line_items.
+  const cleanupNewJob = async () => {
     try {
       await supabase.from("line_items").delete().eq("job_id", newJobId);
-    } catch {
-      /* swallow */
-    }
+    } catch { /* swallow */ }
     for (const t of JOB_CHILD_TABLES) {
       try {
         await supabase.from(t).delete().eq("job_id", newJobId);
-      } catch {
-        /* swallow */
-      }
+      } catch { /* swallow */ }
     }
     try {
       await supabase.from("jobs").delete().eq("id", newJobId);
-    } catch {
-      /* swallow */
-    }
+    } catch { /* swallow */ }
   };
-
-  try {
-    // 2. Clone children.
-    for (const table of JOB_CHILD_TABLES) {
-      const { data: rows, error: rErr } = await supabase
-        .from(table)
-        .select("*")
-        .eq("job_id", sourceJobId);
-      if (rErr) throw new Error(`${table} read failed: ${rErr.message}`);
-      if (!rows || rows.length === 0) continue;
-      const payload = (rows as Array<Record<string, unknown>>).map((r) => {
-        const out = stripRow(r);
-        out.job_id = newJobId;
-        return out;
-      });
-      const { error: iErr } = await supabase.from(table).insert(payload);
-      if (iErr) throw new Error(`${table} insert failed: ${iErr.message}`);
-    }
-
-    // 3. Clone line_items — preserve manual rows and all display/override fields exactly.
-    const { data: liRows, error: liErr } = await supabase
-      .from("line_items")
-      .select("*")
-      .eq("job_id", sourceJobId);
-    if (liErr) throw new Error("line_items read failed: " + liErr.message);
-    if (liRows && liRows.length > 0) {
-      const liPayload = (liRows as Array<Record<string, unknown>>).map((r) => {
-        const out = stripRow(r);
-        out.job_id = newJobId;
-        return out;
-      });
-      const { error: iErr } = await supabase.from("line_items").insert(liPayload);
-      if (iErr) throw new Error("line_items insert failed: " + iErr.message);
-    }
-  } catch (err) {
-    await cleanupOnFailure();
-    throw err;
-  }
 
   // 4. Flip flags — old off first, then new on (only one is_current_version=true allowed).
   const { error: offErr } = await supabase
@@ -195,7 +244,7 @@ export async function cloneEstimateVersion(
     .update({ is_current_version: false })
     .eq("id", oldJobId);
   if (offErr) {
-    await cleanupOnFailure();
+    await cleanupNewJob();
     throw new Error("jobs flip (old→false) failed: " + offErr.message);
   }
   const { error: onErr } = await supabase
@@ -212,7 +261,7 @@ export async function cloneEstimateVersion(
     } catch {
       /* swallow */
     }
-    await cleanupOnFailure();
+    await cleanupNewJob();
     throw new Error("jobs flip (new→true) failed: " + onErr.message);
   }
 

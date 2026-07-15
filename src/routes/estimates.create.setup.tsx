@@ -9,6 +9,10 @@ import {
   getJobPath,
   type JobType,
 } from "@/lib/job-type";
+import {
+  suggestEstimateName as suggestName,
+  uniqueEstimateName as uniqueName,
+} from "@/lib/estimateName";
 
 export const Route = createFileRoute("/estimates/create/setup")({
   component: SetupStep,
@@ -17,70 +21,7 @@ export const Route = createFileRoute("/estimates/create/setup")({
 type CustomerOption = { id: string; full_name: string | null; company: string | null };
 type BacksplashType = "none" | "A" | "B" | "C" | "D";
 
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
-function suggestName(
-  customerName: string | null,
-  jobType: string | null | undefined,
-) {
-  if (!customerName) return "";
-  const now = new Date();
-  const month = MONTHS[now.getMonth()];
-  const year = now.getFullYear();
-  const label =
-    jobType === "Other"
-      ? "Project"
-      : JOB_TYPE_LABEL[jobType ?? ""] ?? jobType ?? "Project";
-  return `${customerName} | ${label} | ${month} ${year}`;
-}
-
-// Parse a name in the new "{Customer} | {Type}[ V{n}] | {Month Year}" format.
-// Returns null when the name doesn't match, so we can fall back to legacy
-// end-of-string " V{n}" behavior for older names.
-function parsePipeName(name: string): { left: string; mid: string; right: string } | null {
-  const parts = name.split(" | ");
-  if (parts.length !== 3) return null;
-  return { left: parts[0], mid: parts[1], right: parts[2] };
-}
-
-function stripMidVersion(mid: string): string {
-  return mid.replace(/\s+V\d+$/, "");
-}
-
-async function uniqueName(base: string, currentEstimateId: string | null): Promise<string> {
-  if (!base) return base;
-
-  const parsed = parsePipeName(base);
-  const buildCandidate = (n: number): string => {
-    if (parsed) {
-      const midRoot = stripMidVersion(parsed.mid);
-      const midWithV = n <= 1 ? midRoot : `${midRoot} V${n}`;
-      return `${parsed.left} | ${midWithV} | ${parsed.right}`;
-    }
-    // Legacy fallback: keep old trailing " V{n}" behavior for non-pipe names.
-    const stripped = base.replace(/\s+(?:V\d+|\(\d+\))$/, "");
-    return n <= 1 ? stripped : `${stripped} V${n}`;
-  };
-
-  const root = buildCandidate(1);
-  const { data } = await supabase.from("estimates").select("id, name").eq("name", root).limit(1);
-  const conflict = (data ?? []).find((r) => r.id !== currentEstimateId);
-  if (!conflict) return root;
-  for (let i = 2; i < 100; i++) {
-    const candidate = buildCandidate(i);
-    const { data: d2 } = await supabase
-      .from("estimates")
-      .select("id, name")
-      .eq("name", candidate)
-      .limit(1);
-    const c2 = (d2 ?? []).find((r) => r.id !== currentEstimateId);
-    if (!c2) return candidate;
-  }
-  return root;
-}
 
 function SetupStep() {
   const navigate = useNavigate();
