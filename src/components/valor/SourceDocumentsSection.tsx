@@ -7,8 +7,9 @@ import {
 } from "@/components/valor/pickers/FrameplanPicker";
 import {
   EstimatePicker,
-  useCustomerEstimates,
+  type EstimateVersionSelection,
 } from "@/components/valor/pickers/EstimatePicker";
+import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import {
   switchContractEstimate,
   type SwitchContractEstimateResult,
@@ -325,20 +326,27 @@ function EstimatePickerModal({
   onClose: () => void;
   onConfirmSwitch: (newId: string) => Promise<SwitchContractEstimateResult>;
 }) {
-  const { estimates, error } = useCustomerEstimates(customerId);
-  const [selectedId, setSelectedId] = useState<string | null>(currentEstimateId);
+  const [selection, setSelection] = useState<EstimateVersionSelection | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [switchErr, setSwitchErr] = useState<string | null>(null);
 
-  const isDifferent = selectedId != null && selectedId !== currentEstimateId;
+  const isDifferentEstimate =
+    selection != null && selection.estimateId !== currentEstimateId;
+  const isPastVersion = selection != null && !selection.isCurrent;
+  const isActionable = selection != null && (isDifferentEstimate || isPastVersion);
 
   async function handleConfirm() {
-    if (!selectedId) return;
+    if (!selection) return;
     setSwitching(true);
     setSwitchErr(null);
     try {
-      await onConfirmSwitch(selectedId);
+      // Promote a past version first — switchContractEstimate always reads the
+      // current version, so promotion must happen before the snapshot call.
+      if (!selection.isCurrent) {
+        await cloneEstimateVersion(selection.estimateId, selection.jobId);
+      }
+      await onConfirmSwitch(selection.estimateId);
     } catch (e) {
       setSwitchErr((e as { message?: string }).message ?? "Failed to switch estimate.");
     } finally {
@@ -363,11 +371,11 @@ function EstimatePickerModal({
           {!showConfirm ? (
             <button
               type="button"
-              disabled={!isDifferent}
+              disabled={!isActionable}
               onClick={() => setShowConfirm(true)}
               className="rounded border border-[#04bcbc] bg-[#04bcbc] px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:border-border disabled:bg-neutral-100 disabled:text-neutral-500"
             >
-              Use this estimate
+              {isPastVersion ? "Use this version" : "Use this estimate"}
             </button>
           ) : (
             <button
@@ -376,18 +384,30 @@ function EstimatePickerModal({
               onClick={() => void handleConfirm()}
               className="rounded border border-[#04bcbc] bg-[#04bcbc] px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
             >
-              {switching ? "Switching…" : "Confirm switch"}
+              {switching
+                ? isPastVersion
+                  ? "Promoting…"
+                  : "Switching…"
+                : isPastVersion
+                  ? "Promote & switch"
+                  : "Confirm switch"}
             </button>
           )}
         </>
       }
     >
-      {error && (
-        <p className="mb-3 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[12px] text-destructive">
-          {error}
-        </p>
+      {showConfirm && selection && isPastVersion && (
+        <div className="mb-4 rounded-md border border-amber-400 bg-amber-50 p-3 text-[12px] text-[#111]">
+          <p className="font-semibold mb-1">Promote past version</p>
+          <p>
+            <span className="font-semibold">{selection.versionLabel}</span> will be copied
+            forward as a new current version (
+            <span className="font-semibold">{selection.nextVersionLabel}</span>), and the
+            contract will use it. Past versions are never modified.
+          </p>
+        </div>
       )}
-      {showConfirm && isDifferent && (
+      {showConfirm && isActionable && (
         <div className="mb-4 rounded-md border border-amber-400 bg-amber-50 p-3 text-[12px] text-[#111]">
           <p className="font-semibold mb-1">Confirm estimate switch</p>
           <p>
@@ -396,7 +416,6 @@ function EstimatePickerModal({
             title/date, and scope (if not hand-edited). The draw schedule is NOT
             changed and may become unbalanced.
           </p>
-
           {switchErr && (
             <p className="mt-2 rounded border border-destructive/40 bg-destructive/10 p-2 text-destructive">
               {switchErr}
@@ -405,10 +424,10 @@ function EstimatePickerModal({
         </div>
       )}
       <EstimatePicker
-        estimates={estimates}
-        estimateId={selectedId}
-        onSelect={(id) => {
-          setSelectedId(id);
+        customerId={customerId}
+        selection={selection}
+        onSelect={(sel) => {
+          setSelection(sel);
           setShowConfirm(false);
           setSwitchErr(null);
         }}

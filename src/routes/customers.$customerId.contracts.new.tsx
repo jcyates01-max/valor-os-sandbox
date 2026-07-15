@@ -11,8 +11,9 @@ import {
 } from "@/components/valor/pickers/FrameplanPicker";
 import {
   EstimatePicker,
-  useCustomerEstimates,
+  type EstimateVersionSelection,
 } from "@/components/valor/pickers/EstimatePicker";
+import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import {
   CONTRACT_TYPES,
   ContractForm,
@@ -49,8 +50,11 @@ function NewContractWizard() {
   const [frameplanSkipped, setFrameplanSkipped] = useState(false);
 
   // Step 2 state
-  const { estimates, error: estimatesErr } = useCustomerEstimates(customerId);
-  const [estimateId, setEstimateId] = useState<string | null>(null);
+  const [estimateSelection, setEstimateSelection] =
+    useState<EstimateVersionSelection | null>(null);
+  const [showPromoteConfirm, setShowPromoteConfirm] = useState(false);
+  const [promoting, setPromoting] = useState(false);
+  const estimateId = estimateSelection?.estimateId ?? null;
 
   // Step 3 state
   const [contractType, setContractType] = useState<ContractType | null>(null);
@@ -64,15 +68,12 @@ function NewContractWizard() {
   useEffect(() => {
     if (frameplansErr) setError(frameplansErr);
   }, [frameplansErr]);
-  useEffect(() => {
-    if (estimatesErr) setError(estimatesErr);
-  }, [estimatesErr]);
 
   const canContinue = useMemo(() => {
     if (step === 0) return frameplanId !== null || frameplanSkipped;
-    if (step === 1) return estimateId !== null;
+    if (step === 1) return estimateSelection !== null;
     return contract !== null; // step 2: form present after create
-  }, [step, frameplanId, frameplanSkipped, estimateId, contract]);
+  }, [step, frameplanId, frameplanSkipped, estimateSelection, contract]);
 
   async function ensureContractCreated(t: ContractType) {
     if (contract || !estimateId) return;
@@ -112,6 +113,10 @@ function NewContractWizard() {
     void ensureContractCreated(t);
   }
 
+  async function proceedFromEstimateStep() {
+    setStep(2);
+  }
+
   async function onContinue() {
     if (!canContinue) return;
     if (step === 0) {
@@ -119,7 +124,11 @@ function NewContractWizard() {
       return;
     }
     if (step === 1) {
-      setStep(2);
+      if (estimateSelection && !estimateSelection.isCurrent) {
+        setShowPromoteConfirm(true);
+        return;
+      }
+      await proceedFromEstimateStep();
       return;
     }
     // step 2: save form and go to details
@@ -135,6 +144,28 @@ function NewContractWizard() {
       }
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function onConfirmPromote() {
+    if (!estimateSelection || estimateSelection.isCurrent) return;
+    setPromoting(true);
+    setError(null);
+    try {
+      await cloneEstimateVersion(estimateSelection.estimateId, estimateSelection.jobId);
+      // After promotion the new row is current; refresh selection semantics.
+      setEstimateSelection({
+        ...estimateSelection,
+        // jobId is stale but not read past this point; mark as current so
+        // any re-render treats it as current.
+        isCurrent: true,
+      });
+      setShowPromoteConfirm(false);
+      await proceedFromEstimateStep();
+    } catch (e) {
+      setError((e as { message?: string }).message ?? "Failed to promote version.");
+    } finally {
+      setPromoting(false);
     }
   }
 
@@ -219,9 +250,9 @@ function NewContractWizard() {
                 </p>
               </div>
               <EstimatePicker
-                estimates={estimates}
-                estimateId={estimateId}
-                onSelect={setEstimateId}
+                customerId={customerId}
+                selection={estimateSelection}
+                onSelect={setEstimateSelection}
               />
             </section>
           )}
@@ -243,18 +274,18 @@ function NewContractWizard() {
       <footer className="w-full bg-white border-t border-[var(--brand-border)]">
         <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <TertiaryButton type="button" onClick={onCancel} disabled={saving || creating}>
+            <TertiaryButton type="button" onClick={onCancel} disabled={saving || creating || promoting}>
               Cancel
             </TertiaryButton>
           </div>
           <div className="flex items-center gap-3">
-            <SecondaryButton type="button" onClick={onBack} disabled={isFirst || saving || creating}>
+            <SecondaryButton type="button" onClick={onBack} disabled={isFirst || saving || creating || promoting}>
               Back
             </SecondaryButton>
             <PrimaryButton
               type="button"
               onClick={onContinue}
-              disabled={!canContinue || saving || creating}
+              disabled={!canContinue || saving || creating || promoting}
               trailingArrow={!isLast}
             >
               {isLast ? (saving ? "Saving…" : "Save & Finish") : "Continue"}
@@ -262,6 +293,52 @@ function NewContractWizard() {
           </div>
         </div>
       </footer>
+
+      {showPromoteConfirm && estimateSelection && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !promoting) setShowPromoteConfirm(false);
+          }}
+        >
+          <div className="w-full max-w-md rounded-md border border-border bg-white shadow-xl">
+            <div className="border-b border-border px-5 py-3">
+              <h4 className="font-display text-[15px] font-bold text-[#111]">Promote past version</h4>
+            </div>
+            <div className="px-5 py-4 text-[13px] text-[#111]">
+              <p>
+                <span className="font-semibold">{estimateSelection.versionLabel}</span> will be copied
+                forward as a new current version (
+                <span className="font-semibold">{estimateSelection.nextVersionLabel}</span>), and the
+                contract will use it. Past versions are never modified.
+              </p>
+              {error && (
+                <p className="mt-3 rounded border border-destructive/40 bg-destructive/10 p-2 text-destructive">
+                  {error}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setShowPromoteConfirm(false)}
+                disabled={promoting}
+                className="rounded border border-border bg-white px-3 py-1.5 text-[12px] font-semibold text-[#111] hover:bg-muted/50 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void onConfirmPromote()}
+                disabled={promoting}
+                className="rounded border border-[#04bcbc] bg-[#04bcbc] px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
+              >
+                {promoting ? "Promoting…" : "Promote & continue"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
