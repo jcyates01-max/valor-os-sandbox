@@ -189,16 +189,11 @@ function ReviewStep() {
       const jt = ((est?.job_type as JobType) ?? DEFAULT_JOB_TYPE);
       setJobType(jt);
 
-      const { data: job, error: jErr } = await supabase
-        .from("jobs")
-        .select("id")
-        .eq("estimate_id", estimateId)
-        .eq("is_current_version", true)
-        .maybeSingle();
-      if (jErr) throw new Error(jErr.message);
-      if (!job) throw new Error("No current job version found. Finish Setup first.");
-      const jid = job.id as string;
+      const editable = await ensureEditableJob(estimateId);
+      if (editable.forked && editable.banner) setForkBanner(editable.banner);
+      const jid = editable.jobId;
       setJobId(jid);
+
 
       // Load user-defined categories for this job (blank/remodel/other paths)
       const { data: catRows } = await supabase
