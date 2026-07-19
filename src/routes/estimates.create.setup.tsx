@@ -171,8 +171,10 @@ function SetupStep() {
         home_model: homeModel.trim() || null,
         job_type: jobType,
         status: "draft",
+        status_changed_at: new Date().toISOString(),
         notes: appliancesText.trim() || null,
       };
+
       let currentEstId = estimateId;
       if (!currentEstId) {
         const { data: ins, error: insErr } = await supabase
