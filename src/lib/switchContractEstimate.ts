@@ -127,6 +127,7 @@ export async function switchContractEstimate(args: {
     appliance_cost_total: applianceCostTotal,
     estimate_title,
     estimate_date,
+    source_job_id: job.id,
   };
   if (!scope_hand_edited) {
     snapshot.scope_description = scope_description;

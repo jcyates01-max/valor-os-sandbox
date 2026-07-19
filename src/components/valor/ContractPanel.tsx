@@ -86,6 +86,7 @@ export type ContractRow = {
   appliance_price_total: number | null;
   appliance_cost_total: number | null;
   markup_override_pct: number | null;
+  source_job_id: string | null;
   created_at: string;
 };
 
@@ -155,8 +156,10 @@ export async function createContractForCustomer(args: {
       ? Number((sumRes.data as { grand_total: number | null }).grand_total)
       : 0;
 
-  // Compute cost amount (sum qty * unit_cost) from current line items.
+  // Compute cost amount (sum qty * unit_cost) from current line items and
+  // capture the current version's job id for source_job_id snapshotting.
   let costAmount = 0;
+  let sourceJobId: string | null = null;
   const jobRes = await supabase
     .from("jobs")
     .select("id")
@@ -165,6 +168,7 @@ export async function createContractForCustomer(args: {
     .maybeSingle();
   if (!jobRes.error && jobRes.data) {
     const jobId = (jobRes.data as { id: string }).id;
+    sourceJobId = jobId;
     const liRes = await supabase
       .from("line_items")
       .select("quantity, unit_cost")
@@ -194,6 +198,7 @@ export async function createContractForCustomer(args: {
     grand_total: grandTotal,
     cost_amount: costAmount,
     scope_description: defaultScopeFor(est?.job_type),
+    source_job_id: sourceJobId,
   };
 
   const ins = await supabase.from("contracts").insert(insert).select("*").single();

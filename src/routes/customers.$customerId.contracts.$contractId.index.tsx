@@ -84,6 +84,7 @@ function ContractDetailPage() {
   const [previewMode, setPreviewMode] = useState<"frameplan" | "estimate" | null>(null);
   const [customerName, setCustomerName] = useState<string>("");
   const [estimateJobType, setEstimateJobType] = useState<string | null>(null);
+  const [sourceVersionLabel, setSourceVersionLabel] = useState<string | null>(null);
   const [draws, setDraws] = useState<ContractDrawLine[]>([]);
   const [pdfRefreshKey, setPdfRefreshKey] = useState(0);
   const [previewPdf, setPreviewPdf] = useState<GeneratedPdfRow | null>(null);
@@ -121,6 +122,29 @@ function ContractDetailPage() {
       if (!fp.error && fp.data) setFrameplan(fp.data as unknown as FrameplanRef);
     } else {
       setFrameplan(null);
+    }
+
+    // Version label of the snapshotted jobs row, derived the same way as
+    // the Versions history: order jobs by created_at asc; idx 0 = "V{major}",
+    // subsequent = "V{major}.{idx}"; major from a trailing " V{n}" token in
+    // the estimate name (default 1).
+    setSourceVersionLabel(null);
+    if (data.source_job_id && data.estimate_id) {
+      const jobsRes = await supabase
+        .from("jobs")
+        .select("id, created_at")
+        .eq("estimate_id", data.estimate_id)
+        .order("created_at", { ascending: true });
+      if (!jobsRes.error && jobsRes.data) {
+        const rows = jobsRes.data as Array<{ id: string; created_at: string }>;
+        const idx = rows.findIndex((j) => j.id === data.source_job_id);
+        if (idx >= 0) {
+          const name = data.estimates?.name ?? null;
+          const m = name?.match(/\sV(\d+)(?:\.\d+)?(?=\s|$)/);
+          const major = m ? Number(m[1]) || 1 : 1;
+          setSourceVersionLabel(idx === 0 ? `V${major}` : `V${major}.${idx}`);
+        }
+      }
     }
     // Customer name for PDF filename
     if (data.customer_id) {
@@ -322,6 +346,11 @@ function ContractDetailPage() {
                 </span>
                 <span className="flex-1 truncate text-[13px] text-[#111]">
                   {estimateName ?? row.estimate_title ?? "View estimate"}
+                  {sourceVersionLabel && (
+                    <span className="ml-1 text-[var(--brand-muted)]">
+                      — {sourceVersionLabel}
+                    </span>
+                  )}
                 </span>
               </button>
             </li>
