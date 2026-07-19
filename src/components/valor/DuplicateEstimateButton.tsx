@@ -13,10 +13,12 @@ export function DuplicateEstimateButton({
   estimateId,
   jobType,
   defaultCustomerId,
+  compact,
 }: {
   estimateId: string;
   jobType: string | null;
   defaultCustomerId: string | null;
+  compact?: boolean;
 }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
