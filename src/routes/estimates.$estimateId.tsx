@@ -1,14 +1,13 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Pencil, GitBranch, History, Copy, X } from "lucide-react";
+import { ArrowLeft, Pencil, GitBranch, History } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { sortSections } from "@/lib/section-order";
 import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
-import { duplicateEstimate } from "@/lib/duplicateEstimate";
-import { suggestEstimateName, uniqueEstimateName } from "@/lib/estimateName";
 import { JOB_TYPE_LABEL } from "@/lib/job-type";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
+import { DuplicateEstimateButton } from "@/components/valor/DuplicateEstimateButton";
 import { EstimatePdfDownloadLoader } from "@/components/valor/estimate-pdf/EstimatePdfViewsLoader";
 
 
