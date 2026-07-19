@@ -7,6 +7,7 @@ import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
 import { CustomerFiles } from "@/components/valor/CustomerFiles";
+import { DuplicateEstimateButton } from "@/components/valor/DuplicateEstimateButton";
 import { CONTRACT_TYPE_LABEL, type ContractType } from "@/components/valor/ContractPanel";
 import { JOB_TYPES, JOB_TYPE_LABEL } from "@/lib/job-type";
 import {
@@ -355,7 +356,7 @@ function CustomerOverview() {
                         params={{ estimateId: e.id }}
                         className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors"
                       >
-                        <div className="min-w-0">
+                        <div className="min-w-0 pr-10 sm:pr-0">
                           <div className="truncate text-sm font-semibold text-foreground">
                             {e.name ?? "Untitled estimate"}
                           </div>
@@ -369,24 +370,32 @@ function CustomerOverview() {
                             <span>Updated {fmtDate(e.updated_at)}</span>
                           </div>
                         </div>
-                        <div className={`text-right text-sm font-semibold tabular-nums text-foreground sm:self-center ${isDraft ? "sm:pr-10" : ""}`}>
+                        <div className={`text-right text-sm font-semibold tabular-nums text-foreground sm:self-center ${isDraft ? "pr-10 sm:pr-20" : "pr-10"}`}>
                           {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
                         </div>
                       </Link>
-                      {isDraft && (
-                        <button
-                          type="button"
-                          aria-label={`Delete draft estimate ${e.name ?? "Untitled estimate"}`}
-                          onClick={(ev) => {
-                            ev.preventDefault();
-                            ev.stopPropagation();
-                            setPendingDelete(e);
-                          }}
-                          className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
+                      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col sm:flex-row items-center gap-1">
+                        <DuplicateEstimateButton
+                          estimateId={e.id}
+                          jobType={e.job_type}
+                          defaultCustomerId={e.customer_id}
+                          compact
+                        />
+                        {isDraft && (
+                          <button
+                            type="button"
+                            aria-label={`Delete draft estimate ${e.name ?? "Untitled estimate"}`}
+                            onClick={(ev) => {
+                              ev.preventDefault();
+                              ev.stopPropagation();
+                              setPendingDelete(e);
+                            }}
+                            className="rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
