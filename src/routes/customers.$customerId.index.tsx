@@ -356,7 +356,7 @@ function CustomerOverview() {
                         params={{ estimateId: e.id }}
                         className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors"
                       >
-                        <div className="min-w-0">
+                        <div className="min-w-0 pr-10 sm:pr-0">
                           <div className="truncate text-sm font-semibold text-foreground">
                             {e.name ?? "Untitled estimate"}
                           </div>
