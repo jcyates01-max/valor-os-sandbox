@@ -291,7 +291,7 @@ function seedLaborRows(jt: JobType | string): LaborRow[] {
 
 
 function DetailsStep() {
-  const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
+  const { estimateId, setEstimateId, registerSaver, setForkBanner } = useCreateEstimate();
 
   // Resume id from URL
   useEffect(() => {
