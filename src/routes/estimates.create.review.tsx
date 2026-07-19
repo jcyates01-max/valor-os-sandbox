@@ -136,7 +136,7 @@ function ExtraDetailsEditor({
 }
 
 function ReviewStep() {
-  const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
+  const { estimateId, setEstimateId, registerSaver, setForkBanner } = useCreateEstimate();
 
   useEffect(() => {
     if (estimateId) return;
