@@ -139,7 +139,7 @@ function SetupStep() {
     if (!name || name === lastSuggestedRef.current) {
       lastSuggestedRef.current = suggested;
       // try uniqueness asynchronously
-      uniqueName(suggested, estimateId).then((unique) => {
+      uniqueName(suggested, estimateId, { customerId, jobType }).then((unique) => {
         // only set if user still hasn't typed
         if (!nameDirty) {
           lastSuggestedRef.current = unique;
