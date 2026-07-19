@@ -84,6 +84,7 @@ function ContractDetailPage() {
   const [previewMode, setPreviewMode] = useState<"frameplan" | "estimate" | null>(null);
   const [customerName, setCustomerName] = useState<string>("");
   const [estimateJobType, setEstimateJobType] = useState<string | null>(null);
+  const [sourceVersionLabel, setSourceVersionLabel] = useState<string | null>(null);
   const [draws, setDraws] = useState<ContractDrawLine[]>([]);
   const [pdfRefreshKey, setPdfRefreshKey] = useState(0);
   const [previewPdf, setPreviewPdf] = useState<GeneratedPdfRow | null>(null);
