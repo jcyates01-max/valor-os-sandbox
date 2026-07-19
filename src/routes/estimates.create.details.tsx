@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { rankJacketCandidates, type JacketProduct, type JacketRanking } from "@/lib/jacket";
 import { useCreateEstimate } from "./-create-estimate/context";
+import { ensureEditableJob } from "@/lib/ensureEditableJob";
+
 
 const JACKET_TRIGGER_CATEGORIES = new Set<string>([
   "Gas Grill",
@@ -289,7 +291,7 @@ function seedLaborRows(jt: JobType | string): LaborRow[] {
 
 
 function DetailsStep() {
-  const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
+  const { estimateId, setEstimateId, registerSaver, setForkBanner } = useCreateEstimate();
 
   // Resume id from URL
   useEffect(() => {
@@ -379,22 +381,24 @@ function DetailsStep() {
         if (cancelled) return;
         setJobType(jt);
 
+        const editable = await ensureEditableJob(estimateId);
+        if (editable.forked && editable.banner) setForkBanner(editable.banner);
+        const jid = editable.jobId;
         const { data: job, error: jobErr } = await supabase
           .from("jobs")
           .select(
             "id, finish_large_format_tile, finish_normal_tile, finish_stone, tile_waste_pct, lf_grout_width_in, lf_tile_width_in, lf_tile_height_in, lf_waste_extra_pieces, vendor_note_granite, vendor_note_hdpe, vendor_note_gas, vendor_note_electric, vendor_note_plumbing",
           )
-          .eq("estimate_id", estimateId)
-          .eq("is_current_version", true)
+          .eq("id", jid)
           .maybeSingle();
         if (jobErr) throw new Error(jobErr.message);
         if (!job) {
           setLoaded(true);
           return;
         }
-        const jid = job.id as string;
         if (cancelled) return;
         setJobId(jid);
+
 
         // Hydrate kitchen finish from jobs row
         const fKind: FinishKind = job.finish_stone

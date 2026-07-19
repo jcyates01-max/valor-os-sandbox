@@ -55,7 +55,7 @@ function CreateEstimateLayout() {
 function LayoutInner() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { runSave, estimateId } = useCreateEstimate();
+  const { runSave, estimateId, forkBanner, setForkBanner } = useCreateEstimate();
   const [busy, setBusy] = useState(false);
 
   let activeIndex = STEPS.findIndex((s) => pathname.startsWith(s.path));
@@ -146,9 +146,22 @@ function LayoutInner() {
       {/* Step content */}
       <main className="flex-1">
         <div className="mx-auto max-w-6xl px-6 py-10">
+          {forkBanner && (
+            <div className="mb-4 flex items-start justify-between gap-3 rounded-[4px] border border-[#04bcbc]/40 bg-[#04bcbc]/10 px-4 py-3 text-[13px] text-[#111]">
+              <span>{forkBanner}</span>
+              <button
+                type="button"
+                onClick={() => setForkBanner(null)}
+                className="text-[12px] font-sans font-semibold uppercase tracking-[0.5px] text-[var(--brand-muted)] hover:text-[#111]"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           <Outlet />
         </div>
       </main>
+
 
       {/* Footer button row */}
       <footer className="w-full bg-white border-t border-[var(--brand-border)]">

@@ -7,12 +7,15 @@ type Ctx = {
   setEstimateId: (id: string | null) => void;
   registerSaver: (fn: StepSaver | null) => void;
   runSave: () => Promise<boolean>;
+  forkBanner: string | null;
+  setForkBanner: (msg: string | null) => void;
 };
 
 const CreateEstimateContext = createContext<Ctx | null>(null);
 
 export function CreateEstimateProvider({ children }: { children: ReactNode }) {
   const [estimateId, setEstimateId] = useState<string | null>(null);
+  const [forkBanner, setForkBanner] = useState<string | null>(null);
   const saverRef = useRef<StepSaver | null>(null);
 
   const registerSaver = useCallback((fn: StepSaver | null) => {
@@ -25,11 +28,12 @@ export function CreateEstimateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Ctx>(
-    () => ({ estimateId, setEstimateId, registerSaver, runSave }),
-    [estimateId, registerSaver, runSave],
+    () => ({ estimateId, setEstimateId, registerSaver, runSave, forkBanner, setForkBanner }),
+    [estimateId, registerSaver, runSave, forkBanner],
   );
   return <CreateEstimateContext.Provider value={value}>{children}</CreateEstimateContext.Provider>;
 }
+
 
 export function useCreateEstimate() {
   const ctx = useContext(CreateEstimateContext);
