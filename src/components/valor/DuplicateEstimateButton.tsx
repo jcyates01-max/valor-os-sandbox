@@ -61,7 +61,7 @@ export function DuplicateEstimateButton({
     }
     setSuggesting(true);
     let cancelled = false;
-    uniqueEstimateName(base, null)
+    uniqueEstimateName(base, null, { customerId: targetCustomerId, jobType })
       .then((unique) => {
         if (cancelled) return;
         setSuggestion(unique);
