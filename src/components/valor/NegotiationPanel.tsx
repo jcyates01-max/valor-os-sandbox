@@ -381,6 +381,7 @@ export function NegotiationPanel({
         appliance_cost_total: applianceCostTotal,
         estimate_title: estimateTitle,
         estimate_date: estimateDate,
+        source_job_id: jobId,
       };
       const upd = await supabase.from("contracts").update(snapshot).eq("id", contractId);
       if (upd.error) throw new Error("contract snapshot failed: " + upd.error.message);
