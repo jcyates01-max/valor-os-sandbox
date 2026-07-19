@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { rankJacketCandidates, type JacketProduct, type JacketRanking } from "@/lib/jacket";
 import { useCreateEstimate } from "./-create-estimate/context";
+import { ensureEditableJob } from "@/lib/ensureEditableJob";
+
 
 const JACKET_TRIGGER_CATEGORIES = new Set<string>([
   "Gas Grill",
