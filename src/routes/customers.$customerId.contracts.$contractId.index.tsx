@@ -346,6 +346,11 @@ function ContractDetailPage() {
                 </span>
                 <span className="flex-1 truncate text-[13px] text-[#111]">
                   {estimateName ?? row.estimate_title ?? "View estimate"}
+                  {sourceVersionLabel && (
+                    <span className="ml-1 text-[var(--brand-muted)]">
+                      — {sourceVersionLabel}
+                    </span>
+                  )}
                 </span>
               </button>
             </li>
