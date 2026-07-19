@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCreateEstimate } from "./-create-estimate/context";
 import { sortSections } from "@/lib/section-order";
 import { recomputeLines } from "@/lib/recompute";
+import { ensureEditableJob } from "@/lib/ensureEditableJob";
+
 
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { Trash2 } from "lucide-react";
