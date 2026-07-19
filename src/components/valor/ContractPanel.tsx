@@ -86,6 +86,7 @@ export type ContractRow = {
   appliance_price_total: number | null;
   appliance_cost_total: number | null;
   markup_override_pct: number | null;
+  source_job_id: string | null;
   created_at: string;
 };
 
