@@ -51,8 +51,10 @@ export async function duplicateEstimate(args: {
       job_type: src.job_type,
       home_model: src.home_model,
       status: "draft",
+      status_changed_at: new Date().toISOString(),
       duplicated_from_estimate_id: sourceEstimateId,
     })
+
     .select("id")
     .single();
   if (insErr) throw new Error("estimates insert failed: " + insErr.message);
