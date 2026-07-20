@@ -1,38 +1,38 @@
 // Shared estimate-name logic. The single source of truth for:
-//   {Customer} | {Type}[ V{n}] | {Month Year}
+//   {Customer} | {Type}[ V{n}]
 // and the V2/V3 major-version bump used on collision. Both the create-
 // estimate Setup step and the Duplicate flow import from here — do not
-// re-derive naming elsewhere.
+// re-derive naming elsewhere. There is intentionally NO date segment in
+// generated names; legacy 3-part names ("... | Month Year") are still
+// parsed for collision counting but never produced.
 
 import { supabase } from "@/integrations/supabase/client";
 import { JOB_TYPE_LABEL } from "@/lib/job-type";
-
-export const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 export function suggestEstimateName(
   customerName: string | null,
   jobType: string | null | undefined,
 ): string {
   if (!customerName) return "";
-  const now = new Date();
-  const month = MONTHS[now.getMonth()];
-  const year = now.getFullYear();
   const label =
     jobType === "Other"
       ? "Project"
       : JOB_TYPE_LABEL[jobType ?? ""] ?? jobType ?? "Project";
-  return `${customerName} | ${label} | ${month} ${year}`;
+  return `${customerName} | ${label}`;
 }
 
+/**
+ * Parse a pipe name. Accepts:
+ *   "A | B"          → { left: "A", mid: "B", right: null }  (current)
+ *   "A | B | C"      → { left: "A", mid: "B", right: "C"  }  (legacy w/ date)
+ */
 export function parsePipeName(
   name: string,
-): { left: string; mid: string; right: string } | null {
+): { left: string; mid: string; right: string | null } | null {
   const parts = name.split(" | ");
-  if (parts.length !== 3) return null;
-  return { left: parts[0], mid: parts[1], right: parts[2] };
+  if (parts.length === 2) return { left: parts[0], mid: parts[1], right: null };
+  if (parts.length === 3) return { left: parts[0], mid: parts[1], right: parts[2] };
+  return null;
 }
 
 export function stripMidVersion(mid: string): string {
@@ -42,24 +42,19 @@ export function stripMidVersion(mid: string): string {
 /**
  * Return `base` when this customer has no other estimate of the SAME
  * project type; otherwise append " V{n}" where n = 1 + the highest major
- * token found across this customer's estimates of that type. The Month/Year
- * in the name is irrelevant to counting — collision key is
- * (customer_id, job_type) only.
+ * token found across this customer's estimates of that type. Collision key
+ * is (customer_id, job_type) only — no date is part of the name.
  *
- * Major-token parsing per existing name:
- *   bare              → 1
- *   trailing " V{k}"  → k
+ * Major-token parsing per existing name (checks the TRAILING token, which
+ * for legacy 3-part names is on the mid segment, and for current 2-part
+ * names is the mid segment itself):
+ *   bare                 → 1
+ *   trailing " V{k}"     → k
  *   trailing " V{k}.{m}" → k (minor ignored for majors)
- *   trailing " ({k})" (legacy) → k
+ *   trailing " ({k})"    → k (legacy)
  *
  * Minor bumps (New Version / Restore / Apply) live in
  * `bumpEstimateVersionMinor` and are unrelated to this function.
- *
- * @param base              the ideal name from suggestEstimateName().
- * @param currentEstimateId estimate id to ignore when checking (self-rename);
- *                          pass null for brand-new estimates.
- * @param opts.customerId   customer that owns / will own the estimate.
- * @param opts.jobType      project type of the estimate.
  */
 export async function uniqueEstimateName(
   base: string,
@@ -73,14 +68,12 @@ export async function uniqueEstimateName(
     if (parsed) {
       const midRoot = stripMidVersion(parsed.mid);
       const midWithV = n <= 1 ? midRoot : `${midRoot} V${n}`;
-      return `${parsed.left} | ${midWithV} | ${parsed.right}`;
+      return `${parsed.left} | ${midWithV}`;
     }
     const stripped = base.replace(/\s+(?:V\d+|\(\d+\))$/, "");
     return n <= 1 ? stripped : `${stripped} V${n}`;
   };
 
-  // Without a scoped customer + job type we cannot compute per-type
-  // collisions; fall back to the bare candidate.
   if (!opts?.customerId || !opts?.jobType) {
     return buildCandidate(1);
   }
