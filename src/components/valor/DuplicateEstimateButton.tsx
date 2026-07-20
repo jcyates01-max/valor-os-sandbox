@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
+
 import { useNavigate } from "@tanstack/react-router";
 import { Copy, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
