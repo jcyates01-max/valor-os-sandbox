@@ -58,8 +58,13 @@ export function bumpEstimateVersionMinor(name: string): string {
 
   const parts = name.split(" | ");
   if (parts.length === 3) {
+    // Legacy 3-part name ("... | Month Year") — bump mid, keep date tail.
     const [left, mid, right] = parts;
     return `${left} | ${bumpSegment(mid)} | ${right}`;
+  }
+  if (parts.length === 2) {
+    const [left, mid] = parts;
+    return `${left} | ${bumpSegment(mid)}`;
   }
   return bumpSegment(name);
 }
