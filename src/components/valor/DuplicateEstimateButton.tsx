@@ -1,13 +1,22 @@
 import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
-
 import { useNavigate } from "@tanstack/react-router";
-import { Copy, X } from "lucide-react";
+import { Copy } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { duplicateEstimate } from "@/lib/duplicateEstimate";
 import { suggestEstimateName, uniqueEstimateName } from "@/lib/estimateName";
 import { JOB_TYPE_LABEL } from "@/lib/job-type";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type CustomerOpt = { id: string; full_name: string | null };
 
@@ -109,7 +118,9 @@ export function DuplicateEstimateButton({
   }
 
   return (
-    <>
+    <AlertDialog open={open} onOpenChange={(next) => {
+      if (!busy) setOpen(next);
+    }}>
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -124,112 +135,93 @@ export function DuplicateEstimateButton({
         {!compact && "Duplicate"}
       </button>
 
-
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !busy) setOpen(false);
-          }}
-        >
-          <div className="w-full max-w-lg rounded-md border border-[var(--brand-border)] bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-[var(--brand-border)] px-5 py-3">
-              <h4 className="font-display text-[15px] font-bold text-[#111]">Duplicate estimate</h4>
-              <button
-                type="button"
-                onClick={() => !busy && setOpen(false)}
-                className="rounded p-1 text-muted-foreground hover:bg-muted"
-                aria-label="Close"
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Duplicate estimate</AlertDialogTitle>
+        </AlertDialogHeader>
+        <AlertDialogDescription asChild>
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1 block text-sm font-medium">
+                Target customer
+              </label>
+              <select
+                value={targetCustomerId}
+                onChange={(e) => {
+                  setTargetCustomerId(e.target.value);
+                  setNameDirty(false);
+                }}
+                disabled={busy || customers === null}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
-                <X className="h-5 w-5" />
-              </button>
+                {customers === null && <option>Loading…</option>}
+                {customers !== null && (
+                  <>
+                    <option value="">Select a customer…</option>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.full_name ?? "(unnamed)"}
+                      </option>
+                    ))}
+                  </>
+                )}
+              </select>
             </div>
-            <div className="space-y-4 px-5 py-4">
-              <div>
-                <label className="mb-1 block text-[11px] font-sans font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)]">
-                  Target customer
-                </label>
-                <select
-                  value={targetCustomerId}
-                  onChange={(e) => {
-                    setTargetCustomerId(e.target.value);
-                    setNameDirty(false);
-                  }}
-                  disabled={busy || customers === null}
-                  className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
-                >
-                  {customers === null && <option>Loading…</option>}
-                  {customers !== null && (
-                    <>
-                      <option value="">Select a customer…</option>
-                      {customers.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.full_name ?? "(unnamed)"}
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </select>
-              </div>
 
-              <div>
-                <label className="mb-1 block text-[11px] font-sans font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)]">
-                  Project type
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  value={jobTypeLabel}
-                  className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-neutral-50 px-3 text-[14px] text-[#111]"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[11px] font-sans font-semibold uppercase tracking-[0.08em] text-[var(--brand-muted)]">
-                  New estimate name
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setNameDirty(true);
-                  }}
-                  disabled={busy}
-                  className="h-9 w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 text-[14px]"
-                />
-                <p className="mt-1 text-[11px] text-[var(--brand-muted)]">
-                  Auto-generated: {suggesting ? "…" : suggestion || "—"}
-                </p>
-              </div>
-
-              {err && (
-                <p className="rounded border border-destructive/40 bg-destructive/10 p-2 text-[12px] text-destructive">
-                  {err}
-                </p>
-              )}
+            <div>
+              <label className="mb-1 block text-sm font-medium">
+                Project type
+              </label>
+              <input
+                type="text"
+                readOnly
+                value={jobTypeLabel}
+                className="h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground"
+              />
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-[var(--brand-border)] bg-muted/30 px-5 py-3">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
+
+            <div>
+              <label className="mb-1 block text-sm font-medium">
+                New estimate name
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNameDirty(true);
+                }}
                 disabled={busy}
-                className="rounded border border-[var(--brand-border)] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#111] hover:bg-muted/50 disabled:opacity-60"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void onConfirm()}
-                disabled={busy || !targetCustomerId || !name.trim()}
-                className="rounded border border-[#04bcbc] bg-[#04bcbc] px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
-              >
-                {busy ? "Duplicating…" : "Duplicate"}
-              </button>
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Auto-generated: {suggesting ? "…" : suggestion || "—"}
+              </p>
             </div>
+
+            {err && (
+              <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+                {err}
+              </p>
+            )}
           </div>
-        </div>
-      )}
-    </>
+        </AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy} onClick={() => setOpen(false)}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            disabled={busy || !targetCustomerId || !name.trim()}
+            onClick={(e) => {
+              e.preventDefault();
+              void onConfirm();
+            }}
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            {busy ? "Duplicating…" : "Duplicate"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
