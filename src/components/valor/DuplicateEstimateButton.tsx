@@ -113,12 +113,17 @@ export function DuplicateEstimateButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={actionButtonClasses("secondary", compact ? "px-2" : undefined)}
+        className={cn(
+          compact
+            ? "rounded p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            : actionButtonClasses("secondary"),
+        )}
         aria-label={compact ? "Duplicate estimate" : undefined}
       >
         <Copy className="h-4 w-4" strokeWidth={3} />
         {!compact && "Duplicate"}
       </button>
+
 
       {open && (
         <div
