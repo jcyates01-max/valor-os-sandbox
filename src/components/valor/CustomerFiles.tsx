@@ -19,9 +19,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-const ESTIMATES_TAB = "__estimates__" as const;
-const CONTRACTS_TAB = "__contracts__" as const;
-type TabKey = CustomerFileType | typeof ESTIMATES_TAB | typeof CONTRACTS_TAB;
+export const ESTIMATES_TAB = "__estimates__" as const;
+export const CONTRACTS_TAB = "__contracts__" as const;
+export type TabKey = CustomerFileType | typeof ESTIMATES_TAB | typeof CONTRACTS_TAB;
 type Tab = { key: TabKey; label: string };
 
 const TABS: Tab[] = [
