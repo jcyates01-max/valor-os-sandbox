@@ -624,6 +624,64 @@ function CustomerOverview() {
           setContracts((prev) => prev.filter((c) => c.id !== id));
         }}
       />
+
+      <AlertDialog
+        open={nudgeOpen}
+        onOpenChange={(open) => {
+          if (!open && !nudgeBusy) {
+            setNudgeOpen(false);
+            setNudgeChoice(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Signed copy uploaded — mark the contract as Approved?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {nonApprovedContracts.length > 1
+                ? "Choose which contract to approve."
+                : "This will flip the contract's status to Approved."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {nonApprovedContracts.length > 1 && (
+            <div className="max-h-64 space-y-1 overflow-y-auto rounded-md border border-border p-1">
+              {nonApprovedContracts.map((c) => {
+                const selected = nudgeChoice === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setNudgeChoice(c.id)}
+                    className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors ${
+                      selected ? "bg-primary/10 ring-1 ring-primary" : "hover:bg-muted/60"
+                    }`}
+                  >
+                    <span className="truncate font-medium text-foreground">
+                      {c.estimates?.name ?? "Contract"}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {CONTRACT_TYPE_LABEL[c.contract_type] ?? c.contract_type} · {fmtDate(c.created_at)} · {c.status ?? "draft"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={nudgeBusy}>Not now</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={nudgeBusy || !nudgeChoice}
+              onClick={(ev) => {
+                ev.preventDefault();
+                void handleMarkApproved();
+              }}
+            >
+              {nudgeBusy ? "Updating…" : "Mark Approved"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </main>
   );
 
