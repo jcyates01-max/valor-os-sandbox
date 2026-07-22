@@ -259,15 +259,15 @@ function CustomerList() {
   );
 }
 
-function PipelinePreview() {
+function PipelinePreview({ counts }: { counts: Record<string, number> }) {
   const stages: { name: string; count: number }[] = [
-    { name: "New Lead", count: 8 },
-    { name: "Site Visited", count: 5 },
-    { name: "Design Process", count: 11 },
-    { name: "Signed Job", count: 3 },
-    { name: "Active Job", count: 6 },
+    { name: "New Lead", count: counts["New Lead"] ?? 0 },
+    { name: "Design Process", count: counts["Design Process"] ?? 0 },
+    { name: "Signed Job", count: counts["Signed Job"] ?? 0 },
+    { name: "Active Project", count: counts["Active Project"] ?? 0 },
   ];
-  const max = Math.max(...stages.map((s) => s.count));
+  const max = Math.max(1, ...stages.map((s) => s.count));
+
 
   return (
     <section
