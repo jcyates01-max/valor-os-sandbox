@@ -303,6 +303,8 @@ function CustomerOverview() {
         </p>
       </section>
 
+      {customerProgress && <CustomerPipelineStrip progress={customerProgress} />}
+
       <CustomerFiles
         customerId={customerId}
         estimatesAction={
