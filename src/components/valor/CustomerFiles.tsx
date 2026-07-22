@@ -261,7 +261,13 @@ export function CustomerFiles({
     <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-          {isEstimates ? "Estimates" : isContracts ? "Contracts" : "Customer Files"}
+          {isEstimates
+            ? "Estimates"
+            : isContracts
+              ? "Contracts"
+              : hideTabs
+                ? (TABS.find((t) => t.key === active)?.label ?? "Customer Files")
+                : "Customer Files"}
         </h2>
         {isEstimates ? (
           estimatesAction ?? null
@@ -291,21 +297,24 @@ export function CustomerFiles({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => {
-          const selected = t.key === active;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setActive(t.key)}
-              className={actionButtonClasses(selected ? "primary" : "secondary")}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      {!hideTabs && (
+        <div className="flex flex-wrap gap-2">
+          {TABS.map((t) => {
+            const selected = t.key === active;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setActive(t.key)}
+                className={actionButtonClasses(selected ? "primary" : "secondary")}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
 
       {warning && !isVirtualTab && (
         <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
