@@ -505,6 +505,7 @@ export const ContractForm = forwardRef<
           <input
             type="checkbox"
             checked={!!row.include_notary}
+            disabled={!isDraft}
             onChange={(e) => upd("include_notary", e.target.checked)}
           />
           Include notary section
