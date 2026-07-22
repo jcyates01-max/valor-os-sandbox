@@ -501,6 +501,14 @@ export const ContractForm = forwardRef<
             </div>
           </div>
         )}
+        <label className="mt-3 flex items-center gap-2 text-[13px] text-[#111]">
+          <input
+            type="checkbox"
+            checked={!!row.include_notary}
+            onChange={(e) => upd("include_notary", e.target.checked)}
+          />
+          Include notary section
+        </label>
       </div>
 
       <div>
