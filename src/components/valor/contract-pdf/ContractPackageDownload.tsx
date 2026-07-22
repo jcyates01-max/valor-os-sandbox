@@ -103,7 +103,7 @@ async function generateContractBlob(
     includeCompletionTerms: !!c.include_completion_terms,
     completionDays: c.completion_days,
     startDate: c.start_date,
-    includeNotary: !!(c as { include_notary?: boolean | null }).include_notary,
+    includeNotary: !!c.include_notary,
   };
   const blocks = assembleContract(inputs.contractType, fill);
   const doc = (
