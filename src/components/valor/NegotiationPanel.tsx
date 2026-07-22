@@ -10,6 +10,10 @@ import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import { recomputeLines } from "@/lib/recompute";
 import { estimatePdfFilename } from "@/lib/utils";
 import { writeContractFees } from "@/lib/contractFees";
+import {
+  estimateVersionLabel,
+  parseMajor,
+} from "@/lib/estimateVersionLabel";
 import type { ContractRow, ContractType } from "@/components/valor/ContractPanel";
 
 
@@ -38,6 +42,46 @@ function fmtMoney(n: number): string {
 
 function fmtPct(n: number): string {
   return `${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
+}
+
+async function buildApplyConfirmMsg(
+  estimateId: string,
+  currentJobId: string,
+  overridePctWhole: number,
+  projected: number | null,
+): Promise<string> {
+  const base =
+    `Create a new estimate version with a ${overridePctWhole.toFixed(2)}% markup override` +
+    (projected != null ? ` (projected ${fmtMoney(projected)})` : "") +
+    ` and snapshot its figures onto this contract?`;
+
+  const { data: est, error: estErr } = await supabase
+    .from("estimates")
+    .select("status, name")
+    .eq("id", estimateId)
+    .maybeSingle();
+  if (estErr) return base;
+
+  const status = String((est?.status as string | null) ?? "").toLowerCase();
+  const estName = (est?.name as string | null) ?? null;
+  if (status !== "approved") return base;
+
+  const { data: jobs } = await supabase
+    .from("jobs")
+    .select("id")
+    .eq("estimate_id", estimateId)
+    .order("created_at", { ascending: true });
+  const jobRows = (jobs ?? []) as Array<{ id: string }>;
+
+  const currentLabel = await estimateVersionLabel(estimateId, currentJobId, estName);
+  const major = parseMajor(estName);
+  const nextIdx = jobRows.length;
+  const newLabel = `V${major}.${nextIdx}`;
+
+  return (
+    base +
+    `\n\n${currentLabel} is the customer-approved version; ${newLabel} will not have been customer-approved. The signed contract will serve as approval of the new figures.`
+  );
 }
 
 const labelCls =
