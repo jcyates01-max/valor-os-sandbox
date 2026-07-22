@@ -31,9 +31,11 @@ export type ProgressStage = {
   items: ProgressItem[];
 };
 
+export type NextUp = { text: string; itemKey: ItemKey | null };
+
 export type CustomerProgress = {
   stages: ProgressStage[];
-  nextUp: string | null;
+  nextUp: NextUp;
   completedJob: boolean;
 };
 
