@@ -438,6 +438,10 @@ function ContractDetailPage() {
               <Field label="Start date" value={fmt(row.start_date)} />
             </>
           )}
+          <Field
+            label="Include notary section"
+            value={row.include_notary ? "Yes" : "No"}
+          />
         </Group>
 
         <Group title="Notes">
