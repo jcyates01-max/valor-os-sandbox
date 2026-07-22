@@ -76,6 +76,7 @@ export type ContractRow = {
   cost_amount: number | null;
   management_hourly_rate: number | null;
   include_completion_terms: boolean | null;
+  include_notary: boolean | null;
   completion_days: number | null;
   start_date: string | null;
   notes: string | null;
@@ -250,6 +251,7 @@ export const ContractForm = forwardRef<
       cost_amount: row.cost_amount,
       management_hourly_rate: row.management_hourly_rate,
       include_completion_terms: row.include_completion_terms,
+      include_notary: row.include_notary,
       completion_days: row.completion_days,
       start_date: row.start_date,
       notes: row.notes,
@@ -499,6 +501,15 @@ export const ContractForm = forwardRef<
             </div>
           </div>
         )}
+        <label className="mt-3 flex items-center gap-2 text-[13px] text-[#111]">
+          <input
+            type="checkbox"
+            checked={!!row.include_notary}
+            disabled={!isDraft}
+            onChange={(e) => upd("include_notary", e.target.checked)}
+          />
+          Include notary section
+        </label>
       </div>
 
       <div>

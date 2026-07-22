@@ -438,6 +438,10 @@ function ContractDetailPage() {
               <Field label="Start date" value={fmt(row.start_date)} />
             </>
           )}
+          <Field
+            label="Include notary section"
+            value={row.include_notary ? "Yes" : "No"}
+          />
         </Group>
 
         <Group title="Notes">
@@ -475,6 +479,7 @@ function ContractDetailPage() {
                 profit_pct: row.profit_pct,
                 management_hourly_rate: row.management_hourly_rate,
                 include_completion_terms: row.include_completion_terms,
+                include_notary: row.include_notary,
                 completion_days: row.completion_days,
                 start_date: row.start_date,
               }}
@@ -519,6 +524,7 @@ function ContractDetailPage() {
                 profit_pct: row.profit_pct,
                 management_hourly_rate: row.management_hourly_rate,
                 include_completion_terms: row.include_completion_terms,
+                include_notary: row.include_notary,
                 completion_days: row.completion_days,
                 start_date: row.start_date,
               }}

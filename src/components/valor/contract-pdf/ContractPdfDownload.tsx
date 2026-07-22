@@ -47,6 +47,7 @@ export type ContractGenerateInputs = {
     profit_pct: number | null;
     management_hourly_rate: number | null;
     include_completion_terms: boolean | null;
+    include_notary: boolean | null;
     completion_days: number | null;
     start_date: string | null;
   };
@@ -175,6 +176,7 @@ export function ContractPdfDownload(
         includeCompletionTerms: !!c.include_completion_terms,
         completionDays: c.completion_days,
         startDate: c.start_date,
+        includeNotary: !!c.include_notary,
       };
 
       const blocks = assembleContract(props.contractType, fill);
