@@ -98,6 +98,25 @@ function fmtDate(s: string | null): string {
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
 }
 
+function itemKeyToTab(k: ItemKey | null): TabKey {
+  switch (k) {
+    case "site_photos":
+      return "site_picture";
+    case "frameplans":
+      return "frameplan";
+    case "renders":
+      return "render";
+    case "final_esign":
+      return "final_esign";
+    case "estimates":
+      return ESTIMATES_TAB;
+    case "contract":
+      return CONTRACTS_TAB;
+    default:
+      return "site_picture";
+  }
+}
+
 function CustomerOverview() {
   const { customerId } = Route.useParams();
   const [loading, setLoading] = useState(true);
