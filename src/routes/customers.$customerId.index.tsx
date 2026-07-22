@@ -112,9 +112,15 @@ function CustomerOverview() {
   const [pendingContractDelete, setPendingContractDelete] =
     useState<PendingContractDelete | null>(null);
   const customerProgress = useCustomerProgress(customerId);
+  const [selectedKey, setSelectedKey] = useState<ItemKey | null>(null);
   useEffect(() => {
     if (customerProgress) console.debug("customerProgress", customerProgress);
   }, [customerProgress]);
+  useEffect(() => {
+    if (customerProgress && selectedKey === null) {
+      setSelectedKey(customerProgress.nextUp.itemKey ?? "customer_info");
+    }
+  }, [customerProgress, selectedKey]);
 
   async function handleConfirmDelete() {
     if (!pendingDelete) return;
