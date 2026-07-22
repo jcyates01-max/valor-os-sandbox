@@ -56,6 +56,7 @@ const base: ContractFillData = {
   includeCompletionTerms: false,
   completionDays: null,
   startDate: null,
+  includeNotary: false,
 };
 
 // ----- T1: formatting helpers -------------------------------------------------
@@ -158,11 +159,18 @@ eq("T7 scope bullets come from scope_description", scopeBullets && scopeBullets.
 function roles(blocks: ContractBlock[]): string[] {
   return blocks.filter((b) => b.kind === "signature_block").map((b) => (b.kind === "signature_block" ? b.role : ""));
 }
-eq("T8 lump sum roles", roles(assembleContract("lump_sum", base)), ["OWNER", "CONTRACTOR", "NOTARY"]);
-eq("T8 cost plus roles incl Signatory + notary", roles(assembleContract("cost_plus", base)),
+eq("T8 lump sum roles (notary OFF by default)", roles(assembleContract("lump_sum", base)), ["OWNER", "CONTRACTOR"]);
+eq("T8 cost plus roles incl Signatory (notary OFF)", roles(assembleContract("cost_plus", base)),
+  ["OWNER", "SIGNATORY", "CONTRACTOR"]);
+eq("T8 CP+M same signature roles (notary OFF)", roles(assembleContract("cost_plus_management", base)),
+  ["OWNER", "SIGNATORY", "CONTRACTOR"]);
+eq("T8 no notary text when OFF", lump.includes("Sworn to and subscribed before me"), false);
+const notaryOn: ContractFillData = { ...base, includeNotary: true };
+eq("T8 lump sum notary ON", roles(assembleContract("lump_sum", notaryOn)), ["OWNER", "CONTRACTOR", "NOTARY"]);
+eq("T8 cost plus notary ON", roles(assembleContract("cost_plus", notaryOn)),
   ["OWNER", "SIGNATORY", "CONTRACTOR", "NOTARY"]);
-eq("T8 CP+M same signature roles", roles(assembleContract("cost_plus_management", base)),
-  ["OWNER", "SIGNATORY", "CONTRACTOR", "NOTARY"]);
+eq("T8 notary text verbatim when ON",
+  allText(assembleContract("lump_sum", notaryOn)).includes("Sworn to and subscribed before me this ____ day of _________, 20___"), true);
 
 // ----- T9: token discipline — every declared token is used somewhere -------------------
 const everything = [lump, cp, cpm, cpTerms, lumpTerms].join("\n");
