@@ -161,11 +161,14 @@ function StageBlock({
     >
       <div
         className={cn(
-          "mb-1.5 font-display text-[10px] font-bold uppercase tracking-wide",
+          "mb-1.5 flex items-center gap-1 font-display text-[10px] font-bold uppercase tracking-wide",
           titleColor,
         )}
       >
-        {stage.label}
+        <span className="truncate">{stage.label}</span>
+        {state === "complete" && (
+          <Check className="h-3 w-3 shrink-0" strokeWidth={3} aria-hidden />
+        )}
       </div>
       <div className="flex flex-wrap gap-1">
         {stage.items.map((item) => (
