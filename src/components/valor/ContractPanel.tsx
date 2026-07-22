@@ -76,6 +76,7 @@ export type ContractRow = {
   cost_amount: number | null;
   management_hourly_rate: number | null;
   include_completion_terms: boolean | null;
+  include_notary: boolean | null;
   completion_days: number | null;
   start_date: string | null;
   notes: string | null;
