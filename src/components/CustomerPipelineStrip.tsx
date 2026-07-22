@@ -17,7 +17,7 @@ function ItemChip({ item, stageState }: { item: ProgressItem; stageState: StageS
   const onComplete = stageState === "complete";
 
   let classes: string;
-  let icon: JSX.Element;
+  let icon: ReactElement;
 
   if (state === "complete") {
     classes = onComplete
