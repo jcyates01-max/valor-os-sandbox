@@ -116,14 +116,27 @@ export function CustomerFiles({
   estimatesAction,
   contractsSlot,
   contractsAction,
+  activeTab,
+  onActiveChange,
+  hideTabs,
+  hideHeader,
 }: {
   customerId: string;
   estimatesSlot?: ReactNode;
   estimatesAction?: ReactNode;
   contractsSlot?: ReactNode;
   contractsAction?: ReactNode;
+  activeTab?: TabKey;
+  onActiveChange?: (k: TabKey) => void;
+  hideTabs?: boolean;
+  hideHeader?: boolean;
 }) {
-  const [active, setActive] = useState<TabKey>("site_picture");
+  const [internalActive, setInternalActive] = useState<TabKey>("site_picture");
+  const active = activeTab ?? internalActive;
+  const setActive = (k: TabKey) => {
+    if (onActiveChange) onActiveChange(k);
+    else setInternalActive(k);
+  };
   const [files, setFiles] = useState<FileRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
