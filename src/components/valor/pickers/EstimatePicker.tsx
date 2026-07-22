@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { EstimateStatusBadge } from "@/components/valor/EstimateStatusBadge";
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
