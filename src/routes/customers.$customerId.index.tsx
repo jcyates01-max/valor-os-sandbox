@@ -284,11 +284,25 @@ function CustomerOverview() {
       <hr className="mb-8 border-0 border-t border-border" />
 
       {customerProgress && (
-        <CustomerPipelineStrip
-          progress={customerProgress}
-          selectedKey={selectedKey}
-          onSelect={(k) => setSelectedKey(k)}
-        />
+        <>
+          <CustomerPipelineStrip
+            progress={customerProgress}
+            selectedKey={selectedKey}
+            onSelect={(k) => setSelectedKey(k)}
+          />
+          {customerProgress.nextUp.itemKey ? (
+            <button
+              type="button"
+              onClick={() => setSelectedKey(customerProgress.nextUp.itemKey)}
+              className="mt-3 inline-flex w-full items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-left text-sm font-medium text-primary transition-colors hover:bg-primary/15"
+            >
+              <span className="truncate">{customerProgress.nextUp.text}</span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </button>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">{customerProgress.nextUp.text}</p>
+          )}
+        </>
       )}
 
       {selectedKey === "customer_info" ? (
