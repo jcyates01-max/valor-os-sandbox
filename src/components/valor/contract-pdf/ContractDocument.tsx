@@ -238,6 +238,7 @@ export function ContractDocument({
               return null;
           }
         })}
+        <View style={styles.signLine} fixed />
         <Text
           style={styles.footer}
           fixed
