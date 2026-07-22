@@ -12,35 +12,16 @@
 import { supabase } from "@/integrations/supabase/client";
 import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import { ESTIMATE_STATUS_LABEL } from "@/lib/customer-stage";
+import {
+  estimateVersionLabel,
+  parseMajor,
+} from "@/lib/estimateVersionLabel";
 
 export type EnsureEditableJobResult = {
   jobId: string;
   forked: boolean;
   banner?: string;
 };
-
-function parseMajor(name: string | null | undefined): number {
-  if (!name) return 1;
-  const m = name.match(/\sV(\d+)(?:\.\d+)?(?=\s|$)/);
-  return m ? Number(m[1]) || 1 : 1;
-}
-
-async function versionLabel(
-  estimateId: string,
-  jobId: string,
-  estimateName: string | null,
-): Promise<string> {
-  const major = parseMajor(estimateName);
-  const { data } = await supabase
-    .from("jobs")
-    .select("id, created_at")
-    .eq("estimate_id", estimateId)
-    .order("created_at", { ascending: true });
-  const rows = (data ?? []) as Array<{ id: string }>;
-  const idx = rows.findIndex((r) => r.id === jobId);
-  if (idx <= 0) return `V${major}`;
-  return `V${major}.${idx}`;
-}
 
 export async function ensureEditableJob(
   estimateId: string,
@@ -75,7 +56,7 @@ export async function ensureEditableJob(
   }
 
   const estName = (est.name as string | null) ?? null;
-  const fromLabel = await versionLabel(estimateId, jobId, estName);
+  const fromLabel = await estimateVersionLabel(estimateId, jobId, estName);
 
   const newJobId = await cloneEstimateVersion(estimateId);
 
@@ -85,16 +66,20 @@ export async function ensureEditableJob(
     .select("name")
     .eq("id", estimateId)
     .maybeSingle();
-  const toLabel = await versionLabel(
+  const toLabel = await estimateVersionLabel(
     estimateId,
     newJobId,
     (renamed?.name as string | null) ?? estName,
   );
 
   const statusLabel = ESTIMATE_STATUS_LABEL[status] ?? status;
+  let banner = `${fromLabel} was ${statusLabel} — your edits created ${toLabel}.`;
+  if (status === "approved") {
+    banner += ` ${fromLabel} remains the customer-approved version; ${toLabel} has not been customer-approved — a signed contract (or re-approval) will be needed for the new figures.`;
+  }
   return {
     jobId: newJobId,
     forked: true,
-    banner: `${fromLabel} was ${statusLabel} — your edits created ${toLabel}.`,
+    banner,
   };
 }
