@@ -85,7 +85,7 @@ function ReturnToCustomerButton() {
     const rest = m[2] ?? "";
     // Hide on customer detail (no trailing segment) and on /customers/new.
     if (m[1] === "new") return null;
-    if (rest === "" || rest === "notes") return null; // customer detail + inline notes = customer page itself
+    if (rest === "") return null; // customer detail page itself
     return m[1];
   })();
 
