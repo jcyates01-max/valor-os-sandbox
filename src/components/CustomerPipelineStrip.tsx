@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Check, Circle, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
