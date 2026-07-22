@@ -171,6 +171,18 @@ export function EstimatePicker({
     return null;
   }, [selection, groups]);
 
+  const approvedGroups = useMemo(
+    () =>
+      (groups ?? []).filter(
+        (g) => String(g.estimate.status ?? "").toLowerCase() === "approved",
+      ),
+    [groups],
+  );
+  const hasApproved = approvedGroups.length > 0;
+  const [showAll, setShowAll] = useState(false);
+  const effectiveShowAll = showAll || !hasApproved;
+  const visibleGroups = effectiveShowAll ? groups ?? [] : approvedGroups;
+
   return (
     <section className="space-y-5">
       {error && (
@@ -186,15 +198,39 @@ export function EstimatePicker({
         </p>
       ) : (
         <>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[12px] text-muted-foreground">
+              {hasApproved ? (
+                effectiveShowAll ? (
+                  <>Showing all estimates.</>
+                ) : (
+                  <>Showing approved estimates only.</>
+                )
+              ) : (
+                <>No approved estimates yet — showing all.</>
+              )}
+            </p>
+            {hasApproved && (
+              <label className="inline-flex items-center gap-2 text-[12px] text-[#111]">
+                <input
+                  type="checkbox"
+                  checked={showAll}
+                  onChange={(e) => setShowAll(e.target.checked)}
+                  className="h-3.5 w-3.5"
+                />
+                Show all estimates
+              </label>
+            )}
+          </div>
           <div className="space-y-4">
-            {groups.map((g) => (
+            {visibleGroups.map((g) => (
               <div key={g.estimate.id} className="rounded-md border border-border bg-card overflow-hidden">
                 <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-4 py-2.5">
                   <span className="flex-1 truncate text-[13px] font-semibold text-[#111]">
                     {g.estimate.name ?? "Untitled estimate"}
                   </span>
                   <span className="text-[11px] text-muted-foreground">{g.estimate.job_type ?? "—"}</span>
-                  <span className="text-[11px] text-muted-foreground">{g.estimate.status ?? "—"}</span>
+                  <EstimateStatusBadge status={g.estimate.status} />
                 </div>
                 {g.versions.length === 0 ? (
                   <p className="px-4 py-3 text-[12px] text-muted-foreground">No versions yet.</p>
