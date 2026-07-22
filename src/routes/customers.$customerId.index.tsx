@@ -130,16 +130,59 @@ function CustomerOverview() {
   const [deleting, setDeleting] = useState(false);
   const [pendingContractDelete, setPendingContractDelete] =
     useState<PendingContractDelete | null>(null);
-  const customerProgress = useCustomerProgress(customerId);
+  const [progressNonce, setProgressNonce] = useState(0);
+  const customerProgress = useCustomerProgress(customerId, progressNonce);
   const [selectedKey, setSelectedKey] = useState<ItemKey | null>(null);
-  useEffect(() => {
-    if (customerProgress) console.debug("customerProgress", customerProgress);
-  }, [customerProgress]);
+  const [nudgeOpen, setNudgeOpen] = useState(false);
+  const [nudgeChoice, setNudgeChoice] = useState<string | null>(null);
+  const [nudgeBusy, setNudgeBusy] = useState(false);
   useEffect(() => {
     if (customerProgress && selectedKey === null) {
       setSelectedKey(customerProgress.nextUp.itemKey ?? "customer_info");
     }
   }, [customerProgress, selectedKey]);
+
+  const nonApprovedContracts = useMemo(
+    () =>
+      [...contracts]
+        .filter((c) => (c.status ?? "draft") !== "approved")
+        .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")),
+    [contracts],
+  );
+
+  function handleFileUploaded(fileType: string) {
+    if (fileType !== "final_esign") return;
+    if (nonApprovedContracts.length === 0) return;
+    setNudgeChoice(nonApprovedContracts[0].id);
+    setNudgeOpen(true);
+  }
+
+  async function refreshContracts() {
+    const { data, error: err } = await supabase
+      .from("contracts")
+      .select("id, contract_type, status, created_at, estimate_id, estimates(name)")
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false });
+    if (!err && data) setContracts(data as unknown as ContractSummary[]);
+  }
+
+  async function handleMarkApproved() {
+    if (!nudgeChoice) return;
+    setNudgeBusy(true);
+    const { error: err } = await supabase
+      .from("contracts")
+      .update({ status: "approved", status_changed_at: new Date().toISOString() })
+      .eq("id", nudgeChoice);
+    setNudgeBusy(false);
+    if (err) {
+      setError(err.message);
+      return;
+    }
+    setNudgeOpen(false);
+    setNudgeChoice(null);
+    await refreshContracts();
+    setProgressNonce((n) => n + 1);
+  }
 
   async function handleConfirmDelete() {
     if (!pendingDelete) return;
