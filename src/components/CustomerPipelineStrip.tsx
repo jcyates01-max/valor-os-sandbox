@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { Check, Circle, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
@@ -7,6 +7,7 @@ import type {
   ItemState,
   ProgressItem,
   ProgressStage,
+  StageKey,
   StageState,
 } from "@/lib/customerProgress";
 
@@ -22,6 +23,21 @@ const CLICKABLE_ITEMS: ReadonlySet<ItemKey> = new Set([
   "contract",
   "final_esign",
 ]);
+
+const SHORT_STAGE_LABEL: Record<StageKey, string> = {
+  new_lead: "Lead",
+  design_process: "Design",
+  signed_job: "Signed",
+  active_project: "Project",
+};
+
+function stageForItem(stages: ProgressStage[], key: ItemKey | null): StageKey | null {
+  if (!key) return null;
+  for (const s of stages) {
+    if (s.items.some((i) => i.key === key)) return s.key;
+  }
+  return null;
+}
 
 function ItemChip({
   item,
@@ -166,21 +182,120 @@ function StageBlock({
   );
 }
 
+function MobileStepper({
+  stages,
+  forceComplete,
+  selectedKey,
+  onSelect,
+  expandedStage,
+  onExpandStage,
+}: {
+  stages: ProgressStage[];
+  forceComplete: boolean;
+  selectedKey: ItemKey | null;
+  onSelect?: (key: ItemKey) => void;
+  expandedStage: StageKey | null;
+  onExpandStage: (k: StageKey) => void;
+}) {
+  const activeStage = stages.find((s) => s.key === expandedStage) ?? null;
+  const activeState: StageState = activeStage
+    ? forceComplete
+      ? "complete"
+      : activeStage.state
+    : "future";
+
+  return (
+    <div className="md:hidden">
+      <div className="flex w-full items-stretch gap-1">
+        {stages.map((s) => {
+          const state: StageState = forceComplete ? "complete" : s.state;
+          const isExpanded = expandedStage === s.key;
+          const bg =
+            state === "complete"
+              ? "bg-emerald-600 text-white border-emerald-700"
+              : state === "current"
+                ? "bg-primary/10 text-foreground border-primary"
+                : "bg-muted text-muted-foreground border-border";
+          return (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => onExpandStage(s.key)}
+              className={cn(
+                "min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide truncate",
+                bg,
+                isExpanded && "ring-2 ring-offset-1 ring-offset-background ring-primary",
+              )}
+            >
+              {SHORT_STAGE_LABEL[s.key]}
+            </button>
+          );
+        })}
+      </div>
+      {activeStage && (
+        <div
+          className={cn(
+            "mt-2 rounded-md border p-2",
+            activeState === "complete"
+              ? "bg-emerald-600 text-white border-emerald-700"
+              : activeState === "current"
+                ? "bg-primary/5 border-primary/40"
+                : "bg-muted/40 border-border",
+          )}
+        >
+          <div className="flex flex-col gap-1.5">
+            {activeStage.items.map((item) => (
+              <ItemChip
+                key={item.key}
+                item={item}
+                stageState={activeState}
+                selected={selectedKey === item.key}
+                onSelect={onSelect}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function CustomerPipelineStrip({
   progress,
   selectedKey,
   onSelect,
+  expandedStage,
+  onExpandStage,
 }: {
   progress: CustomerProgress;
   selectedKey?: ItemKey | null;
   onSelect?: (key: ItemKey) => void;
+  expandedStage?: StageKey | null;
+  onExpandStage?: (k: StageKey) => void;
 }) {
   const { stages, completedJob } = progress;
 
+  // Fallback local state for mobile expansion if parent didn't provide.
+  const derived = stageForItem(stages, selectedKey ?? null) ?? stages[0]?.key ?? null;
+  const [localExpanded, setLocalExpanded] = useState<StageKey | null>(derived);
+  useEffect(() => {
+    if (expandedStage === undefined) {
+      const s = stageForItem(stages, selectedKey ?? null);
+      if (s) setLocalExpanded(s);
+    }
+  }, [selectedKey, stages, expandedStage]);
+
+  const currentExpanded = expandedStage !== undefined ? expandedStage : localExpanded;
+  const handleExpand = (k: StageKey) => {
+    if (onExpandStage) onExpandStage(k);
+    else setLocalExpanded(k);
+  };
+
   return (
     <section className="mt-6">
-      <div className="overflow-x-auto md:overflow-visible">
-        <div className="flex items-stretch gap-0.5 min-w-[720px] md:min-w-0">
+      {/* Desktop / md+ chevrons */}
+      <div className="hidden md:block">
+        <div className="flex items-stretch gap-0.5">
           {stages.map((stage, idx) => (
             <StageBlock
               key={stage.key}
@@ -201,6 +316,24 @@ export function CustomerPipelineStrip({
           )}
         </div>
       </div>
+
+      {/* Mobile stepper */}
+      <MobileStepper
+        stages={stages}
+        forceComplete={completedJob}
+        selectedKey={selectedKey ?? null}
+        onSelect={onSelect}
+        expandedStage={currentExpanded}
+        onExpandStage={handleExpand}
+      />
+      {completedJob && (
+        <div className="mt-2 md:hidden">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">
+            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            Complete
+          </span>
+        </div>
+      )}
     </section>
   );
 }
