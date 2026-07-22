@@ -10,6 +10,10 @@ import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import { recomputeLines } from "@/lib/recompute";
 import { estimatePdfFilename } from "@/lib/utils";
 import { writeContractFees } from "@/lib/contractFees";
+import {
+  estimateVersionLabel,
+  parseMajor,
+} from "@/lib/estimateVersionLabel";
 import type { ContractRow, ContractType } from "@/components/valor/ContractPanel";
 
 
