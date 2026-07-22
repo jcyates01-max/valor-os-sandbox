@@ -475,6 +475,7 @@ function ContractDetailPage() {
                 profit_pct: row.profit_pct,
                 management_hourly_rate: row.management_hourly_rate,
                 include_completion_terms: row.include_completion_terms,
+                include_notary: row.include_notary,
                 completion_days: row.completion_days,
                 start_date: row.start_date,
               }}
