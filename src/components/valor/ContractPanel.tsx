@@ -251,6 +251,7 @@ export const ContractForm = forwardRef<
       cost_amount: row.cost_amount,
       management_hourly_rate: row.management_hourly_rate,
       include_completion_terms: row.include_completion_terms,
+      include_notary: row.include_notary,
       completion_days: row.completion_days,
       start_date: row.start_date,
       notes: row.notes,
