@@ -8,6 +8,7 @@ import { EstimateStatusBadge } from "@/components/valor/EstimateStatusBadge";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
 import { CustomerFiles } from "@/components/valor/CustomerFiles";
+import { CustomerPipelineStrip } from "@/components/CustomerPipelineStrip";
 import { useCustomerProgress } from "@/lib/customerProgress";
 import { DuplicateEstimateButton } from "@/components/valor/DuplicateEstimateButton";
 import { CONTRACT_TYPE_LABEL, type ContractType } from "@/components/valor/ContractPanel";
