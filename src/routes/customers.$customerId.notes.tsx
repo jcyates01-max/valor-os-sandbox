@@ -56,6 +56,8 @@ function NotesPage() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [notes, setNotes] = useState<Interaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const progress = useCustomerProgress(customerId);
+
 
   const [body, setBody] = useState("");
   const [kind, setKind] = useState<string>("");
