@@ -226,6 +226,7 @@ export function CustomerFiles({
       await uploadCustomerFile({ customerId, fileType: active as CustomerFileType, file });
       setWarning(null);
       await refresh();
+      onUploaded?.(active as CustomerFileType);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
