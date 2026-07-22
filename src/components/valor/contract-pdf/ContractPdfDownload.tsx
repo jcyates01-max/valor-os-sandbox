@@ -55,6 +55,10 @@ export type ContractGenerateInputs = {
 
 type MissingItem = string;
 
+export function validateContractInputs(inputs: ContractGenerateInputs): MissingItem[] {
+  return validate(inputs);
+}
+
 function validate(inputs: ContractGenerateInputs): MissingItem[] {
   const c = inputs.contract;
   const miss: MissingItem[] = [];
