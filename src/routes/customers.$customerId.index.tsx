@@ -383,6 +383,7 @@ function CustomerOverview() {
           customerId={customerId}
           activeTab={itemKeyToTab(selectedKey)}
           hideTabs
+          onUploaded={handleFileUploaded}
           estimatesAction={
             <ActionLink
               to="/estimates/create/setup"
