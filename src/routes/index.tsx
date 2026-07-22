@@ -27,15 +27,16 @@ type Customer = {
   full_name: string | null;
   email: string | null;
   phone: string | null;
+  address_line1: string | null;
+  city: string | null;
   created_at: string | null;
   archived_at: string | null;
-  estimates: { status: string | null }[] | null;
 };
 
 function CustomerList() {
   const [rows, setRows] = useState<Customer[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<string>("All");
+  const [filter, setFilter] = useState<CustomerBucket | "All">("All");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,7 +44,9 @@ function CustomerList() {
     (async () => {
       const { data, error } = await supabase
         .from("customers")
-        .select("id, full_name, email, phone, created_at, archived_at, estimates(status)")
+        .select(
+          "id, full_name, email, phone, address_line1, city, created_at, archived_at",
+        )
         .order("created_at", { ascending: false });
       if (cancelled) return;
       if (error) setError(error.message);
@@ -54,29 +57,39 @@ function CustomerList() {
     };
   }, []);
 
-  const FILTERS = [
+  const FILTERS: Array<CustomerBucket | "All"> = [
     "All",
     "New Lead",
-    "Site Visited",
     "Design Process",
     "Signed Job",
-    "Active Job",
+    "Active Project",
     "Completed",
     "Archive",
-  ] as const;
+  ];
+
+  const progressInputs = useMemo(
+    () =>
+      (rows ?? []).map((c) => ({
+        id: c.id,
+        full_name: c.full_name,
+        email: c.email,
+        phone: c.phone,
+        address_line1: c.address_line1,
+        city: c.city,
+      })),
+    [rows],
+  );
+  const progressMap = useCustomersProgress(progressInputs);
+
+  const bucketFor = (c: Customer): CustomerBucket =>
+    bucketFromProgress(progressMap.get(c.id) ?? null, c.archived_at != null);
 
   const visibleRows = (rows ?? []).filter((c) => {
-    const archived = c.archived_at != null;
-    if (filter === "Archive") return archived;
-    if (archived) return false;
-    if (filter === "All") return true;
-    if (filter === "Completed") {
-      return (c.estimates ?? []).some(
-        (e) => String(e.status ?? "").toLowerCase() === "completed",
-      );
-    }
-    return deriveCustomerPipelineStage(c.estimates) === filter;
+    const bucket = bucketFor(c);
+    if (filter === "All") return bucket !== "Archive";
+    return bucket === filter;
   });
+
 
   async function toggleArchive(c: Customer) {
     const archiving = c.archived_at == null;
