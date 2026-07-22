@@ -4,6 +4,7 @@ import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer-stage";
+import { EstimateStatusBadge } from "@/components/valor/EstimateStatusBadge";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
 import { CustomerFiles } from "@/components/valor/CustomerFiles";
@@ -361,6 +362,7 @@ function CustomerOverview() {
                             {e.name ?? "Untitled estimate"}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <EstimateStatusBadge status={e.status} size="sm" />
                             <span>{jobTypeLabel}</span>
                             <span>•</span>
                             <span>{estimateStatusLabel(e.status)}</span>
