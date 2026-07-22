@@ -14,7 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { deriveCustomerPipelineStage } from "@/lib/customer-stage";
+import { useCustomerProgress } from "@/lib/customerProgress";
+import { bucketFromProgress } from "@/lib/customerBucket";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionButton, ActionLink } from "@/components/valor/ActionButton";
 
@@ -55,6 +56,8 @@ function NotesPage() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [notes, setNotes] = useState<Interaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const progress = useCustomerProgress(customerId);
+
 
   const [body, setBody] = useState("");
   const [kind, setKind] = useState<string>("");
@@ -141,7 +144,7 @@ function NotesPage() {
         style={{ color: "#111111", fontWeight: 700 }}
       >
         <span>Notes & Activity — {customer?.full_name ?? "Customer"}</span>
-        <StagePill label={deriveCustomerPipelineStage(customer?.estimates ?? null)} />
+        <StagePill label={bucketFromProgress(progress, false)} />
       </h2>
       <hr className="mb-6 border-0 border-t border-border" />
 

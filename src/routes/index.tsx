@@ -1,11 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { deriveCustomerPipelineStage } from "@/lib/customer-stage";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
+import {
+  bucketFromProgress,
+  useCustomersProgress,
+  type CustomerBucket,
+} from "@/lib/customerBucket";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -23,15 +27,16 @@ type Customer = {
   full_name: string | null;
   email: string | null;
   phone: string | null;
+  address_line1: string | null;
+  city: string | null;
   created_at: string | null;
   archived_at: string | null;
-  estimates: { status: string | null }[] | null;
 };
 
 function CustomerList() {
   const [rows, setRows] = useState<Customer[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<string>("All");
+  const [filter, setFilter] = useState<CustomerBucket | "All">("All");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,7 +44,9 @@ function CustomerList() {
     (async () => {
       const { data, error } = await supabase
         .from("customers")
-        .select("id, full_name, email, phone, created_at, archived_at, estimates(status)")
+        .select(
+          "id, full_name, email, phone, address_line1, city, created_at, archived_at",
+        )
         .order("created_at", { ascending: false });
       if (cancelled) return;
       if (error) setError(error.message);
@@ -50,29 +57,39 @@ function CustomerList() {
     };
   }, []);
 
-  const FILTERS = [
+  const FILTERS: Array<CustomerBucket | "All"> = [
     "All",
     "New Lead",
-    "Site Visited",
     "Design Process",
     "Signed Job",
-    "Active Job",
+    "Active Project",
     "Completed",
     "Archive",
-  ] as const;
+  ];
+
+  const progressInputs = useMemo(
+    () =>
+      (rows ?? []).map((c) => ({
+        id: c.id,
+        full_name: c.full_name,
+        email: c.email,
+        phone: c.phone,
+        address_line1: c.address_line1,
+        city: c.city,
+      })),
+    [rows],
+  );
+  const progressMap = useCustomersProgress(progressInputs);
+
+  const bucketFor = (c: Customer): CustomerBucket =>
+    bucketFromProgress(progressMap.get(c.id) ?? null, c.archived_at != null);
 
   const visibleRows = (rows ?? []).filter((c) => {
-    const archived = c.archived_at != null;
-    if (filter === "Archive") return archived;
-    if (archived) return false;
-    if (filter === "All") return true;
-    if (filter === "Completed") {
-      return (c.estimates ?? []).some(
-        (e) => String(e.status ?? "").toLowerCase() === "completed",
-      );
-    }
-    return deriveCustomerPipelineStage(c.estimates) === filter;
+    const bucket = bucketFor(c);
+    if (filter === "All") return bucket !== "Archive";
+    return bucket === filter;
   });
+
 
   async function toggleArchive(c: Customer) {
     const archiving = c.archived_at == null;
@@ -98,9 +115,26 @@ function CustomerList() {
 
 
 
+  const pipelineCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      "New Lead": 0,
+      "Design Process": 0,
+      "Signed Job": 0,
+      "Active Project": 0,
+      Completed: 0,
+    };
+    for (const c of rows ?? []) {
+      const b = bucketFor(c);
+      if (b === "Archive") continue;
+      counts[b] = (counts[b] ?? 0) + 1;
+    }
+    return counts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, progressMap]);
+
   return (
     <main className="mx-auto max-w-5xl px-6 py-8">
-      <PipelinePreview />
+      <PipelinePreview counts={pipelineCounts} />
 
 
 
@@ -110,6 +144,7 @@ function CustomerList() {
           New Customer
         </ActionLink>
       </div>
+
 
       {error && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
@@ -194,7 +229,7 @@ function CustomerList() {
                     <td className="px-3 py-2">{c.email ?? "—"}</td>
                     <td className="px-3 py-2">{c.phone ?? "—"}</td>
                     <td className="px-3 py-2">
-                      <StagePill label={deriveCustomerPipelineStage(c.estimates)} />
+                      <StagePill label={bucketFor(c)} />
                     </td>
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                       <button
@@ -224,15 +259,15 @@ function CustomerList() {
   );
 }
 
-function PipelinePreview() {
+function PipelinePreview({ counts }: { counts: Record<string, number> }) {
   const stages: { name: string; count: number }[] = [
-    { name: "New Lead", count: 8 },
-    { name: "Site Visited", count: 5 },
-    { name: "Design Process", count: 11 },
-    { name: "Signed Job", count: 3 },
-    { name: "Active Job", count: 6 },
+    { name: "New Lead", count: counts["New Lead"] ?? 0 },
+    { name: "Design Process", count: counts["Design Process"] ?? 0 },
+    { name: "Signed Job", count: counts["Signed Job"] ?? 0 },
+    { name: "Active Project", count: counts["Active Project"] ?? 0 },
   ];
-  const max = Math.max(...stages.map((s) => s.count));
+  const max = Math.max(1, ...stages.map((s) => s.count));
+
 
   return (
     <section
