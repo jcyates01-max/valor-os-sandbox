@@ -268,7 +268,7 @@ function CustomerOverview() {
   ) as string[];
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-8">
+    <main className="mx-auto max-w-4xl px-6 py-8">
       <div className="mb-4">
         <ActionLink to="/" variant="secondary">
           <ArrowLeft className="h-4 w-4" strokeWidth={3} />
