@@ -119,6 +119,14 @@ const styles = StyleSheet.create({
     fontSize: 8,
     color: "#666",
   },
+  signLine: {
+    position: "absolute",
+    bottom: 36,
+    right: 54,
+    width: 170,
+    borderTopWidth: 0.75,
+    borderTopColor: "#111",
+  },
 });
 
 function DrawTable({
@@ -230,6 +238,7 @@ export function ContractDocument({
               return null;
           }
         })}
+        <View style={styles.signLine} fixed />
         <Text
           style={styles.footer}
           fixed
