@@ -3,13 +3,18 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer-stage";
+import { estimateStatusLabel } from "@/lib/customer-stage";
 import { EstimateStatusBadge } from "@/components/valor/EstimateStatusBadge";
-import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
-import { CustomerFiles } from "@/components/valor/CustomerFiles";
+import {
+  CustomerFiles,
+  ESTIMATES_TAB,
+  CONTRACTS_TAB,
+  type TabKey,
+} from "@/components/valor/CustomerFiles";
 import { CustomerPipelineStrip } from "@/components/CustomerPipelineStrip";
 import { useCustomerProgress } from "@/lib/customerProgress";
+import type { ItemKey } from "@/lib/customerProgress";
 import { DuplicateEstimateButton } from "@/components/valor/DuplicateEstimateButton";
 import { CONTRACT_TYPE_LABEL, type ContractType } from "@/components/valor/ContractPanel";
 import { JOB_TYPES, JOB_TYPE_LABEL } from "@/lib/job-type";
