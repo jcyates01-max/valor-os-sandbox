@@ -16,6 +16,7 @@ import {
 } from "@/components/valor/ContractPanel";
 import { DrawSchedule, FeeLines } from "@/components/valor/ContractExtras";
 import { ContractPdfDownloadLoader } from "@/components/valor/contract-pdf/ContractPdfDownloadLoader";
+import { ContractPackageDownloadLoader } from "@/components/valor/contract-pdf/ContractPackageDownloadLoader";
 import {
   GeneratedContractPdfs,
   type GeneratedPdfRow,
