@@ -225,12 +225,15 @@ function MobileStepper({
               type="button"
               onClick={() => onExpandStage(s.key)}
               className={cn(
-                "min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide truncate",
+                "min-w-0 flex-1 rounded-md border px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide truncate flex items-center justify-center gap-1",
                 bg,
                 isExpanded && "ring-2 ring-offset-1 ring-offset-background ring-primary",
               )}
             >
-              {SHORT_STAGE_LABEL[s.key]}
+              <span className="truncate">{SHORT_STAGE_LABEL[s.key]}</span>
+              {state === "complete" && (
+                <Check className="h-3 w-3 shrink-0" strokeWidth={3} aria-hidden />
+              )}
             </button>
           );
         })}
