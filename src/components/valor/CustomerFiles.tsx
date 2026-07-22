@@ -120,6 +120,7 @@ export function CustomerFiles({
   onActiveChange,
   hideTabs,
   hideHeader,
+  onUploaded,
 }: {
   customerId: string;
   estimatesSlot?: ReactNode;
@@ -130,6 +131,7 @@ export function CustomerFiles({
   onActiveChange?: (k: TabKey) => void;
   hideTabs?: boolean;
   hideHeader?: boolean;
+  onUploaded?: (fileType: CustomerFileType) => void;
 }) {
   const [internalActive, setInternalActive] = useState<TabKey>("site_picture");
   const active = activeTab ?? internalActive;
