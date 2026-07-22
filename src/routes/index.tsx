@@ -115,9 +115,26 @@ function CustomerList() {
 
 
 
+  const pipelineCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      "New Lead": 0,
+      "Design Process": 0,
+      "Signed Job": 0,
+      "Active Project": 0,
+      Completed: 0,
+    };
+    for (const c of rows ?? []) {
+      const b = bucketFor(c);
+      if (b === "Archive") continue;
+      counts[b] = (counts[b] ?? 0) + 1;
+    }
+    return counts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, progressMap]);
+
   return (
     <main className="mx-auto max-w-5xl px-6 py-8">
-      <PipelinePreview />
+      <PipelinePreview counts={pipelineCounts} />
 
 
 
@@ -127,6 +144,7 @@ function CustomerList() {
           New Customer
         </ActionLink>
       </div>
+
 
       {error && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
