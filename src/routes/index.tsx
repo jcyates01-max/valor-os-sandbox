@@ -211,7 +211,7 @@ function CustomerList() {
                     <td className="px-3 py-2">{c.email ?? "—"}</td>
                     <td className="px-3 py-2">{c.phone ?? "—"}</td>
                     <td className="px-3 py-2">
-                      <StagePill label={deriveCustomerPipelineStage(c.estimates)} />
+                      <StagePill label={bucketFor(c)} />
                     </td>
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                       <button
