@@ -14,7 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { deriveCustomerPipelineStage } from "@/lib/customer-stage";
+import { useCustomerProgress } from "@/lib/customerProgress";
+import { bucketFromProgress } from "@/lib/customerBucket";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionButton, ActionLink } from "@/components/valor/ActionButton";
 
