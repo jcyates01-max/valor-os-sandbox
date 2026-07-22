@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import {
+  ESTIMATE_STATUSES,
   ESTIMATE_STATUS_CONFIRM,
-  ESTIMATE_STATUS_TERMINAL,
+  ESTIMATE_STATUS_ORDER,
   nextEstimateStatus,
   updateEstimateStatus,
   type EstimateStatus,
@@ -19,6 +20,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
+function rank(s: EstimateStatus): number {
+  const i = ESTIMATE_STATUS_ORDER.indexOf(s);
+  return i < 0 ? ESTIMATE_STATUS_ORDER.length + 1 : i;
+}
+
+function isBackward(current: EstimateStatus, target: EstimateStatus): boolean {
+  // Moving to a strictly earlier stage in the forward pipeline.
+  const ci = ESTIMATE_STATUS_ORDER.indexOf(current);
+  const ti = ESTIMATE_STATUS_ORDER.indexOf(target);
+  if (ti >= 0 && ci >= 0 && ti < ci) return true;
+  // From a terminal (archived/lost) back into the pipeline counts as backward.
+  if (ci < 0 && ti >= 0) return true;
+  return false;
+}
 
 export function EstimateStatusControl({
   estimateId,
@@ -63,10 +79,53 @@ export function EstimateStatusControl({
 
   function request(target: EstimateStatus) {
     setMoreOpen(false);
-    if (ESTIMATE_STATUS_CONFIRM.has(target)) {
+    if (target === current) return;
+    const backward = isBackward(current, target);
+    if (backward || ESTIMATE_STATUS_CONFIRM.has(target)) {
       setPending(target);
     } else {
       void apply(target);
+    }
+  }
+
+  const otherStatuses = ESTIMATE_STATUSES.filter(
+    (s) => s !== current && s !== next,
+  ).sort((a, b) => rank(a) - rank(b));
+
+  const backward = pending ? isBackward(current, pending) : false;
+  const revertToDraft =
+    pending === "draft" && current !== "draft";
+
+  const dialogTitle = pending
+    ? `Mark estimate as ${estimateStatusLabel(pending)}?`
+    : "";
+
+  let dialogBody: React.ReactNode = null;
+  if (pending) {
+    if (revertToDraft) {
+      dialogBody = (
+        <>
+          This estimate was {estimateStatusLabel(current)}. As a draft, future
+          edits will modify the current version <strong>in place</strong> — the{" "}
+          {estimateStatusLabel(current)} state is not automatically preserved.
+          To keep a frozen copy first, cancel and use New Version.
+        </>
+      );
+    } else if (backward) {
+      dialogBody = (
+        <>
+          Move this estimate back to {estimateStatusLabel(pending)}? Copy-on-write
+          still protects the current version — further edits will fork a new
+          minor version.
+        </>
+      );
+    } else {
+      dialogBody = (
+        <>
+          Further edits to this estimate will create a new minor version instead
+          of overwriting the current one.
+        </>
+      );
     }
   }
 
@@ -82,7 +141,7 @@ export function EstimateStatusControl({
           {busy ? "Updating…" : `Mark ${estimateStatusLabel(next)}`}
         </button>
       )}
-      {ESTIMATE_STATUS_TERMINAL.length > 0 && (
+      {otherStatuses.length > 0 && (
         <div className="relative" ref={moreRef}>
           <button
             type="button"
@@ -95,7 +154,7 @@ export function EstimateStatusControl({
           </button>
           {moreOpen && (
             <div className="absolute right-0 z-20 mt-1 min-w-[10rem] rounded-md border border-border bg-white shadow-md">
-              {ESTIMATE_STATUS_TERMINAL.filter((s) => s !== current).map((s) => (
+              {otherStatuses.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -114,13 +173,8 @@ export function EstimateStatusControl({
       <AlertDialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Mark estimate as {pending ? estimateStatusLabel(pending) : ""}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Further edits to this estimate will create a new minor version instead
-              of overwriting the current one.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{dialogTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{dialogBody}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
