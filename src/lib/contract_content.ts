@@ -31,6 +31,10 @@
 //      all — renders verbatim (owner: "leave it, not worth removing").
 //   7. Inline bold/italic emphasis is not preserved (text is identical; heading
 //      weight is applied by the layout). ALL-CAPS passages are kept as written.
+//   8. Notary blocks are OPTIONAL per contract (owner decision, Build #4
+//      close-out): default OFF — Josh rarely notarizes; kept for larger
+//      projects via the includeNotary flag. The source docs always included
+//      them; when ON, the block renders verbatim as before.
 // =============================================================================
 
 export type ContractType = "lump_sum" | "cost_plus" | "cost_plus_management";
@@ -89,6 +93,7 @@ export interface ContractFillData {
   includeCompletionTerms: boolean;
   completionDays?: number | null;
   startDate?: string | null;                // ISO
+  includeNotary: boolean;                   // deviation 8: default OFF; renders the NOTARY block when true
 }
 
 // ----- Formatting helpers ---------------------------------------------------------
@@ -693,6 +698,9 @@ export function assembleContract(type: ContractType, d: ContractFillData): Contr
   }
 
   for (const block of t.signatures) {
+    if (block.kind === "signature_block" && block.role === "NOTARY" && !d.includeNotary) {
+      continue; // deviation 8: notary renders only when the contract opts in
+    }
     if (block.kind === "paragraph") {
       blocks.push({ kind: "paragraph", text: fillTokens(block.text, map) });
     } else {
