@@ -120,6 +120,7 @@ export function CustomerFiles({
   onActiveChange,
   hideTabs,
   hideHeader,
+  onUploaded,
 }: {
   customerId: string;
   estimatesSlot?: ReactNode;
@@ -130,6 +131,7 @@ export function CustomerFiles({
   onActiveChange?: (k: TabKey) => void;
   hideTabs?: boolean;
   hideHeader?: boolean;
+  onUploaded?: (fileType: CustomerFileType) => void;
 }) {
   const [internalActive, setInternalActive] = useState<TabKey>("site_picture");
   const active = activeTab ?? internalActive;
@@ -224,6 +226,7 @@ export function CustomerFiles({
       await uploadCustomerFile({ customerId, fileType: active as CustomerFileType, file });
       setWarning(null);
       await refresh();
+      onUploaded?.(active as CustomerFileType);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

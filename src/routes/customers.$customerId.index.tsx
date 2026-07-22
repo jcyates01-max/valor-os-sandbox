@@ -130,16 +130,59 @@ function CustomerOverview() {
   const [deleting, setDeleting] = useState(false);
   const [pendingContractDelete, setPendingContractDelete] =
     useState<PendingContractDelete | null>(null);
-  const customerProgress = useCustomerProgress(customerId);
+  const [progressNonce, setProgressNonce] = useState(0);
+  const customerProgress = useCustomerProgress(customerId, progressNonce);
   const [selectedKey, setSelectedKey] = useState<ItemKey | null>(null);
-  useEffect(() => {
-    if (customerProgress) console.debug("customerProgress", customerProgress);
-  }, [customerProgress]);
+  const [nudgeOpen, setNudgeOpen] = useState(false);
+  const [nudgeChoice, setNudgeChoice] = useState<string | null>(null);
+  const [nudgeBusy, setNudgeBusy] = useState(false);
   useEffect(() => {
     if (customerProgress && selectedKey === null) {
       setSelectedKey(customerProgress.nextUp.itemKey ?? "customer_info");
     }
   }, [customerProgress, selectedKey]);
+
+  const nonApprovedContracts = useMemo(
+    () =>
+      [...contracts]
+        .filter((c) => (c.status ?? "draft") !== "approved")
+        .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")),
+    [contracts],
+  );
+
+  function handleFileUploaded(fileType: string) {
+    if (fileType !== "final_esign") return;
+    if (nonApprovedContracts.length === 0) return;
+    setNudgeChoice(nonApprovedContracts[0].id);
+    setNudgeOpen(true);
+  }
+
+  async function refreshContracts() {
+    const { data, error: err } = await supabase
+      .from("contracts")
+      .select("id, contract_type, status, created_at, estimate_id, estimates(name)")
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false });
+    if (!err && data) setContracts(data as unknown as ContractSummary[]);
+  }
+
+  async function handleMarkApproved() {
+    if (!nudgeChoice) return;
+    setNudgeBusy(true);
+    const { error: err } = await supabase
+      .from("contracts")
+      .update({ status: "approved", status_changed_at: new Date().toISOString() })
+      .eq("id", nudgeChoice);
+    setNudgeBusy(false);
+    if (err) {
+      setError(err.message);
+      return;
+    }
+    setNudgeOpen(false);
+    setNudgeChoice(null);
+    await refreshContracts();
+    setProgressNonce((n) => n + 1);
+  }
 
   async function handleConfirmDelete() {
     if (!pendingDelete) return;
@@ -340,6 +383,7 @@ function CustomerOverview() {
           customerId={customerId}
           activeTab={itemKeyToTab(selectedKey)}
           hideTabs
+          onUploaded={handleFileUploaded}
           estimatesAction={
             <ActionLink
               to="/estimates/create/setup"
@@ -580,6 +624,64 @@ function CustomerOverview() {
           setContracts((prev) => prev.filter((c) => c.id !== id));
         }}
       />
+
+      <AlertDialog
+        open={nudgeOpen}
+        onOpenChange={(open) => {
+          if (!open && !nudgeBusy) {
+            setNudgeOpen(false);
+            setNudgeChoice(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Signed copy uploaded — mark the contract as Approved?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {nonApprovedContracts.length > 1
+                ? "Choose which contract to approve."
+                : "This will flip the contract's status to Approved."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {nonApprovedContracts.length > 1 && (
+            <div className="max-h-64 space-y-1 overflow-y-auto rounded-md border border-border p-1">
+              {nonApprovedContracts.map((c) => {
+                const selected = nudgeChoice === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setNudgeChoice(c.id)}
+                    className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors ${
+                      selected ? "bg-primary/10 ring-1 ring-primary" : "hover:bg-muted/60"
+                    }`}
+                  >
+                    <span className="truncate font-medium text-foreground">
+                      {c.estimates?.name ?? "Contract"}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {CONTRACT_TYPE_LABEL[c.contract_type] ?? c.contract_type} · {fmtDate(c.created_at)} · {c.status ?? "draft"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={nudgeBusy}>Not now</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={nudgeBusy || !nudgeChoice}
+              onClick={(ev) => {
+                ev.preventDefault();
+                void handleMarkApproved();
+              }}
+            >
+              {nudgeBusy ? "Updating…" : "Mark Approved"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </main>
   );
 
