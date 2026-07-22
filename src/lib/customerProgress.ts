@@ -248,7 +248,10 @@ function bestContractStatus(statuses: Array<string | null>): string | null {
   return best;
 }
 
-export function useCustomerProgress(customerId: string | null | undefined): CustomerProgress | null {
+export function useCustomerProgress(
+  customerId: string | null | undefined,
+  refreshNonce: number = 0,
+): CustomerProgress | null {
   const [progress, setProgress] = useState<CustomerProgress | null>(null);
 
   useEffect(() => {
@@ -300,7 +303,7 @@ export function useCustomerProgress(customerId: string | null | undefined): Cust
     return () => {
       cancelled = true;
     };
-  }, [customerId]);
+  }, [customerId, refreshNonce]);
 
   return progress;
 }
