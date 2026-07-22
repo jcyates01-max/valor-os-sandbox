@@ -8,6 +8,7 @@ import { EstimateStatusBadge } from "@/components/valor/EstimateStatusBadge";
 import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
 import { CustomerFiles } from "@/components/valor/CustomerFiles";
+import { useCustomerProgress } from "@/lib/customerProgress";
 import { DuplicateEstimateButton } from "@/components/valor/DuplicateEstimateButton";
 import { CONTRACT_TYPE_LABEL, type ContractType } from "@/components/valor/ContractPanel";
 import { JOB_TYPES, JOB_TYPE_LABEL } from "@/lib/job-type";
@@ -104,6 +105,10 @@ function CustomerOverview() {
   const [deleting, setDeleting] = useState(false);
   const [pendingContractDelete, setPendingContractDelete] =
     useState<PendingContractDelete | null>(null);
+  const customerProgress = useCustomerProgress(customerId);
+  useEffect(() => {
+    if (customerProgress) console.debug("customerProgress", customerProgress);
+  }, [customerProgress]);
 
   async function handleConfirmDelete() {
     if (!pendingDelete) return;
