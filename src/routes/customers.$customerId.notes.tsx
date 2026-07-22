@@ -144,7 +144,7 @@ function NotesPage() {
         style={{ color: "#111111", fontWeight: 700 }}
       >
         <span>Notes & Activity — {customer?.full_name ?? "Customer"}</span>
-        <StagePill label={deriveCustomerPipelineStage(customer?.estimates ?? null)} />
+        <StagePill label={bucketFromProgress(progress, false)} />
       </h2>
       <hr className="mb-6 border-0 border-t border-border" />
 
