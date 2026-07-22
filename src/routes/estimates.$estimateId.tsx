@@ -574,6 +574,20 @@ function ViewEstimate() {
       >
         {estimate.name ?? "Estimate"}
       </h1>
+      <div className="mb-2 flex items-center justify-center gap-2">
+        <EstimateStatusBadge status={estimate.status} />
+      </div>
+      {!isPastVersion && (
+        <div className="mb-4 flex items-center justify-center">
+          <EstimateStatusControl
+            estimateId={estimate.id}
+            status={estimate.status}
+            onChanged={(next) =>
+              setEstimate((prev) => (prev ? { ...prev, status: next } : prev))
+            }
+          />
+        </div>
+      )}
       <hr className="mb-8 border-0 border-t border-border" />
 
       {(() => {
