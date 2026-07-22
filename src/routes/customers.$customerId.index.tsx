@@ -105,6 +105,10 @@ function CustomerOverview() {
   const [deleting, setDeleting] = useState(false);
   const [pendingContractDelete, setPendingContractDelete] =
     useState<PendingContractDelete | null>(null);
+  const customerProgress = useCustomerProgress(customerId);
+  useEffect(() => {
+    if (customerProgress) console.debug("customerProgress", customerProgress);
+  }, [customerProgress]);
 
   async function handleConfirmDelete() {
     if (!pendingDelete) return;
