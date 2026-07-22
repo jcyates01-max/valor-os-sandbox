@@ -174,7 +174,6 @@ export function ContractPdfDownload(
             ? null
             : Number(c.management_hourly_rate),
         includeCompletionTerms: !!c.include_completion_terms,
-        includeCompletionTerms: !!c.include_completion_terms,
         completionDays: c.completion_days,
         startDate: c.start_date,
         includeNotary: !!c.include_notary,
