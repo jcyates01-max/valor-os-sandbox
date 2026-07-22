@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+
 import type { Session } from "@supabase/supabase-js";
 
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -44,7 +45,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
               <img src="/valor-icon.png" alt="" className="h-5 w-auto" />
               Home
             </Link>
+            <ReturnToCustomerButton />
           </div>
+
           <img
             src="/valor-logo.png"
             alt="Valor"
@@ -65,6 +68,80 @@ export function AuthGate({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+function ReturnToCustomerButton() {
+  const { pathname, search } = useRouterState({
+    select: (s) => ({
+      pathname: s.location.pathname,
+      search: s.location.search as Record<string, unknown>,
+    }),
+  });
+  const [customerId, setCustomerId] = useState<string | null>(null);
+
+  // Resolve from route params via pathname
+  const paramCustomerId = (() => {
+    const m = pathname.match(/^\/customers\/([^/]+)(?:\/(.*))?$/);
+    if (!m) return null;
+    const rest = m[2] ?? "";
+    // Hide on customer detail (no trailing segment) and on /customers/new.
+    if (m[1] === "new") return null;
+    if (rest === "") return null; // customer detail page itself
+    return m[1];
+  })();
+
+  const estimateIdFromPath = (() => {
+    const m = pathname.match(/^\/estimates\/([^/]+)$/);
+    if (!m) return null;
+    if (m[1] === "create" || m[1] === "new") return null;
+    return m[1];
+  })();
+
+  const searchCustomerId = typeof search?.customerId === "string" ? (search.customerId as string) : null;
+  const searchEstimateId = typeof search?.id === "string" ? (search.id as string) : null;
+
+  const isEstimatorWizard = pathname.startsWith("/estimates/create");
+
+  useEffect(() => {
+    let cancelled = false;
+    setCustomerId(null);
+    if (paramCustomerId) {
+      setCustomerId(paramCustomerId);
+      return;
+    }
+    if (isEstimatorWizard && searchCustomerId) {
+      setCustomerId(searchCustomerId);
+      return;
+    }
+    const eid = estimateIdFromPath ?? (isEstimatorWizard ? searchEstimateId : null);
+    if (!eid) return;
+    (async () => {
+      const { data } = await supabase
+        .from("estimates")
+        .select("customer_id")
+        .eq("id", eid)
+        .maybeSingle();
+      if (cancelled) return;
+      const cid = (data?.customer_id as string | null) ?? null;
+      if (cid) setCustomerId(cid);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [paramCustomerId, estimateIdFromPath, isEstimatorWizard, searchCustomerId, searchEstimateId]);
+
+  if (!customerId) return null;
+
+  return (
+    <Link
+      to="/customers/$customerId"
+      params={{ customerId }}
+      className="inline-flex items-center gap-1.5 text-foreground hover:text-primary transition-colors"
+    >
+      ← Return to Customer
+    </Link>
+  );
+}
+
 
 function LoginForm() {
   const [email, setEmail] = useState("");
