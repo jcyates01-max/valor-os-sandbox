@@ -19,9 +19,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-const ESTIMATES_TAB = "__estimates__" as const;
-const CONTRACTS_TAB = "__contracts__" as const;
-type TabKey = CustomerFileType | typeof ESTIMATES_TAB | typeof CONTRACTS_TAB;
+export const ESTIMATES_TAB = "__estimates__" as const;
+export const CONTRACTS_TAB = "__contracts__" as const;
+export type TabKey = CustomerFileType | typeof ESTIMATES_TAB | typeof CONTRACTS_TAB;
 type Tab = { key: TabKey; label: string };
 
 const TABS: Tab[] = [
@@ -116,14 +116,27 @@ export function CustomerFiles({
   estimatesAction,
   contractsSlot,
   contractsAction,
+  activeTab,
+  onActiveChange,
+  hideTabs,
+  hideHeader,
 }: {
   customerId: string;
   estimatesSlot?: ReactNode;
   estimatesAction?: ReactNode;
   contractsSlot?: ReactNode;
   contractsAction?: ReactNode;
+  activeTab?: TabKey;
+  onActiveChange?: (k: TabKey) => void;
+  hideTabs?: boolean;
+  hideHeader?: boolean;
 }) {
-  const [active, setActive] = useState<TabKey>("site_picture");
+  const [internalActive, setInternalActive] = useState<TabKey>("site_picture");
+  const active = activeTab ?? internalActive;
+  const setActive = (k: TabKey) => {
+    if (onActiveChange) onActiveChange(k);
+    else setInternalActive(k);
+  };
   const [files, setFiles] = useState<FileRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -248,7 +261,13 @@ export function CustomerFiles({
     <section className="mt-6 space-y-4 rounded-md border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
-          {isEstimates ? "Estimates" : isContracts ? "Contracts" : "Customer Files"}
+          {isEstimates
+            ? "Estimates"
+            : isContracts
+              ? "Contracts"
+              : hideTabs
+                ? (TABS.find((t) => t.key === active)?.label ?? "Customer Files")
+                : "Customer Files"}
         </h2>
         {isEstimates ? (
           estimatesAction ?? null
@@ -278,21 +297,24 @@ export function CustomerFiles({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => {
-          const selected = t.key === active;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setActive(t.key)}
-              className={actionButtonClasses(selected ? "primary" : "secondary")}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      {!hideTabs && (
+        <div className="flex flex-wrap gap-2">
+          {TABS.map((t) => {
+            const selected = t.key === active;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setActive(t.key)}
+                className={actionButtonClasses(selected ? "primary" : "secondary")}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
 
       {warning && !isVirtualTab && (
         <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning">

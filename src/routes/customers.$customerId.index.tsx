@@ -3,13 +3,18 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
-import { deriveCustomerPipelineStage, estimateStatusLabel } from "@/lib/customer-stage";
+import { estimateStatusLabel } from "@/lib/customer-stage";
 import { EstimateStatusBadge } from "@/components/valor/EstimateStatusBadge";
-import { StagePill } from "@/components/valor/StagePill";
 import { ActionLink } from "@/components/valor/ActionButton";
-import { CustomerFiles } from "@/components/valor/CustomerFiles";
+import {
+  CustomerFiles,
+  ESTIMATES_TAB,
+  CONTRACTS_TAB,
+  type TabKey,
+} from "@/components/valor/CustomerFiles";
 import { CustomerPipelineStrip } from "@/components/CustomerPipelineStrip";
 import { useCustomerProgress } from "@/lib/customerProgress";
+import type { ItemKey } from "@/lib/customerProgress";
 import { DuplicateEstimateButton } from "@/components/valor/DuplicateEstimateButton";
 import { CONTRACT_TYPE_LABEL, type ContractType } from "@/components/valor/ContractPanel";
 import { JOB_TYPES, JOB_TYPE_LABEL } from "@/lib/job-type";
@@ -93,6 +98,25 @@ function fmtDate(s: string | null): string {
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
 }
 
+function itemKeyToTab(k: ItemKey | null): TabKey {
+  switch (k) {
+    case "site_photos":
+      return "site_picture";
+    case "frameplans":
+      return "frameplan";
+    case "renders":
+      return "render";
+    case "final_esign":
+      return "final_esign";
+    case "estimates":
+      return ESTIMATES_TAB;
+    case "contract":
+      return CONTRACTS_TAB;
+    default:
+      return "site_picture";
+  }
+}
+
 function CustomerOverview() {
   const { customerId } = Route.useParams();
   const [loading, setLoading] = useState(true);
@@ -107,9 +131,15 @@ function CustomerOverview() {
   const [pendingContractDelete, setPendingContractDelete] =
     useState<PendingContractDelete | null>(null);
   const customerProgress = useCustomerProgress(customerId);
+  const [selectedKey, setSelectedKey] = useState<ItemKey | null>(null);
   useEffect(() => {
     if (customerProgress) console.debug("customerProgress", customerProgress);
   }, [customerProgress]);
+  useEffect(() => {
+    if (customerProgress && selectedKey === null) {
+      setSelectedKey(customerProgress.nextUp.itemKey ?? "customer_info");
+    }
+  }, [customerProgress, selectedKey]);
 
   async function handleConfirmDelete() {
     if (!pendingDelete) return;
@@ -238,7 +268,7 @@ function CustomerOverview() {
   ) as string[];
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-8">
+    <main className="mx-auto max-w-4xl px-6 py-8">
       <div className="mb-4">
         <ActionLink to="/" variant="secondary">
           <ArrowLeft className="h-4 w-4" strokeWidth={3} />
@@ -253,38 +283,229 @@ function CustomerOverview() {
       </h1>
       <hr className="mb-8 border-0 border-t border-border" />
 
-      <section className="relative space-y-4 rounded-md border border-border bg-card p-5">
-        <ActionLink
-          to="/customers/$customerId/edit"
-          params={{ customerId }}
-          variant="primary"
-          className="absolute right-3 top-3"
-        >
-          <span>Edit</span>
-          <Pencil className="h-4 w-4" />
-        </ActionLink>
+      {customerProgress && (
+        <CustomerPipelineStrip
+          progress={customerProgress}
+          selectedKey={selectedKey}
+          onSelect={(k) => setSelectedKey(k)}
+        />
+      )}
 
-        <div className="flex items-center gap-3">
+      {selectedKey === "customer_info" ? (
+        <section className="relative mt-6 space-y-4 rounded-md border border-border bg-card p-5">
+          <ActionLink
+            to="/customers/$customerId/edit"
+            params={{ customerId }}
+            variant="primary"
+            className="absolute right-3 top-3"
+          >
+            <span>Edit</span>
+            <Pencil className="h-4 w-4" />
+          </ActionLink>
+
           <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted-foreground">
             Customer Info
           </h2>
-          <StagePill label={deriveCustomerPipelineStage(customer.estimates)} />
-        </div>
 
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-[140px_1fr] sm:gap-y-3">
-          <Row label="Full name" value={customer.full_name} />
-          <Row label="Email" value={customer.email} />
-          <Row label="Phone" value={customer.phone} />
-          <Row
-            label="Address"
-            value={
-              addressLines.length === 0 ? null : (
-                <span className="whitespace-pre-line">{addressLines.join("\n")}</span>
-              )
-            }
-          />
-        </dl>
-      </section>
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-[140px_1fr] sm:gap-y-3">
+            <Row label="Full name" value={customer.full_name} />
+            <Row label="Email" value={customer.email} />
+            <Row label="Phone" value={customer.phone} />
+            <Row
+              label="Address"
+              value={
+                addressLines.length === 0 ? null : (
+                  <span className="whitespace-pre-line">{addressLines.join("\n")}</span>
+                )
+              }
+            />
+          </dl>
+        </section>
+      ) : (
+        <CustomerFiles
+          customerId={customerId}
+          activeTab={itemKeyToTab(selectedKey)}
+          hideTabs
+          estimatesAction={
+            <ActionLink
+              to="/estimates/create/setup"
+              search={{ customerId } as never}
+              variant="primary"
+            >
+              <Plus className="h-4 w-4" />
+              New Estimate
+            </ActionLink>
+          }
+          estimatesSlot={
+            <div className="space-y-4">
+              {sortedEstimates.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Project Type
+                  </label>
+                  <div className="w-56">
+                    <Select value={jobTypeFilter} onValueChange={setJobTypeFilter}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={ALL_JOB_TYPES}>All</SelectItem>
+                        {JOB_TYPES.map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {JOB_TYPE_LABEL[t] ?? t}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+
+              {sortedEstimates.length === 0 ? (
+                <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                  No estimates yet.
+                </p>
+              ) : filteredEstimates.length === 0 ? (
+                <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                  No estimates match this project type.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {filteredEstimates.map((e) => {
+                    const jobTypeLabel = e.job_type
+                      ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
+                      : "—";
+                    const isDraft = (e.status ?? "").toLowerCase() === "draft";
+                    return (
+                      <li key={e.id} className="relative">
+                        <Link
+                          to="/estimates/$estimateId"
+                          params={{ estimateId: e.id }}
+                          className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors"
+                        >
+                          <div className="min-w-0 pr-10 sm:pr-0">
+                            <div className="truncate text-sm font-semibold text-foreground">
+                              {e.name ?? "Untitled estimate"}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                              <EstimateStatusBadge status={e.status} size="sm" />
+                              <span>{jobTypeLabel}</span>
+                              <span>•</span>
+                              <span>{estimateStatusLabel(e.status)}</span>
+                              <span>•</span>
+                              <span>Created {fmtDate(e.created_at)}</span>
+                              <span>•</span>
+                              <span>Updated {fmtDate(e.updated_at)}</span>
+                            </div>
+                          </div>
+                          <div className={`text-right text-sm font-semibold tabular-nums text-foreground sm:self-center ${isDraft ? "pr-10 sm:pr-20" : "pr-10"}`}>
+                            {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
+                          </div>
+                        </Link>
+                        <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col sm:flex-row items-center gap-1">
+                          <DuplicateEstimateButton
+                            estimateId={e.id}
+                            jobType={e.job_type}
+                            defaultCustomerId={e.customer_id}
+                            compact
+                          />
+                          {isDraft && (
+                            <button
+                              type="button"
+                              aria-label={`Delete draft estimate ${e.name ?? "Untitled estimate"}`}
+                              onClick={(ev) => {
+                                ev.preventDefault();
+                                ev.stopPropagation();
+                                setPendingDelete(e);
+                              }}
+                              className="rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          }
+          contractsAction={
+            <ActionLink
+              to="/customers/$customerId/contracts/new"
+              params={{ customerId }}
+              variant="primary"
+            >
+              <Plus className="h-4 w-4" />
+              New Contract
+            </ActionLink>
+          }
+          contractsSlot={
+            contracts.length === 0 ? (
+              <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                No contracts yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {contracts.map((c) => {
+                  const status = (c.status ?? "draft") as "draft" | "sent" | "approved";
+                  const badge =
+                    status === "approved"
+                      ? "bg-green-100 text-green-800"
+                      : status === "sent"
+                        ? "bg-blue-100 text-blue-800"
+                        : "bg-gray-100 text-gray-800";
+                  return (
+                    <li key={c.id} className="relative">
+                      <Link
+                        to="/customers/$customerId/contracts/$contractId"
+                        params={{ customerId, contractId: c.id }}
+                        className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 pr-10 rounded-sm transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-semibold text-foreground">
+                              {CONTRACT_TYPE_LABEL[c.contract_type] ?? c.contract_type}
+                            </span>
+                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${badge}`}>
+                              {status}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <span>Created {fmtDate(c.created_at)}</span>
+                            <span>•</span>
+                            <span className="truncate">
+                              Estimate: {c.estimates?.name ?? "—"}
+                            </span>
+                          </div>
+                        </div>
+                      </Link>
+                      <button
+                        type="button"
+                        aria-label="Delete contract"
+                        onClick={(ev) => {
+                          ev.preventDefault();
+                          ev.stopPropagation();
+                          setPendingContractDelete({
+                            id: c.id,
+                            contract_type: c.contract_type,
+                            status: c.status,
+                            estimate_name: c.estimates?.name ?? null,
+                          });
+                        }}
+                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          }
+        />
+      )}
 
       <section className="relative mt-6 space-y-3 rounded-md border border-dashed border-border bg-muted/30 p-5">
         <ActionLink
@@ -304,189 +525,6 @@ function CustomerOverview() {
         </p>
       </section>
 
-      {customerProgress && <CustomerPipelineStrip progress={customerProgress} />}
-
-      <CustomerFiles
-        customerId={customerId}
-        estimatesAction={
-          <ActionLink
-            to="/estimates/create/setup"
-            search={{ customerId } as never}
-            variant="primary"
-          >
-            <Plus className="h-4 w-4" />
-            New Estimate
-          </ActionLink>
-        }
-        estimatesSlot={
-          <div className="space-y-4">
-            {sortedEstimates.length > 0 && (
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Project Type
-                </label>
-                <div className="w-56">
-                  <Select value={jobTypeFilter} onValueChange={setJobTypeFilter}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL_JOB_TYPES}>All</SelectItem>
-                      {JOB_TYPES.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {JOB_TYPE_LABEL[t] ?? t}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            )}
-
-            {sortedEstimates.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                No estimates yet.
-              </p>
-            ) : filteredEstimates.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                No estimates match this project type.
-              </p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {filteredEstimates.map((e) => {
-                  const jobTypeLabel = e.job_type
-                    ? JOB_TYPE_LABEL[e.job_type] ?? e.job_type
-                    : "—";
-                  const isDraft = (e.status ?? "").toLowerCase() === "draft";
-                  return (
-                    <li key={e.id} className="relative">
-                      <Link
-                        to="/estimates/$estimateId"
-                        params={{ estimateId: e.id }}
-                        className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors"
-                      >
-                        <div className="min-w-0 pr-10 sm:pr-0">
-                          <div className="truncate text-sm font-semibold text-foreground">
-                            {e.name ?? "Untitled estimate"}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                            <EstimateStatusBadge status={e.status} size="sm" />
-                            <span>{jobTypeLabel}</span>
-                            <span>•</span>
-                            <span>{estimateStatusLabel(e.status)}</span>
-                            <span>•</span>
-                            <span>Created {fmtDate(e.created_at)}</span>
-                            <span>•</span>
-                            <span>Updated {fmtDate(e.updated_at)}</span>
-                          </div>
-                        </div>
-                        <div className={`text-right text-sm font-semibold tabular-nums text-foreground sm:self-center ${isDraft ? "pr-10 sm:pr-20" : "pr-10"}`}>
-                          {e.grand_total == null ? "—" : usd.format(Number(e.grand_total))}
-                        </div>
-                      </Link>
-                      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col sm:flex-row items-center gap-1">
-                        <DuplicateEstimateButton
-                          estimateId={e.id}
-                          jobType={e.job_type}
-                          defaultCustomerId={e.customer_id}
-                          compact
-                        />
-                        {isDraft && (
-                          <button
-                            type="button"
-                            aria-label={`Delete draft estimate ${e.name ?? "Untitled estimate"}`}
-                            onClick={(ev) => {
-                              ev.preventDefault();
-                              ev.stopPropagation();
-                              setPendingDelete(e);
-                            }}
-                            className="rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        }
-        contractsAction={
-          <ActionLink
-            to="/customers/$customerId/contracts/new"
-            params={{ customerId }}
-            variant="primary"
-          >
-            <Plus className="h-4 w-4" />
-            New Contract
-          </ActionLink>
-        }
-        contractsSlot={
-          contracts.length === 0 ? (
-            <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              No contracts yet.
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {contracts.map((c) => {
-                const status = (c.status ?? "draft") as "draft" | "sent" | "approved";
-                const badge =
-                  status === "approved"
-                    ? "bg-green-100 text-green-800"
-                    : status === "sent"
-                      ? "bg-blue-100 text-blue-800"
-                      : "bg-gray-100 text-gray-800";
-                return (
-                  <li key={c.id} className="relative">
-                    <Link
-                      to="/customers/$customerId/contracts/$contractId"
-                      params={{ customerId, contractId: c.id }}
-                      className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[1fr_auto] hover:bg-muted/40 -mx-2 px-2 pr-10 rounded-sm transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-foreground">
-                            {CONTRACT_TYPE_LABEL[c.contract_type] ?? c.contract_type}
-                          </span>
-                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${badge}`}>
-                            {status}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                          <span>Created {fmtDate(c.created_at)}</span>
-                          <span>•</span>
-                          <span className="truncate">
-                            Estimate: {c.estimates?.name ?? "—"}
-                          </span>
-                        </div>
-                      </div>
-                    </Link>
-                    <button
-                      type="button"
-                      aria-label="Delete contract"
-                      onClick={(ev) => {
-                        ev.preventDefault();
-                        ev.stopPropagation();
-                        setPendingContractDelete({
-                          id: c.id,
-                          contract_type: c.contract_type,
-                          status: c.status,
-                          estimate_name: c.estimates?.name ?? null,
-                        });
-                      }}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )
-        }
-      />
 
 
 

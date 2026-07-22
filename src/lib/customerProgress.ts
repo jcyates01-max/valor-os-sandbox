@@ -31,9 +31,11 @@ export type ProgressStage = {
   items: ProgressItem[];
 };
 
+export type NextUp = { text: string; itemKey: ItemKey | null };
+
 export type CustomerProgress = {
   stages: ProgressStage[];
-  nextUp: string | null;
+  nextUp: NextUp;
   completedJob: boolean;
 };
 
@@ -180,34 +182,40 @@ function computeNextUp(args: {
   activeEstimates: Array<{ status: string | null }>;
   contracts: Array<{ status: string | null }>;
   completedJob: boolean;
-}): string | null {
+}): NextUp {
   const { itemDefs, frameplanRequired, activeEstimates, contracts, completedJob } = args;
 
   if (!itemDefs.customer_info.done) {
-    return "Next: complete customer info (email/phone + address)";
+    return { text: "Next: complete customer info (email/phone + address)", itemKey: "customer_info" };
   }
   if (frameplanRequired && !itemDefs.frameplans.done) {
-    return "Next: upload a frameplan";
+    return { text: "Next: upload a frameplan", itemKey: "frameplans" };
   }
   if (!itemDefs.estimates.done) {
-    if (activeEstimates.length === 0) return "Next: create an estimate";
+    if (activeEstimates.length === 0)
+      return { text: "Next: create an estimate", itemKey: "estimates" };
     const bestEst = bestEstimateStatus(activeEstimates.map((e) => e.status));
-    if (bestEst === "draft") return "Next: send the estimate";
-    if (bestEst === "sent") return "Next: mark the estimate approved (or revise)";
+    if (bestEst === "draft")
+      return { text: "Next: send the estimate", itemKey: "estimates" };
+    if (bestEst === "sent")
+      return { text: "Next: mark the estimate approved (or revise)", itemKey: "estimates" };
   }
   if (!itemDefs.contract.done) {
-    if (contracts.length === 0) return "Next: create the contract";
+    if (contracts.length === 0)
+      return { text: "Next: create the contract", itemKey: "contract" };
     const bestCon = bestContractStatus(contracts.map((c) => c.status));
-    if (bestCon === "draft") return "Next: generate & send the contract";
-    if (bestCon === "sent") return "Next: get it signed — then mark approved";
+    if (bestCon === "draft")
+      return { text: "Next: generate & send the contract", itemKey: "contract" };
+    if (bestCon === "sent")
+      return { text: "Next: get it signed — then mark approved", itemKey: "contract" };
   }
   if (!itemDefs.final_esign.done) {
-    return "Next: upload the signed contract";
+    return { text: "Next: upload the signed contract", itemKey: "final_esign" };
   }
   if (!completedJob) {
-    return "Project underway — Project Builder coming";
+    return { text: "Project underway — Project Builder coming", itemKey: null };
   }
-  return "Job complete";
+  return { text: "Job complete", itemKey: null };
 }
 
 const ESTIMATE_RANK = ["draft", "sent", "approved", "scheduled", "completed"];
