@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, FileText, Pencil, Trash2, X } from "lucide-react";
+import { ArrowLeft, FileText, Pencil, Send, Trash2, X } from "lucide-react";
 import {
   DeleteContractDialog,
   type PendingContractDelete,
 } from "@/components/valor/DeleteContractDialog";
+import { DistributeVendorsDialog } from "@/components/valor/DistributeVendorsDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
