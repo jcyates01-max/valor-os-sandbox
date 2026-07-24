@@ -2704,54 +2704,62 @@ function TradesCard({
         )}
 
         {plumbing && (
-          <TradeBlock title="Plumbing">
-            <FormulaNumberInput
-              label="Amount"
-              value={plumbing.amount === "" ? null : Number(plumbing.amount)}
-              opts={{ min: 0 }}
-              suffix="$"
-              onCommit={editPlumbingAmount}
-            />
-            <TradeResetRow
-              show={plumbing.is_overridden || Number(plumbing.amount) !== PLUMBING_DEFAULT}
-              label={`Reset to $${PLUMBING_DEFAULT}`}
-              onClick={resetPlumbing}
-            />
-            <TradeTierSelect
-              label="Sink"
-              options={[
-                { id: "none", label: "None" },
-                { id: "standard", label: "Standard sink (bar/prep)" },
-                { id: "full", label: "Full-size kitchen sink" },
-              ]}
-              value={plumbing.sink_choice}
-              onChange={(v) => pickSink(v as SinkChoice)}
-            />
-            <TradeTierSelect
-              label="Faucet"
-              options={[
-                { id: "none", label: "None" },
-                { id: "standard", label: "Standard faucet" },
-                { id: "allowance", label: "Faucet allowance" },
-              ]}
-              value={plumbing.faucet_choice}
-              onChange={(v) => pickFaucet(v as FaucetChoice)}
-            />
-            {plumbing.faucet_choice === "allowance" && (
+          <div className="space-y-3">
+            <TradeBlock title="Plumbing">
               <FormulaNumberInput
-                label="Faucet allowance"
-                value={
-                  plumbing.faucet_allowance_amount === ""
-                    ? null
-                    : Number(plumbing.faucet_allowance_amount)
-                }
+                label="Amount"
+                value={plumbing.amount === "" ? null : Number(plumbing.amount)}
                 opts={{ min: 0 }}
                 suffix="$"
-                onCommit={editFaucetAllowance}
+                onCommit={editPlumbingAmount}
               />
-            )}
-          </TradeBlock>
+              <TradeResetRow
+                show={plumbing.is_overridden || Number(plumbing.amount) !== PLUMBING_DEFAULT}
+                label={`Reset to $${PLUMBING_DEFAULT}`}
+                onClick={resetPlumbing}
+              />
+              <TradeTierSelect
+                label="Sink"
+                options={[
+                  { id: "none", label: "None" },
+                  { id: "standard", label: "Standard sink (bar/prep)" },
+                  { id: "full", label: "Full-size kitchen sink" },
+                ]}
+                value={plumbing.sink_choice}
+                onChange={(v) => pickSink(v as SinkChoice)}
+              />
+              <TradeTierSelect
+                label="Faucet"
+                options={[
+                  { id: "none", label: "None" },
+                  { id: "standard", label: "Standard faucet" },
+                  { id: "allowance", label: "Faucet allowance" },
+                ]}
+                value={plumbing.faucet_choice}
+                onChange={(v) => pickFaucet(v as FaucetChoice)}
+              />
+              {plumbing.faucet_choice === "allowance" && (
+                <FormulaNumberInput
+                  label="Faucet allowance"
+                  value={
+                    plumbing.faucet_allowance_amount === ""
+                      ? null
+                      : Number(plumbing.faucet_allowance_amount)
+                  }
+                  opts={{ min: 0 }}
+                  suffix="$"
+                  onCommit={editFaucetAllowance}
+                />
+              )}
+            </TradeBlock>
+            <VendorNoteCard
+              title="Plumbing vendor note"
+              value={plumbingNote}
+              onChange={onPlumbingNoteChange}
+            />
+          </div>
         )}
+
       </div>
     </CardShell>
   );
