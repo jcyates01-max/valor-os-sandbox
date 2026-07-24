@@ -572,8 +572,13 @@ function ViewEstimate() {
         className="mt-6 mb-2 text-center font-display text-2xl font-bold"
         style={{ color: "#111111", fontWeight: 700 }}
       >
-        {estimate.name ?? "Estimate"}
+        {(() => {
+          const base = (estimate.name ?? "Estimate").replace(/\s+V\d+(?:\.\d+)?\s*$/, "").trim();
+          const label = activeVersionLabel ?? currentVersion?.label;
+          return label ? `${base} ${label}` : base;
+        })()}
       </h1>
+
       <div className="mb-2 flex items-center justify-center gap-2">
         <EstimateStatusBadge status={estimate.status} />
       </div>
