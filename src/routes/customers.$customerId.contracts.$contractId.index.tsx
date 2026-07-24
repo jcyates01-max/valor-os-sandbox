@@ -77,6 +77,7 @@ function ContractDetailPage() {
   const navigate = useNavigate();
   const [pendingContractDelete, setPendingContractDelete] =
     useState<PendingContractDelete | null>(null);
+  const [distributeOpen, setDistributeOpen] = useState(false);
   const [row, setRow] = useState<(ContractRow & { frameplan_file_id: string | null }) | null>(null);
   const [estimateName, setEstimateName] = useState<string | null>(null);
   const [frameplan, setFrameplan] = useState<FrameplanRef | null>(null);
