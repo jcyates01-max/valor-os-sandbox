@@ -430,6 +430,9 @@ export async function recomputeLines(jobId: string): Promise<void> {
         faucetAllowanceAmount: number | null;
       } = { sinkChoice: null, faucetChoice: null, faucetAllowanceAmount: null };
 
+      let electricTierLabel: string | null = null;
+      let gasTierLabel: string | null = null;
+
       // Trades — no engine dependency; read trade rows for both job types.
       {
         const [
@@ -438,9 +441,9 @@ export async function recomputeLines(jobId: string): Promise<void> {
           { data: gRow, error: gErr },
           { data: pRow, error: pErr },
         ] = await Promise.all([
-          supabase.from("job_electric").select("amount").eq("job_id", jid).maybeSingle(),
+          supabase.from("job_electric").select("amount, electric_tier_id").eq("job_id", jid).maybeSingle(),
           supabase.from("job_electric_addons").select("id, label, amount, unit").eq("job_id", jid),
-          supabase.from("job_gas").select("amount").eq("job_id", jid).maybeSingle(),
+          supabase.from("job_gas").select("amount, gas_tier_id").eq("job_id", jid).maybeSingle(),
           supabase
             .from("job_plumbing")
             .select("amount, sink_material_id, faucet_material_id, faucet_allowance_amount")
@@ -451,6 +454,21 @@ export async function recomputeLines(jobId: string): Promise<void> {
         if (eAErr) throw new Error("job_electric_addons read failed: " + eAErr.message);
         if (gErr) throw new Error("job_gas read failed: " + gErr.message);
         if (pErr) throw new Error("job_plumbing read failed: " + pErr.message);
+
+        // Resolve tier labels for description rebrand (price-stripped).
+        const etid = (eRow as { electric_tier_id?: string | null } | null)?.electric_tier_id ?? null;
+        const gtid = (gRow as { gas_tier_id?: string | null } | null)?.gas_tier_id ?? null;
+        if (etid) {
+          const { data: et } = await supabase
+            .from("electric_tiers").select("label").eq("id", etid).maybeSingle();
+          if (et?.label) electricTierLabel = String(et.label);
+        }
+        if (gtid) {
+          const { data: gt } = await supabase
+            .from("gas_tiers").select("label").eq("id", gtid).maybeSingle();
+          if (gt?.label) gasTierLabel = String(gt.label);
+        }
+
 
         const tradesInput: TradeAllowanceInputs = {
           electricAmount: eRow ? Number(eRow.amount ?? 0) : undefined,
@@ -692,11 +710,17 @@ export async function recomputeLines(jobId: string): Promise<void> {
       // (electric / gas / plumbing) and co-locate the plumbing sink/faucet
       // fixture lines under the "Plumbing" heading. Rebrand at the
       // persistence layer only — frozen modules are untouched.
+      const stripPrice = (s: string): string =>
+        s.replace(/\s+[—–-]\s*\$[\d,]+(?:\.\d+)?\s*$/, "").trim();
       for (const l of allLines) {
-        if (l.calcReference === "trade:electric" || l.calcReference.startsWith("trade:electric_addon:")) {
+        if (l.calcReference === "trade:electric") {
+          l.section = "electric";
+          if (electricTierLabel) l.description = stripPrice(electricTierLabel);
+        } else if (l.calcReference.startsWith("trade:electric_addon:")) {
           l.section = "electric";
         } else if (l.calcReference === "trade:gas") {
           l.section = "gas";
+          if (gasTierLabel) l.description = stripPrice(gasTierLabel);
         } else if (
           l.calcReference === "trade:plumbing" ||
           l.calcReference === "plumbing:sink" ||
