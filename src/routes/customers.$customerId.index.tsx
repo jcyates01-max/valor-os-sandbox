@@ -541,23 +541,40 @@ function CustomerOverview() {
                           </div>
                         </div>
                       </Link>
-                      <button
-                        type="button"
-                        aria-label="Delete contract"
-                        onClick={(ev) => {
-                          ev.preventDefault();
-                          ev.stopPropagation();
-                          setPendingContractDelete({
-                            id: c.id,
-                            contract_type: c.contract_type,
-                            status: c.status,
-                            estimate_name: c.estimates?.name ?? null,
-                          });
-                        }}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                        {status === "approved" && (
+                          <button
+                            type="button"
+                            aria-label="Distribute to vendors"
+                            title="Distribute to vendors"
+                            onClick={(ev) => {
+                              ev.preventDefault();
+                              ev.stopPropagation();
+                              setDistributeContract(c);
+                            }}
+                            className="rounded p-2 text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                          >
+                            <Send className="h-4 w-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          aria-label="Delete contract"
+                          onClick={(ev) => {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            setPendingContractDelete({
+                              id: c.id,
+                              contract_type: c.contract_type,
+                              status: c.status,
+                              estimate_name: c.estimates?.name ?? null,
+                            });
+                          }}
+                          className="rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </li>
                   );
                 })}
@@ -566,6 +583,7 @@ function CustomerOverview() {
           }
         />
       )}
+
 
       <section className="relative mt-6 space-y-3 rounded-md border border-dashed border-border bg-muted/30 p-5">
         <ActionLink
