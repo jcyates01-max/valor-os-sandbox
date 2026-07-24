@@ -430,6 +430,9 @@ export async function recomputeLines(jobId: string): Promise<void> {
         faucetAllowanceAmount: number | null;
       } = { sinkChoice: null, faucetChoice: null, faucetAllowanceAmount: null };
 
+      let electricTierLabel: string | null = null;
+      let gasTierLabel: string | null = null;
+
       // Trades — no engine dependency; read trade rows for both job types.
       {
         const [
