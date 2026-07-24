@@ -438,9 +438,9 @@ export async function recomputeLines(jobId: string): Promise<void> {
           { data: gRow, error: gErr },
           { data: pRow, error: pErr },
         ] = await Promise.all([
-          supabase.from("job_electric").select("amount").eq("job_id", jid).maybeSingle(),
+          supabase.from("job_electric").select("amount, electric_tier_id").eq("job_id", jid).maybeSingle(),
           supabase.from("job_electric_addons").select("id, label, amount, unit").eq("job_id", jid),
-          supabase.from("job_gas").select("amount").eq("job_id", jid).maybeSingle(),
+          supabase.from("job_gas").select("amount, gas_tier_id").eq("job_id", jid).maybeSingle(),
           supabase
             .from("job_plumbing")
             .select("amount, sink_material_id, faucet_material_id, faucet_allowance_amount")
@@ -451,6 +451,23 @@ export async function recomputeLines(jobId: string): Promise<void> {
         if (eAErr) throw new Error("job_electric_addons read failed: " + eAErr.message);
         if (gErr) throw new Error("job_gas read failed: " + gErr.message);
         if (pErr) throw new Error("job_plumbing read failed: " + pErr.message);
+
+        // Resolve tier labels for description rebrand (price-stripped).
+        let electricTierLabel: string | null = null;
+        let gasTierLabel: string | null = null;
+        const etid = (eRow as { electric_tier_id?: string | null } | null)?.electric_tier_id ?? null;
+        const gtid = (gRow as { gas_tier_id?: string | null } | null)?.gas_tier_id ?? null;
+        if (etid) {
+          const { data: et } = await supabase
+            .from("electric_tiers").select("label").eq("id", etid).maybeSingle();
+          if (et?.label) electricTierLabel = String(et.label);
+        }
+        if (gtid) {
+          const { data: gt } = await supabase
+            .from("gas_tiers").select("label").eq("id", gtid).maybeSingle();
+          if (gt?.label) gasTierLabel = String(gt.label);
+        }
+
 
         const tradesInput: TradeAllowanceInputs = {
           electricAmount: eRow ? Number(eRow.amount ?? 0) : undefined,
