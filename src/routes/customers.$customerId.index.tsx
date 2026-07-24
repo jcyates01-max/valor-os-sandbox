@@ -645,6 +645,16 @@ function CustomerOverview() {
         }}
       />
 
+      {distributeContract && (
+        <DistributeVendorsDialog
+          open={!!distributeContract}
+          onOpenChange={(o) => !o && setDistributeContract(null)}
+          customerId={customerId}
+          contractId={distributeContract.id}
+          estimateId={distributeContract.estimate_id}
+        />
+      )}
+
       <AlertDialog
         open={nudgeOpen}
         onOpenChange={(open) => {
