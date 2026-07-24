@@ -2665,36 +2665,44 @@ function TradesCard({
           </div>
         )}
         {gas && (
-          <TradeBlock title="Gas">
-            <TradeTierSelect
-              label="Gas tier"
-              options={gasTiers.map((t) => ({
-                id: t.id,
-                label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
-              }))}
-              value={gas.gas_tier_id}
-              onChange={pickGasTier}
-            />
-            <FormulaNumberInput
-              label="Amount"
-              value={gas.amount === "" ? null : Number(gas.amount)}
-              opts={{ min: 0 }}
-              suffix="$"
-              onCommit={editGasAmount}
-            />
-            <div className="flex flex-col gap-1.5">
-              <Label>Trips (from tier)</Label>
-              <div className="h-9 flex items-center rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)] px-3 text-[14px] font-mono tabular-nums text-[var(--brand-muted)]">
-                {gas.tier_trip_count == null ? "—" : gas.tier_trip_count}
+          <div className="space-y-3">
+            <TradeBlock title="Gas">
+              <TradeTierSelect
+                label="Gas tier"
+                options={gasTiers.map((t) => ({
+                  id: t.id,
+                  label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
+                }))}
+                value={gas.gas_tier_id}
+                onChange={pickGasTier}
+              />
+              <FormulaNumberInput
+                label="Amount"
+                value={gas.amount === "" ? null : Number(gas.amount)}
+                opts={{ min: 0 }}
+                suffix="$"
+                onCommit={editGasAmount}
+              />
+              <div className="flex flex-col gap-1.5">
+                <Label>Trips (from tier)</Label>
+                <div className="h-9 flex items-center rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)] px-3 text-[14px] font-mono tabular-nums text-[var(--brand-muted)]">
+                  {gas.tier_trip_count == null ? "—" : gas.tier_trip_count}
+                </div>
               </div>
-            </div>
-            <TradeResetRow
-              show={gas.is_overridden}
-              label="Reset to tier"
-              onClick={resetGas}
+              <TradeResetRow
+                show={gas.is_overridden}
+                label="Reset to tier"
+                onClick={resetGas}
+              />
+            </TradeBlock>
+            <VendorNoteCard
+              title="Gas vendor note"
+              value={gasNote}
+              onChange={onGasNoteChange}
             />
-          </TradeBlock>
+          </div>
         )}
+
         {plumbing && (
           <TradeBlock title="Plumbing">
             <FormulaNumberInput
