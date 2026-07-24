@@ -2656,6 +2656,12 @@ function TradesCard({
               onUpdateAmount={onUpdateElectricAddonAmount}
               onRemove={onRemoveElectricAddon}
             />
+            <VendorNoteCard
+              title="Electric vendor note"
+              value={electricNote}
+              onChange={onElectricNoteChange}
+            />
+
           </div>
         )}
         {gas && (
