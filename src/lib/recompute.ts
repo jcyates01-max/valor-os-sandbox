@@ -458,7 +458,6 @@ export async function recomputeLines(jobId: string): Promise<void> {
         // Resolve tier labels for description rebrand (price-stripped).
         const etid = (eRow as { electric_tier_id?: string | null } | null)?.electric_tier_id ?? null;
         const gtid = (gRow as { gas_tier_id?: string | null } | null)?.gas_tier_id ?? null;
-        const gtid = (gRow as { gas_tier_id?: string | null } | null)?.gas_tier_id ?? null;
         if (etid) {
           const { data: et } = await supabase
             .from("electric_tiers").select("label").eq("id", etid).maybeSingle();
