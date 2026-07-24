@@ -456,9 +456,8 @@ export async function recomputeLines(jobId: string): Promise<void> {
         if (pErr) throw new Error("job_plumbing read failed: " + pErr.message);
 
         // Resolve tier labels for description rebrand (price-stripped).
-        let electricTierLabel: string | null = null;
-        let gasTierLabel: string | null = null;
         const etid = (eRow as { electric_tier_id?: string | null } | null)?.electric_tier_id ?? null;
+        const gtid = (gRow as { gas_tier_id?: string | null } | null)?.gas_tier_id ?? null;
         const gtid = (gRow as { gas_tier_id?: string | null } | null)?.gas_tier_id ?? null;
         if (etid) {
           const { data: et } = await supabase
