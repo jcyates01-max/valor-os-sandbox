@@ -710,11 +710,17 @@ export async function recomputeLines(jobId: string): Promise<void> {
       // (electric / gas / plumbing) and co-locate the plumbing sink/faucet
       // fixture lines under the "Plumbing" heading. Rebrand at the
       // persistence layer only — frozen modules are untouched.
+      const stripPrice = (s: string): string =>
+        s.replace(/\s+[—–-]\s*\$[\d,]+(?:\.\d+)?\s*$/, "").trim();
       for (const l of allLines) {
-        if (l.calcReference === "trade:electric" || l.calcReference.startsWith("trade:electric_addon:")) {
+        if (l.calcReference === "trade:electric") {
+          l.section = "electric";
+          if (electricTierLabel) l.description = stripPrice(electricTierLabel);
+        } else if (l.calcReference.startsWith("trade:electric_addon:")) {
           l.section = "electric";
         } else if (l.calcReference === "trade:gas") {
           l.section = "gas";
+          if (gasTierLabel) l.description = stripPrice(gasTierLabel);
         } else if (
           l.calcReference === "trade:plumbing" ||
           l.calcReference === "plumbing:sink" ||
