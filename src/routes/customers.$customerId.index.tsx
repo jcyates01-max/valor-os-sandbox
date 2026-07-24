@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { DistributeVendorsDialog } from "@/components/valor/DistributeVendorsDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { estimateStatusLabel } from "@/lib/customer-stage";
@@ -136,6 +137,7 @@ function CustomerOverview() {
   const [nudgeOpen, setNudgeOpen] = useState(false);
   const [nudgeChoice, setNudgeChoice] = useState<string | null>(null);
   const [nudgeBusy, setNudgeBusy] = useState(false);
+  const [distributeContract, setDistributeContract] = useState<ContractSummary | null>(null);
   useEffect(() => {
     if (customerProgress && selectedKey === null) {
       setSelectedKey(customerProgress.nextUp.itemKey ?? "customer_info");
@@ -539,23 +541,40 @@ function CustomerOverview() {
                           </div>
                         </div>
                       </Link>
-                      <button
-                        type="button"
-                        aria-label="Delete contract"
-                        onClick={(ev) => {
-                          ev.preventDefault();
-                          ev.stopPropagation();
-                          setPendingContractDelete({
-                            id: c.id,
-                            contract_type: c.contract_type,
-                            status: c.status,
-                            estimate_name: c.estimates?.name ?? null,
-                          });
-                        }}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                        {status === "approved" && (
+                          <button
+                            type="button"
+                            aria-label="Distribute to vendors"
+                            title="Distribute to vendors"
+                            onClick={(ev) => {
+                              ev.preventDefault();
+                              ev.stopPropagation();
+                              setDistributeContract(c);
+                            }}
+                            className="rounded p-2 text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                          >
+                            <Send className="h-4 w-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          aria-label="Delete contract"
+                          onClick={(ev) => {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            setPendingContractDelete({
+                              id: c.id,
+                              contract_type: c.contract_type,
+                              status: c.status,
+                              estimate_name: c.estimates?.name ?? null,
+                            });
+                          }}
+                          className="rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </li>
                   );
                 })}
@@ -564,6 +583,7 @@ function CustomerOverview() {
           }
         />
       )}
+
 
       <section className="relative mt-6 space-y-3 rounded-md border border-dashed border-border bg-muted/30 p-5">
         <ActionLink
@@ -624,6 +644,16 @@ function CustomerOverview() {
           setContracts((prev) => prev.filter((c) => c.id !== id));
         }}
       />
+
+      {distributeContract && (
+        <DistributeVendorsDialog
+          open={!!distributeContract}
+          onOpenChange={(o) => !o && setDistributeContract(null)}
+          customerId={customerId}
+          contractId={distributeContract.id}
+          estimateId={distributeContract.estimate_id}
+        />
+      )}
 
       <AlertDialog
         open={nudgeOpen}
