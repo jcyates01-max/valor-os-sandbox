@@ -264,6 +264,16 @@ function ContractDetailPage() {
               Edit
             </ActionLink>
           )}
+          {status === "approved" && (
+            <button
+              type="button"
+              onClick={() => setDistributeOpen(true)}
+              className={actionButtonClasses("primary")}
+            >
+              <Send className="h-4 w-4" strokeWidth={3} />
+              Distribute to Vendors
+            </button>
+          )}
           <button
             type="button"
             onClick={() =>
