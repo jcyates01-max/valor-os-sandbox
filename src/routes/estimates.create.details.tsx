@@ -2499,6 +2499,12 @@ function TradesCard({
   onAddElectricAddon,
   onUpdateElectricAddonAmount,
   onRemoveElectricAddon,
+  electricNote,
+  onElectricNoteChange,
+  gasNote,
+  onGasNoteChange,
+  plumbingNote,
+  onPlumbingNoteChange,
 }: {
   electric: ElectricState | null;
   gas: GasState | null;
@@ -2513,6 +2519,13 @@ function TradesCard({
   onAddElectricAddon: (catalogId: string) => void;
   onUpdateElectricAddonAmount: (rowId: string, v: number | null) => void;
   onRemoveElectricAddon: (rowId: string) => void;
+  electricNote: string;
+  onElectricNoteChange: (next: string) => void;
+  gasNote: string;
+  onGasNoteChange: (next: string) => void;
+  plumbingNote: string;
+  onPlumbingNoteChange: (next: string) => void;
+
 }) {
   const filledFlags: boolean[] = [];
   if (electric) filledFlags.push(electric.amount !== "");
