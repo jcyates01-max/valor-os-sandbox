@@ -168,18 +168,18 @@ export function DistributeVendorsDialog({
         const sendsRes = vendorIds.length
           ? await supabase
               .from("vendor_sends")
-              .select("vendor_id, created_at")
+              .select("vendor_id, sent_at")
               .eq("estimate_id", estimateId)
               .in("vendor_id", vendorIds)
-              .order("created_at", { ascending: false })
-          : { data: [] as { vendor_id: string; created_at: string }[], error: null };
+              .order("sent_at", { ascending: false })
+          : { data: [] as { vendor_id: string; sent_at: string }[], error: null };
         if (sendsRes.error) throw new Error(sendsRes.error.message);
         const lastByVendor = new Map<string, string>();
         for (const s of (sendsRes.data ?? []) as {
           vendor_id: string;
-          created_at: string;
+          sent_at: string;
         }[]) {
-          if (!lastByVendor.has(s.vendor_id)) lastByVendor.set(s.vendor_id, s.created_at);
+          if (!lastByVendor.has(s.vendor_id)) lastByVendor.set(s.vendor_id, s.sent_at);
         }
 
         const built: RowState[] = [];
