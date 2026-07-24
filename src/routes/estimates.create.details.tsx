@@ -1612,28 +1612,14 @@ function DetailsStep() {
             onAddElectricAddon={addElectricAddon}
             onUpdateElectricAddonAmount={updateElectricAddonAmount}
             onRemoveElectricAddon={removeElectricAddon}
+            electricNote={vendorNotes.electric}
+            onElectricNoteChange={(v) => setVendorNotes({ ...vendorNotes, electric: v })}
+            gasNote={vendorNotes.gas}
+            onGasNoteChange={(v) => setVendorNotes({ ...vendorNotes, gas: v })}
+            plumbingNote={vendorNotes.plumbing}
+            onPlumbingNoteChange={(v) => setVendorNotes({ ...vendorNotes, plumbing: v })}
           />
-          {electric && (
-            <VendorNoteCard
-              title="Electric vendor note"
-              value={vendorNotes.electric}
-              onChange={(v) => setVendorNotes({ ...vendorNotes, electric: v })}
-            />
-          )}
-          {gas && (
-            <VendorNoteCard
-              title="Gas vendor note"
-              value={vendorNotes.gas}
-              onChange={(v) => setVendorNotes({ ...vendorNotes, gas: v })}
-            />
-          )}
-          {plumbing && (
-            <VendorNoteCard
-              title="Plumbing vendor note"
-              value={vendorNotes.plumbing}
-              onChange={(v) => setVendorNotes({ ...vendorNotes, plumbing: v })}
-            />
-          )}
+
         </SectionGroup>
       )}
       <SectionGroup title="Appliances">
@@ -2513,6 +2499,12 @@ function TradesCard({
   onAddElectricAddon,
   onUpdateElectricAddonAmount,
   onRemoveElectricAddon,
+  electricNote,
+  onElectricNoteChange,
+  gasNote,
+  onGasNoteChange,
+  plumbingNote,
+  onPlumbingNoteChange,
 }: {
   electric: ElectricState | null;
   gas: GasState | null;
@@ -2527,6 +2519,13 @@ function TradesCard({
   onAddElectricAddon: (catalogId: string) => void;
   onUpdateElectricAddonAmount: (rowId: string, v: number | null) => void;
   onRemoveElectricAddon: (rowId: string) => void;
+  electricNote: string;
+  onElectricNoteChange: (next: string) => void;
+  gasNote: string;
+  onGasNoteChange: (next: string) => void;
+  plumbingNote: string;
+  onPlumbingNoteChange: (next: string) => void;
+
 }) {
   const filledFlags: boolean[] = [];
   if (electric) filledFlags.push(electric.amount !== "");
@@ -2657,88 +2656,110 @@ function TradesCard({
               onUpdateAmount={onUpdateElectricAddonAmount}
               onRemove={onRemoveElectricAddon}
             />
+            <VendorNoteCard
+              title="Electric vendor note"
+              value={electricNote}
+              onChange={onElectricNoteChange}
+            />
+
           </div>
         )}
         {gas && (
-          <TradeBlock title="Gas">
-            <TradeTierSelect
-              label="Gas tier"
-              options={gasTiers.map((t) => ({
-                id: t.id,
-                label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
-              }))}
-              value={gas.gas_tier_id}
-              onChange={pickGasTier}
-            />
-            <FormulaNumberInput
-              label="Amount"
-              value={gas.amount === "" ? null : Number(gas.amount)}
-              opts={{ min: 0 }}
-              suffix="$"
-              onCommit={editGasAmount}
-            />
-            <div className="flex flex-col gap-1.5">
-              <Label>Trips (from tier)</Label>
-              <div className="h-9 flex items-center rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)] px-3 text-[14px] font-mono tabular-nums text-[var(--brand-muted)]">
-                {gas.tier_trip_count == null ? "—" : gas.tier_trip_count}
-              </div>
-            </div>
-            <TradeResetRow
-              show={gas.is_overridden}
-              label="Reset to tier"
-              onClick={resetGas}
-            />
-          </TradeBlock>
-        )}
-        {plumbing && (
-          <TradeBlock title="Plumbing">
-            <FormulaNumberInput
-              label="Amount"
-              value={plumbing.amount === "" ? null : Number(plumbing.amount)}
-              opts={{ min: 0 }}
-              suffix="$"
-              onCommit={editPlumbingAmount}
-            />
-            <TradeResetRow
-              show={plumbing.is_overridden || Number(plumbing.amount) !== PLUMBING_DEFAULT}
-              label={`Reset to $${PLUMBING_DEFAULT}`}
-              onClick={resetPlumbing}
-            />
-            <TradeTierSelect
-              label="Sink"
-              options={[
-                { id: "none", label: "None" },
-                { id: "standard", label: "Standard sink (bar/prep)" },
-                { id: "full", label: "Full-size kitchen sink" },
-              ]}
-              value={plumbing.sink_choice}
-              onChange={(v) => pickSink(v as SinkChoice)}
-            />
-            <TradeTierSelect
-              label="Faucet"
-              options={[
-                { id: "none", label: "None" },
-                { id: "standard", label: "Standard faucet" },
-                { id: "allowance", label: "Faucet allowance" },
-              ]}
-              value={plumbing.faucet_choice}
-              onChange={(v) => pickFaucet(v as FaucetChoice)}
-            />
-            {plumbing.faucet_choice === "allowance" && (
+          <div className="space-y-3">
+            <TradeBlock title="Gas">
+              <TradeTierSelect
+                label="Gas tier"
+                options={gasTiers.map((t) => ({
+                  id: t.id,
+                  label: `${t.label} — $${Number(t.default_amount).toFixed(0)}`,
+                }))}
+                value={gas.gas_tier_id}
+                onChange={pickGasTier}
+              />
               <FormulaNumberInput
-                label="Faucet allowance"
-                value={
-                  plumbing.faucet_allowance_amount === ""
-                    ? null
-                    : Number(plumbing.faucet_allowance_amount)
-                }
+                label="Amount"
+                value={gas.amount === "" ? null : Number(gas.amount)}
                 opts={{ min: 0 }}
                 suffix="$"
-                onCommit={editFaucetAllowance}
+                onCommit={editGasAmount}
               />
-            )}
-          </TradeBlock>
+              <div className="flex flex-col gap-1.5">
+                <Label>Trips (from tier)</Label>
+                <div className="h-9 flex items-center rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)] px-3 text-[14px] font-mono tabular-nums text-[var(--brand-muted)]">
+                  {gas.tier_trip_count == null ? "—" : gas.tier_trip_count}
+                </div>
+              </div>
+              <TradeResetRow
+                show={gas.is_overridden}
+                label="Reset to tier"
+                onClick={resetGas}
+              />
+            </TradeBlock>
+            <VendorNoteCard
+              title="Gas vendor note"
+              value={gasNote}
+              onChange={onGasNoteChange}
+            />
+          </div>
         )}
+
+        {plumbing && (
+          <div className="space-y-3">
+            <TradeBlock title="Plumbing">
+              <FormulaNumberInput
+                label="Amount"
+                value={plumbing.amount === "" ? null : Number(plumbing.amount)}
+                opts={{ min: 0 }}
+                suffix="$"
+                onCommit={editPlumbingAmount}
+              />
+              <TradeResetRow
+                show={plumbing.is_overridden || Number(plumbing.amount) !== PLUMBING_DEFAULT}
+                label={`Reset to $${PLUMBING_DEFAULT}`}
+                onClick={resetPlumbing}
+              />
+              <TradeTierSelect
+                label="Sink"
+                options={[
+                  { id: "none", label: "None" },
+                  { id: "standard", label: "Standard sink (bar/prep)" },
+                  { id: "full", label: "Full-size kitchen sink" },
+                ]}
+                value={plumbing.sink_choice}
+                onChange={(v) => pickSink(v as SinkChoice)}
+              />
+              <TradeTierSelect
+                label="Faucet"
+                options={[
+                  { id: "none", label: "None" },
+                  { id: "standard", label: "Standard faucet" },
+                  { id: "allowance", label: "Faucet allowance" },
+                ]}
+                value={plumbing.faucet_choice}
+                onChange={(v) => pickFaucet(v as FaucetChoice)}
+              />
+              {plumbing.faucet_choice === "allowance" && (
+                <FormulaNumberInput
+                  label="Faucet allowance"
+                  value={
+                    plumbing.faucet_allowance_amount === ""
+                      ? null
+                      : Number(plumbing.faucet_allowance_amount)
+                  }
+                  opts={{ min: 0 }}
+                  suffix="$"
+                  onCommit={editFaucetAllowance}
+                />
+              )}
+            </TradeBlock>
+            <VendorNoteCard
+              title="Plumbing vendor note"
+              value={plumbingNote}
+              onChange={onPlumbingNoteChange}
+            />
+          </div>
+        )}
+
       </div>
     </CardShell>
   );
