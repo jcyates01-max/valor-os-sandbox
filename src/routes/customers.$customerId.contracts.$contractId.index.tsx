@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, FileText, Pencil, Trash2, X } from "lucide-react";
+import { ArrowLeft, FileText, Pencil, Send, Trash2, X } from "lucide-react";
 import {
   DeleteContractDialog,
   type PendingContractDelete,
 } from "@/components/valor/DeleteContractDialog";
+import { DistributeVendorsDialog } from "@/components/valor/DistributeVendorsDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
@@ -76,6 +77,7 @@ function ContractDetailPage() {
   const navigate = useNavigate();
   const [pendingContractDelete, setPendingContractDelete] =
     useState<PendingContractDelete | null>(null);
+  const [distributeOpen, setDistributeOpen] = useState(false);
   const [row, setRow] = useState<(ContractRow & { frameplan_file_id: string | null }) | null>(null);
   const [estimateName, setEstimateName] = useState<string | null>(null);
   const [frameplan, setFrameplan] = useState<FrameplanRef | null>(null);
@@ -261,6 +263,16 @@ function ContractDetailPage() {
               <Pencil className="h-4 w-4" strokeWidth={3} />
               Edit
             </ActionLink>
+          )}
+          {status === "approved" && (
+            <button
+              type="button"
+              onClick={() => setDistributeOpen(true)}
+              className={actionButtonClasses("primary")}
+            >
+              <Send className="h-4 w-4" strokeWidth={3} />
+              Distribute to Vendors
+            </button>
           )}
           <button
             type="button"
@@ -589,6 +601,14 @@ function ContractDetailPage() {
             replace: true,
           });
         }}
+      />
+
+      <DistributeVendorsDialog
+        open={distributeOpen}
+        onOpenChange={setDistributeOpen}
+        customerId={customerId}
+        contractId={row.id}
+        estimateId={row.estimate_id}
       />
     </main>
   );
