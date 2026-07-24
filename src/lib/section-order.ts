@@ -16,10 +16,10 @@ const SECTION_ORDER: readonly string[] = [
   "paver repair",
   "electric",
   "plumbing",
+  "gas",
   "countertop",
   "backsplash",
   "appliances",
-  "gas",
   "ventilation hood",    // also matches "Ventilation / Hood"
   "labor",
 ];
