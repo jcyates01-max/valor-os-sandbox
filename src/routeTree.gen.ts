@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TakeoffTestRouteImport } from './routes/takeoff-test'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EstimatesIndexRouteImport } from './routes/estimates.index'
+import { Route as VendorTokenRouteImport } from './routes/vendor.$token'
 import { Route as EstimatesNewRouteImport } from './routes/estimates.new'
 import { Route as EstimatesCreateRouteImport } from './routes/estimates.create'
 import { Route as EstimatesEstimateIdRouteImport } from './routes/estimates.$estimateId'
@@ -42,6 +43,11 @@ const IndexRoute = IndexRouteImport.update({
 const EstimatesIndexRoute = EstimatesIndexRouteImport.update({
   id: '/estimates/',
   path: '/estimates/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VendorTokenRoute = VendorTokenRouteImport.update({
+  id: '/vendor/$token',
+  path: '/vendor/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EstimatesNewRoute = EstimatesNewRouteImport.update({
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/estimates/$estimateId': typeof EstimatesEstimateIdRoute
   '/estimates/create': typeof EstimatesCreateRouteWithChildren
   '/estimates/new': typeof EstimatesNewRoute
+  '/vendor/$token': typeof VendorTokenRoute
   '/estimates/': typeof EstimatesIndexRoute
   '/customers/$customerId/edit': typeof CustomersCustomerIdEditRoute
   '/customers/$customerId/notes': typeof CustomersCustomerIdNotesRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/customers/new': typeof CustomersNewRoute
   '/estimates/$estimateId': typeof EstimatesEstimateIdRoute
   '/estimates/new': typeof EstimatesNewRoute
+  '/vendor/$token': typeof VendorTokenRoute
   '/estimates': typeof EstimatesIndexRoute
   '/customers/$customerId/edit': typeof CustomersCustomerIdEditRoute
   '/customers/$customerId/notes': typeof CustomersCustomerIdNotesRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/estimates/$estimateId': typeof EstimatesEstimateIdRoute
   '/estimates/create': typeof EstimatesCreateRouteWithChildren
   '/estimates/new': typeof EstimatesNewRoute
+  '/vendor/$token': typeof VendorTokenRoute
   '/estimates/': typeof EstimatesIndexRoute
   '/customers/$customerId/edit': typeof CustomersCustomerIdEditRoute
   '/customers/$customerId/notes': typeof CustomersCustomerIdNotesRoute
@@ -203,6 +212,7 @@ export interface FileRouteTypes {
     | '/estimates/$estimateId'
     | '/estimates/create'
     | '/estimates/new'
+    | '/vendor/$token'
     | '/estimates/'
     | '/customers/$customerId/edit'
     | '/customers/$customerId/notes'
@@ -222,6 +232,7 @@ export interface FileRouteTypes {
     | '/customers/new'
     | '/estimates/$estimateId'
     | '/estimates/new'
+    | '/vendor/$token'
     | '/estimates'
     | '/customers/$customerId/edit'
     | '/customers/$customerId/notes'
@@ -243,6 +254,7 @@ export interface FileRouteTypes {
     | '/estimates/$estimateId'
     | '/estimates/create'
     | '/estimates/new'
+    | '/vendor/$token'
     | '/estimates/'
     | '/customers/$customerId/edit'
     | '/customers/$customerId/notes'
@@ -265,6 +277,7 @@ export interface RootRouteChildren {
   EstimatesEstimateIdRoute: typeof EstimatesEstimateIdRoute
   EstimatesCreateRoute: typeof EstimatesCreateRouteWithChildren
   EstimatesNewRoute: typeof EstimatesNewRoute
+  VendorTokenRoute: typeof VendorTokenRoute
   EstimatesIndexRoute: typeof EstimatesIndexRoute
 }
 
@@ -289,6 +302,13 @@ declare module '@tanstack/react-router' {
       path: '/estimates'
       fullPath: '/estimates/'
       preLoaderRoute: typeof EstimatesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vendor/$token': {
+      id: '/vendor/$token'
+      path: '/vendor/$token'
+      fullPath: '/vendor/$token'
+      preLoaderRoute: typeof VendorTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/estimates/new': {
@@ -456,6 +476,7 @@ const rootRouteChildren: RootRouteChildren = {
   EstimatesEstimateIdRoute: EstimatesEstimateIdRoute,
   EstimatesCreateRoute: EstimatesCreateRouteWithChildren,
   EstimatesNewRoute: EstimatesNewRoute,
+  VendorTokenRoute: VendorTokenRoute,
   EstimatesIndexRoute: EstimatesIndexRoute,
 }
 export const routeTree = rootRouteImport
