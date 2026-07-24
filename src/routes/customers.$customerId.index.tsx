@@ -137,6 +137,7 @@ function CustomerOverview() {
   const [nudgeOpen, setNudgeOpen] = useState(false);
   const [nudgeChoice, setNudgeChoice] = useState<string | null>(null);
   const [nudgeBusy, setNudgeBusy] = useState(false);
+  const [distributeContract, setDistributeContract] = useState<ContractSummary | null>(null);
   useEffect(() => {
     if (customerProgress && selectedKey === null) {
       setSelectedKey(customerProgress.nextUp.itemKey ?? "customer_info");
