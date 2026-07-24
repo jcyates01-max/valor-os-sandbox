@@ -687,12 +687,17 @@ export async function recomputeLines(jobId: string): Promise<void> {
         allLines.push(...stdLines);
       }
 
-      // Customer-document grouping: co-locate the plumbing trade hook-up
-      // allowance and the sink/faucet fixture lines under a single "Plumbing"
-      // heading. The frozen pricing modules emit these into different sections
-      // ("trades" vs "materials"); we rebrand at the persistence layer only.
+      // Customer-document grouping: split the combined "trades" section
+      // emitted by the frozen pricing engine into per-trade sections
+      // (electric / gas / plumbing) and co-locate the plumbing sink/faucet
+      // fixture lines under the "Plumbing" heading. Rebrand at the
+      // persistence layer only — frozen modules are untouched.
       for (const l of allLines) {
-        if (
+        if (l.calcReference === "trade:electric" || l.calcReference.startsWith("trade:electric_addon:")) {
+          l.section = "electric";
+        } else if (l.calcReference === "trade:gas") {
+          l.section = "gas";
+        } else if (
           l.calcReference === "trade:plumbing" ||
           l.calcReference === "plumbing:sink" ||
           l.calcReference === "plumbing:faucet"
