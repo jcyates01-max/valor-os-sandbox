@@ -602,6 +602,14 @@ function ContractDetailPage() {
           });
         }}
       />
+
+      <DistributeVendorsDialog
+        open={distributeOpen}
+        onOpenChange={setDistributeOpen}
+        customerId={customerId}
+        contractId={row.id}
+        estimateId={row.estimate_id}
+      />
     </main>
   );
 }
