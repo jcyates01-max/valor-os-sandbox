@@ -7,6 +7,13 @@ import { recomputeLines } from "@/lib/recompute";
 import { ensureEditableJob } from "@/lib/ensureEditableJob";
 import { ownsSessionJob } from "@/lib/editSession";
 
+/** Target version for a write, plus id mappers for a just-made fork. */
+type Writable = {
+  jid: string;
+  lid: (id: string) => string;
+  cid: (id: string) => string;
+};
+
 
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { Trash2 } from "lucide-react";
