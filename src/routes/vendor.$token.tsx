@@ -331,7 +331,9 @@ function JobCard({
         )}
         {latest?.body && (
           <div className="mt-1 w-full truncate text-xs text-muted-foreground">
-            {latest.body}
+            {[formatShortDate(latest.createdAt), latest.body]
+              .filter(Boolean)
+              .join(" · ")}
           </div>
         )}
       </button>
