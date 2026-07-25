@@ -470,7 +470,7 @@ function ViewEstimate() {
               defaultCustomerId={estimate.customer_id}
             />
           )}
-          {!isPastVersion && estimate.status === "draft" && (
+          {!isPastVersion && String(estimate.status ?? "draft").toLowerCase() !== "archived" && (
             <ActionLink
               to="/estimates/create/setup"
               search={{ id: estimate.id }}
