@@ -5,6 +5,7 @@ import { useCreateEstimate } from "./-create-estimate/context";
 import { sortSections } from "@/lib/section-order";
 import { recomputeLines } from "@/lib/recompute";
 import { ensureEditableJob } from "@/lib/ensureEditableJob";
+import { ownsSessionJob } from "@/lib/editSession";
 
 
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
@@ -189,9 +190,26 @@ function ReviewStep() {
       const jt = ((est?.job_type as JobType) ?? DEFAULT_JOB_TYPE);
       setJobType(jt);
 
-      const editable = await ensureEditableJob(estimateId);
-      if (editable.forked && editable.banner) setForkBanner(editable.banner);
-      const jid = editable.jobId;
+      // Copy-on-write: arriving at Review is not itself a change. If nothing
+      // in this session touched the estimate, show the current version as-is
+      // (no recompute, no fork). Once the session owns a version — because an
+      // earlier step changed something — recompute lands on that version.
+      const { data: curJob, error: curErr } = await supabase
+        .from("jobs")
+        .select("id")
+        .eq("estimate_id", estimateId)
+        .eq("is_current_version", true)
+        .maybeSingle();
+      if (curErr) throw new Error(curErr.message);
+      if (!curJob) throw new Error("No current job version found.");
+      const sessionOwns = ownsSessionJob(estimateId, (curJob as { id: string }).id);
+
+      let jid = (curJob as { id: string }).id;
+      if (sessionOwns) {
+        const editable = await ensureEditableJob(estimateId);
+        if (editable.forked && editable.banner) setForkBanner(editable.banner);
+        jid = editable.jobId;
+      }
       setJobId(jid);
 
 
@@ -202,7 +220,7 @@ function ReviewStep() {
         .eq("job_id", jid);
       setUserCategories(((catRows ?? []) as { id: string; name: string }[]));
 
-      await recomputeLines(jid);
+      if (sessionOwns) await recomputeLines(jid);
       await loadLines(jid);
     } catch (e) {
       const err = e as { message?: string };
