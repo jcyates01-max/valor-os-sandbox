@@ -381,9 +381,21 @@ function DetailsStep() {
         if (cancelled) return;
         setJobType(jt);
 
-        const editable = await ensureEditableJob(estimateId);
-        if (editable.forked && editable.banner) setForkBanner(editable.banner);
-        const jid = editable.jobId;
+        // Read-only hydrate: never forks. Copy-on-write happens on the first
+        // actual write (see ensureWritableJob below).
+        const { data: curJob, error: curErr } = await supabase
+          .from("jobs")
+          .select("id")
+          .eq("estimate_id", estimateId)
+          .eq("is_current_version", true)
+          .maybeSingle();
+        if (curErr) throw new Error(curErr.message);
+        if (!curJob) {
+          setLoaded(true);
+          return;
+        }
+        const jid = (curJob as { id: string }).id;
+
         const { data: job, error: jobErr } = await supabase
           .from("jobs")
           .select(
