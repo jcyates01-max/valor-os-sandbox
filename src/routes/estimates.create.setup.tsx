@@ -26,9 +26,32 @@ type BacksplashType = "none" | "A" | "B" | "C" | "D";
 
 
 
+type VersionSnapInput = {
+  jobType: string;
+  gas: boolean;
+  electric: boolean;
+  plumbing: boolean;
+  backsplashType: string;
+  c22: number;
+  c23: number;
+  bw: number;
+  cols: number;
+  marginOverridePct: string;
+};
+
+// Fingerprint of every Setup field that lives on the VERSION (jobs row and
+// its children). Used to decide whether a save is an actual change.
+function snapOf(v: VersionSnapInput): string {
+  return JSON.stringify([
+    v.jobType, v.gas, v.electric, v.plumbing, v.backsplashType,
+    v.c22, v.c23, v.bw, v.cols, v.marginOverridePct.trim(),
+  ]);
+}
+
 function SetupStep() {
   const navigate = useNavigate();
-  const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
+  const { estimateId, setEstimateId, registerSaver, setForkBanner } = useCreateEstimate();
+
 
   // Resume from ?id=<uuid>, or pre-fill customer from ?customerId=<uuid>
   useEffect(() => {
