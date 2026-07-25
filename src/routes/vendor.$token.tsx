@@ -415,17 +415,19 @@ function ExpandedJob({
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Notes &amp; updates
           </div>
-          <div className="mt-2 space-y-3">
+          <div className="mt-2 space-y-4">
             {job.note && (
-              <div>
-                <div className="text-xs text-muted-foreground">From estimate</div>
-                <p className="mt-0.5 whitespace-pre-wrap text-sm italic text-muted-foreground">
+              <div className="rounded-md bg-muted/50 px-3 py-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  From estimate
+                </div>
+                <p className="mt-1 whitespace-pre-wrap text-sm italic text-muted-foreground">
                   {job.note}
                 </p>
               </div>
             )}
             {thread.map((entry, i) => {
-              const ts = formatTimestamp(entry.createdAt);
+              const ts = formatMetaStamp(entry.createdAt);
               const author =
                 entry.authorKind === "valor"
                   ? "Valor Construction"
@@ -433,15 +435,17 @@ function ExpandedJob({
                     ? vendorName ?? "Vendor"
                     : null;
               return (
-                <div key={i}>
-                  <p className="whitespace-pre-wrap text-sm text-foreground">
-                    {entry.body}
-                  </p>
-                  {(author || ts) && (
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {[author, ts].filter(Boolean).join(" · ")}
+                <div key={i} className="border-l-2 border-teal pl-3">
+                  {(ts || author) && (
+                    <div className="text-[11px] uppercase tracking-wide">
+                      {ts && <span className="font-semibold text-foreground">{ts}</span>}
+                      {ts && author && <span className="text-muted-foreground"> · </span>}
+                      {author && <span className="text-muted-foreground">{author}</span>}
                     </div>
                   )}
+                  <p className="mt-1 whitespace-pre-wrap text-sm font-medium text-foreground">
+                    {entry.body}
+                  </p>
                 </div>
               );
             })}
