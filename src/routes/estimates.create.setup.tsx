@@ -13,6 +13,9 @@ import {
   suggestEstimateName as suggestName,
   uniqueEstimateName as uniqueName,
 } from "@/lib/estimateName";
+import { ensureEditableJob } from "@/lib/ensureEditableJob";
+import { claimSessionJob } from "@/lib/editSession";
+
 
 export const Route = createFileRoute("/estimates/create/setup")({
   component: SetupStep,
