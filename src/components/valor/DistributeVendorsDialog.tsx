@@ -43,12 +43,20 @@ type LineRow = {
   description: string | null;
 };
 
+type ThreadNote = {
+  id: string;
+  body: string | null;
+  created_at: string | null;
+};
+
 type RowState = {
   trade: TradeKey;
   vendor: VendorRow;
   checked: boolean;
-  note: string;
-  originalNote: string;
+  specNote: string;
+  thread: ThreadNote[];
+  earlierCount: number;
+  draft: string;
   lastSent: string | null;
   templateDate: string;
   installDate: string;
@@ -70,6 +78,12 @@ function fmtDate(iso: string | null): string {
   return Number.isNaN(d.getTime()) ? "Never" : d.toLocaleDateString();
 }
 
+function fmtStamp(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString();
+}
+
 function detectTrades(job_type: string | null, lines: LineRow[]): TradeKey[] {
   const trades: TradeKey[] = [];
   const sect = (l: LineRow) => (l.section ?? "").trim().toLowerCase();
@@ -89,7 +103,6 @@ function detectTrades(job_type: string | null, lines: LineRow[]): TradeKey[] {
   return trades;
 }
 
-
 export function DistributeVendorsDialog({
   open,
   onOpenChange,
@@ -101,7 +114,6 @@ export function DistributeVendorsDialog({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rows, setRows] = useState<RowState[]>([]);
   const [projectLabel, setProjectLabel] = useState<string>("");
-  const [jobId, setJobId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -122,14 +134,27 @@ export function DistributeVendorsDialog({
         if (!est) throw new Error("Estimate not found");
         const label = est.name ?? "Estimate";
 
-        const jobRes = await supabase
-          .from("jobs")
-          .select(
-            "id, vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas",
-          )
-          .eq("estimate_id", estimateId)
-          .eq("is_current_version", true)
+        // Pinned version: the contract's source_job_id, falling back to the
+        // estimate's current version when null.
+        const contractRes = await supabase
+          .from("contracts")
+          .select("source_job_id")
+          .eq("id", contractId)
           .maybeSingle();
+        if (contractRes.error) throw new Error(contractRes.error.message);
+        const pinnedId =
+          (contractRes.data as { source_job_id: string | null } | null)?.source_job_id ?? null;
+
+        const jobSel =
+          "id, vendor_note_granite, vendor_note_plumbing, vendor_note_electric, vendor_note_gas";
+        const jobRes = pinnedId
+          ? await supabase.from("jobs").select(jobSel).eq("id", pinnedId).maybeSingle()
+          : await supabase
+              .from("jobs")
+              .select(jobSel)
+              .eq("estimate_id", estimateId)
+              .eq("is_current_version", true)
+              .maybeSingle();
         if (jobRes.error) throw new Error(jobRes.error.message);
         const job = jobRes.data as
           | {
@@ -140,7 +165,7 @@ export function DistributeVendorsDialog({
               vendor_note_gas: string | null;
             }
           | null;
-        if (!job) throw new Error("Current estimate version not found");
+        if (!job) throw new Error("Pinned estimate version not found");
 
         const linesRes = await supabase
           .from("line_items")
@@ -153,7 +178,6 @@ export function DistributeVendorsDialog({
         if (trades.length === 0) {
           if (cancelled) return;
           setProjectLabel(label);
-          setJobId(job.id);
           setRows([]);
           setLoading(false);
           return;
@@ -184,20 +208,39 @@ export function DistributeVendorsDialog({
           if (!lastByVendor.has(s.vendor_id)) lastByVendor.set(s.vendor_id, s.sent_at);
         }
 
+        // Thread: vendor_notes for this estimate, per trade.
+        const notesRes = await supabase
+          .from("vendor_notes")
+          .select("id, trade, body, created_at")
+          .eq("estimate_id", estimateId)
+          .in("trade", trades)
+          .order("created_at", { ascending: true });
+        if (notesRes.error) throw new Error(notesRes.error.message);
+        const notesByTrade = new Map<string, ThreadNote[]>();
+        for (const n of (notesRes.data ?? []) as Array<ThreadNote & { trade: string | null }>) {
+          const key = (n.trade ?? "").toLowerCase();
+          const arr = notesByTrade.get(key) ?? [];
+          arr.push({ id: n.id, body: n.body, created_at: n.created_at });
+          notesByTrade.set(key, arr);
+        }
+
         const built: RowState[] = [];
         for (const trade of trades) {
           const v = vendors.find((x) => x.trade === trade);
           if (!v) continue;
-          const note =
+          const specNote =
             trade === "hdpe"
               ? ""
-              : (job[NOTE_COLUMN[trade] as keyof typeof job] as string | null) ?? "";
+              : ((job[NOTE_COLUMN[trade] as keyof typeof job] as string | null) ?? "");
+          const all = notesByTrade.get(trade) ?? [];
           built.push({
             trade,
             vendor: v,
             checked: false,
-            note: note ?? "",
-            originalNote: note ?? "",
+            specNote: specNote ?? "",
+            thread: all.slice(-3),
+            earlierCount: Math.max(0, all.length - 3),
+            draft: "",
             lastSent: lastByVendor.get(v.id) ?? null,
             templateDate: "",
             installDate: "",
@@ -208,7 +251,6 @@ export function DistributeVendorsDialog({
 
         if (cancelled) return;
         setProjectLabel(label);
-        setJobId(job.id);
         setRows(built);
       } catch (e) {
         if (!cancelled) setLoadError((e as Error).message);
@@ -219,47 +261,59 @@ export function DistributeVendorsDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, estimateId]);
+  }, [open, estimateId, contractId]);
 
   const checkedCount = useMemo(() => rows.filter((r) => r.checked).length, [rows]);
+  const draftCount = useMemo(
+    () => rows.filter((r) => r.draft.trim().length > 0).length,
+    [rows],
+  );
 
   function update(idx: number, patch: Partial<RowState>) {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
   }
 
   async function handleConfirm() {
-    if (checkedCount === 0 || !jobId) return;
+    if (checkedCount === 0 && draftCount === 0) return;
     setSubmitting(true);
+
+    const userRes = await supabase.auth.getUser();
+    const userId = userRes.data.user?.id ?? null;
+
     const results = await Promise.all(
       rows.map(async (r, idx) => {
-        if (!r.checked) return { idx, ok: true, skip: true };
+        const body = r.draft.trim();
+        if (!r.checked && body.length === 0) return { idx, ok: true };
         try {
-          if (r.trade !== "hdpe" && r.note !== r.originalNote) {
-            const col = NOTE_COLUMN[r.trade];
-            const upd = await supabase
-              .from("jobs")
-              .update({ [col]: r.note })
-              .eq("id", jobId);
-            if (upd.error) throw new Error(upd.error.message);
+          if (body.length > 0) {
+            const noteIns = await supabase.from("vendor_notes").insert({
+              estimate_id: estimateId,
+              trade: r.trade,
+              body,
+              created_by: userId,
+            });
+            if (noteIns.error) throw new Error(noteIns.error.message);
           }
-          const insert: Record<string, unknown> = {
-            vendor_id: r.vendor.id,
-            customer_id: customerId,
-            estimate_id: estimateId,
-            contract_id: contractId,
-            project_label: projectLabel,
-            email_to: r.vendor.email,
-            subject: null,
-            note_snapshot: r.note,
-            template_date: r.templateDate || null,
-            install_date: r.installDate || null,
-            requested_delivery_date: r.requestedDeliveryDate || null,
-          };
-          const ins = await supabase.from("vendor_sends").insert(insert);
-          if (ins.error) throw new Error(ins.error.message);
-          return { idx, ok: true, skip: false };
+          if (r.checked) {
+            const insert: Record<string, unknown> = {
+              vendor_id: r.vendor.id,
+              customer_id: customerId,
+              estimate_id: estimateId,
+              contract_id: contractId,
+              project_label: projectLabel,
+              email_to: r.vendor.email,
+              subject: null,
+              note_snapshot: body.length > 0 ? body : null,
+              template_date: r.templateDate || null,
+              install_date: r.installDate || null,
+              requested_delivery_date: r.requestedDeliveryDate || null,
+            };
+            const ins = await supabase.from("vendor_sends").insert(insert);
+            if (ins.error) throw new Error(ins.error.message);
+          }
+          return { idx, ok: true };
         } catch (e) {
-          return { idx, ok: false, skip: false, message: (e as Error).message };
+          return { idx, ok: false, message: (e as Error).message };
         }
       }),
     );
@@ -276,9 +330,17 @@ export function DistributeVendorsDialog({
       toast.error(`Failed for ${failures.length} vendor(s). See details below.`);
       return;
     }
-    toast.success("Distribution recorded — vendor portals updated");
+    toast.success(
+      checkedCount > 0
+        ? "Distribution recorded — vendor portals updated"
+        : "Updates saved",
+    );
     onOpenChange(false);
   }
+
+  const confirmLabel =
+    checkedCount > 0 ? `Record distribution (${checkedCount})` : "Save updates";
+  const confirmDisabled = submitting || (checkedCount === 0 && draftCount === 0);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !submitting && onOpenChange(o)}>
@@ -331,19 +393,47 @@ export function DistributeVendorsDialog({
                   </div>
                 </div>
 
-                {r.trade !== "hdpe" && (
+                {r.trade !== "hdpe" && r.specNote.trim().length > 0 && (
                   <div>
-                    <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Note
-                    </label>
-                    <Textarea
-                      rows={3}
-                      value={r.note}
-                      onChange={(e) => update(idx, { note: e.target.value })}
-                      disabled={submitting}
-                    />
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      From estimate
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap rounded-[4px] border border-border bg-muted/40 px-2 py-1.5 text-sm text-foreground">
+                      {r.specNote}
+                    </p>
                   </div>
                 )}
+
+                {(r.thread.length > 0 || r.earlierCount > 0) && (
+                  <div className="space-y-1.5">
+                    {r.earlierCount > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        +{r.earlierCount} earlier
+                      </p>
+                    )}
+                    {r.thread.map((n) => (
+                      <div key={n.id} className="text-sm">
+                        <p className="text-[11px] text-muted-foreground">
+                          {fmtStamp(n.created_at)} · Valor
+                        </p>
+                        <p className="whitespace-pre-wrap text-foreground">{n.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Add an update…
+                  </label>
+                  <Textarea
+                    rows={3}
+                    value={r.draft}
+                    placeholder="Add an update…"
+                    onChange={(e) => update(idx, { draft: e.target.value })}
+                    disabled={submitting}
+                  />
+                </div>
 
                 {r.trade === "granite" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -410,9 +500,9 @@ export function DistributeVendorsDialog({
             type="button"
             className={actionButtonClasses("primary")}
             onClick={handleConfirm}
-            disabled={submitting || checkedCount === 0 || !jobId}
+            disabled={confirmDisabled}
           >
-            {submitting ? "Recording…" : `Record distribution (${checkedCount})`}
+            {submitting ? "Saving…" : confirmLabel}
           </button>
         </DialogFooter>
       </DialogContent>
