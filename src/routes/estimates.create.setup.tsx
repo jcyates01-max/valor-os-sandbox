@@ -234,14 +234,27 @@ function SetupStep() {
           .single();
         if (jErr) throw new Error("jobs insert failed: " + jErr.message);
         jobId = j!.id as string;
+        // Born in this session → built in place, never forked.
+        claimSessionJob(currentEstId, jobId);
       } else {
-        jobId = existingJob.id as string;
+        // Copy-on-write: the first actual change in this session forks a new
+        // minor (drafts included). No change → no new version.
+        const snapNow = versionSnap();
+        if (snapNow !== versionSnapRef.current) {
+          const editable = await ensureEditableJob(currentEstId);
+          if (editable.forked && editable.banner) setForkBanner(editable.banner);
+          jobId = editable.jobId;
+        } else {
+          jobId = existingJob.id as string;
+        }
+        versionSnapRef.current = snapNow;
         const { error: jUErr } = await supabase
           .from("jobs")
           .update({ takeoff_name: trimmedName, markup_override_pct: markupOverride })
           .eq("id", jobId);
         if (jUErr) throw new Error("jobs update failed: " + jUErr.message);
       }
+
 
       // 3) Structure rows — framed only; on HDPE and blank paths, purge
       const path = getJobPath(jobType);
