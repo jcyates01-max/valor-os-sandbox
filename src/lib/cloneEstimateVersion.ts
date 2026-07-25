@@ -34,40 +34,11 @@ function stripRow(row: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-/**
- * Bump the MINOR version segment in an estimate name.
- * Naming schema: "Customer Name | Project Type [version] | Month Year".
- *  - no token           → insert " V1.1"
- *  - existing " V{n}"   → replace with " V{n}.1"
- *  - existing " V{n}.{m}" → replace with " V{n}.{m+1}"
- * Majors (V2, V3, ...) are reserved for new-estimate collisions and are
- * NOT bumped here. Legacy names (no pipe format) fall back to a trailing
- * minor-bumped token.
- */
-export function bumpEstimateVersionMinor(name: string): string {
-  const tokenRe = /\s+V(\d+)(?:\.(\d+))?$/;
-  const bumpSegment = (seg: string): string => {
-    const m = seg.match(tokenRe);
-    if (m) {
-      const major = Number(m[1]);
-      const minor = Number(m[2] ?? 0);
-      return seg.replace(tokenRe, ` V${major}.${minor + 1}`);
-    }
-    return `${seg} V1.1`;
-  };
+// NOTE: minor-version tokens are never written into estimates.name. Labels
+// (V2, V2.1, ...) are derived from jobs ordinals in
+// src/lib/estimateVersionLabel.ts. Only the MAJOR token is stored, and only
+// at creation/duplicate time (src/lib/estimateName.ts).
 
-  const parts = name.split(" | ");
-  if (parts.length === 3) {
-    // Legacy 3-part name ("... | Month Year") — bump mid, keep date tail.
-    const [left, mid, right] = parts;
-    return `${left} | ${bumpSegment(mid)} | ${right}`;
-  }
-  if (parts.length === 2) {
-    const [left, mid] = parts;
-    return `${left} | ${bumpSegment(mid)}`;
-  }
-  return bumpSegment(name);
-}
 
 
 /**
