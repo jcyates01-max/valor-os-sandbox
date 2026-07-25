@@ -498,6 +498,10 @@ export function DistributeVendorsDialog({
           </ul>
         )}
 
+        <p className="text-xs text-muted-foreground">
+          Updates post to the vendor portal. Distribution also records a send.
+        </p>
+
         <DialogFooter>
           <button
             type="button"
