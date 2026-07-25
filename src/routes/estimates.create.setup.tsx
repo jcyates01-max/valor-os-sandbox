@@ -144,16 +144,34 @@ function SetupStep() {
               ]);
             if (cancelled) return;
             const cabList = (cabs ?? []) as { kind: string }[];
-            setC22(cabList.filter((c) => c.kind === "2x2").length);
-            setC23(cabList.filter((c) => c.kind === "2x3").length);
-            setBw((backs ?? []).length);
-            setCols((clmns ?? []).length);
-            const bsT = bsRow?.type as BacksplashType | undefined;
-            setBacksplashType(bsT ?? "none");
+            const n22 = cabList.filter((c) => c.kind === "2x2").length;
+            const n23 = cabList.filter((c) => c.kind === "2x3").length;
+            const nBw = (backs ?? []).length;
+            const nCols = (clmns ?? []).length;
+            const bsT = (bsRow?.type as BacksplashType | undefined) ?? "none";
+            const mopct = mo == null ? "" : String(Math.round(Number(mo) * 10000) / 100);
+            setC22(n22);
+            setC23(n23);
+            setBw(nBw);
+            setCols(nCols);
+            setBacksplashType(bsT);
             setGas(!!gasRow);
             setElectric(!!elecRow);
             setPlumbing(!!plumbRow);
+            versionSnapRef.current = snapOf({
+              jobType: ((est.job_type as JobType) ?? DEFAULT_JOB_TYPE),
+              gas: !!gasRow,
+              electric: !!elecRow,
+              plumbing: !!plumbRow,
+              backsplashType: bsT,
+              c22: n22,
+              c23: n23,
+              bw: nBw,
+              cols: nCols,
+              marginOverridePct: mopct,
+            });
           }
+
         }
       }
       setLoaded(true);
