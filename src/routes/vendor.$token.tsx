@@ -348,9 +348,13 @@ function JobCard({
 function ExpandedJob({
   job,
   chips,
+  thread,
+  vendorName,
 }: {
   job: Job;
   chips: Array<{ label: string; value: string }>;
+  thread: ThreadEntry[];
+  vendorName: string | null;
 }) {
   const fullAddress = [
     job.customer.addressLine1,
