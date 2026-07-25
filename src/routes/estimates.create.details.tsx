@@ -993,11 +993,38 @@ function DetailsStep() {
     }
   }, [estimateId, remapLocalIds, setForkBanner]);
 
+  // Fingerprint of everything Details persists onto the version. A save whose
+  // fingerprint matches the hydrated one is not an actual change, so it must
+  // not fork a new version.
+  const detailsSnap = useCallback(
+    () =>
+      JSON.stringify([
+        cabinets, backwalls, columns, hdpe, finish, backsplash, schluterSticks,
+        ctSel, manualCt, electric, gas, plumbing, labor.rows, labor.adjustment,
+        vendorNotes,
+      ]),
+    [cabinets, backwalls, columns, hdpe, finish, backsplash, schluterSticks,
+      ctSel, manualCt, electric, gas, plumbing, labor, vendorNotes],
+  );
+  const detailsSnapRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (loaded && detailsSnapRef.current === null) detailsSnapRef.current = detailsSnap();
+  }, [loaded, detailsSnap]);
+
   const save = useCallback(async (): Promise<boolean> => {
     if (!estimateId || !jobIdRef.current) return true; // nothing to save yet
 
     setError(null);
     try {
+      const snapNow = detailsSnap();
+      const changed = detailsSnapRef.current === null || snapNow !== detailsSnapRef.current;
+      if (!changed) return true; // no-op save: never forks, never writes
+      const fork = await ensureWritableJob();
+      if (!fork) return true;
+      const jobId = fork.jobId;
+      const rid = (table: string, id: string) => fork.idMap?.[table]?.[id] ?? id;
+      detailsSnapRef.current = snapNow;
+
       const path = getJobPath(jobType);
       if (path === "framed_finished") {
         for (const r of cabinets) {
