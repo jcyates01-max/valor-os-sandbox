@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { resetEditSession } from "@/lib/editSession";
+
 
 export type StepSaver = () => Promise<boolean>;
 
@@ -17,6 +19,14 @@ export function CreateEstimateProvider({ children }: { children: ReactNode }) {
   const [estimateId, setEstimateId] = useState<string | null>(null);
   const [forkBanner, setForkBanner] = useState<string | null>(null);
   const saverRef = useRef<StepSaver | null>(null);
+
+  // A new editing session: nothing is session-owned until built or forked here.
+  useEffect(() => {
+    resetEditSession();
+    return () => resetEditSession();
+  }, []);
+
+
 
   const registerSaver = useCallback((fn: StepSaver | null) => {
     saverRef.current = fn;

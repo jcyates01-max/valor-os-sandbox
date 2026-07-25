@@ -1,11 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { rankJacketCandidates, type JacketProduct, type JacketRanking } from "@/lib/jacket";
 import { useCreateEstimate } from "./-create-estimate/context";
 import { ensureEditableJob } from "@/lib/ensureEditableJob";
+import type { ChildIdMap } from "@/lib/cloneEstimateVersion";
+
+/** The version a write must land on, plus the fork's old→new row id map. */
+type WritableJob = { jobId: string; idMap?: ChildIdMap };
+
+
 
 
 const JACKET_TRIGGER_CATEGORIES = new Set<string>([
@@ -381,9 +387,21 @@ function DetailsStep() {
         if (cancelled) return;
         setJobType(jt);
 
-        const editable = await ensureEditableJob(estimateId);
-        if (editable.forked && editable.banner) setForkBanner(editable.banner);
-        const jid = editable.jobId;
+        // Read-only hydrate: never forks. Copy-on-write happens on the first
+        // actual write (see ensureWritableJob below).
+        const { data: curJob, error: curErr } = await supabase
+          .from("jobs")
+          .select("id")
+          .eq("estimate_id", estimateId)
+          .eq("is_current_version", true)
+          .maybeSingle();
+        if (curErr) throw new Error(curErr.message);
+        if (!curJob) {
+          setLoaded(true);
+          return;
+        }
+        const jid = (curJob as { id: string }).id;
+
         const { data: job, error: jobErr } = await supabase
           .from("jobs")
           .select(
@@ -913,10 +931,100 @@ function DetailsStep() {
   const updateColumn = (id: string, patch: Partial<ColumnRow>) =>
     setColumns((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
+  // ---- Copy-on-write ------------------------------------------------------
+  // The first actual write in this session forks a new minor version (drafts
+  // included). Local row ids are re-pointed at the clone's rows so in-flight
+  // edits land on the new version, not the frozen one.
+  const jobIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    jobIdRef.current = jobId;
+  }, [jobId]);
+  const forkInFlight = useRef<Promise<WritableJob | null> | null>(null);
+
+  const remapLocalIds = useCallback((map: ChildIdMap) => {
+    const m = (t: string, id: string) => map[t]?.[id] ?? id;
+    setCabinets((rs) => rs.map((r) => ({ ...r, id: m("job_cabinets", r.id) })));
+    setBackwalls((rs) => rs.map((r) => ({ ...r, id: m("job_backwalls", r.id) })));
+    setColumns((rs) => rs.map((r) => ({ ...r, id: m("job_columns", r.id) })));
+    setBacksplash((b) => (b ? { ...b, id: m("job_backsplashes", b.id) } : b));
+    setElectricAddons((rs) => rs.map((r) => ({ ...r, id: m("job_electric_addons", r.id) })));
+    setAppliances((rs) => rs.map((r) => ({ ...r, id: m("job_appliances", r.id) })));
+    setJacketMeta((prev) => {
+      const next: Record<string, JacketMetaEntry> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        next[m("job_appliances", k)] = {
+          ...v,
+          grillRowId: m("job_appliances", v.grillRowId),
+        };
+      }
+      return next;
+    });
+    setJacketSuggestion((s) =>
+      s ? { ...s, grillRowId: m("job_appliances", s.grillRowId) } : s,
+    );
+    setLabor((prev) => ({
+      rows: prev.rows.map((r) => (r._isNew ? r : { ...r, id: m("job_labor", r.id) })),
+      adjustment: prev.adjustment,
+      loadedIds: prev.loadedIds.map((id) => m("job_labor", id)),
+    }));
+  }, []);
+
+  const ensureWritableJob = useCallback(async (): Promise<WritableJob | null> => {
+    if (!estimateId || !jobIdRef.current) return null;
+    if (forkInFlight.current) return forkInFlight.current;
+    const p = (async (): Promise<WritableJob> => {
+      const editable = await ensureEditableJob(estimateId);
+      if (editable.forked) {
+        if (editable.banner) setForkBanner(editable.banner);
+        remapLocalIds(editable.idMap ?? {});
+        jobIdRef.current = editable.jobId;
+        setJobId(editable.jobId);
+      }
+      return {
+        jobId: editable.jobId,
+        idMap: editable.forked ? (editable.idMap ?? {}) : undefined,
+      };
+    })();
+    forkInFlight.current = p;
+    try {
+      return await p;
+    } finally {
+      forkInFlight.current = null;
+    }
+  }, [estimateId, remapLocalIds, setForkBanner]);
+
+  // Fingerprint of everything Details persists onto the version. A save whose
+  // fingerprint matches the hydrated one is not an actual change, so it must
+  // not fork a new version.
+  const detailsSnap = useCallback(
+    () =>
+      JSON.stringify([
+        cabinets, backwalls, columns, hdpe, finish, backsplash, schluterSticks,
+        ctSel, manualCt, electric, gas, plumbing, labor.rows, labor.adjustment,
+        vendorNotes,
+      ]),
+    [cabinets, backwalls, columns, hdpe, finish, backsplash, schluterSticks,
+      ctSel, manualCt, electric, gas, plumbing, labor, vendorNotes],
+  );
+  const detailsSnapRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (loaded && detailsSnapRef.current === null) detailsSnapRef.current = detailsSnap();
+  }, [loaded, detailsSnap]);
+
   const save = useCallback(async (): Promise<boolean> => {
-    if (!estimateId || !jobId) return true; // nothing to save yet
+    if (!estimateId || !jobIdRef.current) return true; // nothing to save yet
+
     setError(null);
     try {
+      const snapNow = detailsSnap();
+      const changed = detailsSnapRef.current === null || snapNow !== detailsSnapRef.current;
+      if (!changed) return true; // no-op save: never forks, never writes
+      const fork = await ensureWritableJob();
+      if (!fork) return true;
+      const jobId = fork.jobId;
+      const rid = (table: string, id: string) => fork.idMap?.[table]?.[id] ?? id;
+      detailsSnapRef.current = snapNow;
+
       const path = getJobPath(jobType);
       if (path === "framed_finished") {
         for (const r of cabinets) {
@@ -932,7 +1040,7 @@ function DetailsStep() {
               linear_to_finish: r.linear_to_finish,
               corner_count: r.corner_count,
             })
-            .eq("id", r.id);
+            .eq("id", rid("job_cabinets", r.id));
           if (e) throw new Error("job_cabinets update failed: " + e.message);
         }
         for (const r of backwalls) {
@@ -945,7 +1053,7 @@ function DetailsStep() {
               linear_to_finish: r.linear_to_finish,
               corner_count: r.corner_count,
             })
-            .eq("id", r.id);
+            .eq("id", rid("job_backwalls", r.id));
           if (e) throw new Error("job_backwalls update failed: " + e.message);
         }
         for (const r of columns) {
@@ -956,7 +1064,7 @@ function DetailsStep() {
               support_bracket_length: r.support_bracket_length,
               support_bracket_count: r.support_bracket_count,
             })
-            .eq("id", r.id);
+            .eq("id", rid("job_columns", r.id));
           if (e) throw new Error("job_columns update failed: " + e.message);
         }
 
@@ -1041,7 +1149,7 @@ function DetailsStep() {
             ceiling_height: hasCeiling ? backsplash.ceiling_height : null,
             tile_waste_pct: hasTile ? backsplash.tile_waste_pct : null,
           })
-          .eq("id", backsplash.id);
+          .eq("id", rid("job_backsplashes", backsplash.id));
         if (bsErr) throw new Error("job_backsplashes update failed: " + bsErr.message);
       }
 
@@ -1173,7 +1281,7 @@ function DetailsStep() {
           const { error: e } = await supabase
             .from("job_labor")
             .delete()
-            .in("id", toDelete);
+            .in("id", toDelete.map((id) => rid("job_labor", id)));
           if (e) throw new Error("job_labor delete failed: " + e.message);
         }
         // 2) insert / update each current row
@@ -1203,7 +1311,7 @@ function DetailsStep() {
             const { error: e } = await supabase
               .from("job_labor")
               .update(payload)
-              .eq("id", r.id);
+              .eq("id", rid("job_labor", r.id));
             if (e) throw new Error("job_labor update failed: " + e.message);
           }
         }
@@ -1255,7 +1363,7 @@ function DetailsStep() {
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor, vendorNotes]);
+  }, [estimateId, ensureWritableJob, detailsSnap, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor, vendorNotes]);
 
   useEffect(() => {
     registerSaver(save);
@@ -1265,7 +1373,9 @@ function DetailsStep() {
   // Electric add-ons — immediate persistence (insert/update/delete)
   const addElectricAddon = useCallback(
     async (catalogId: string) => {
-      if (!jobId) return;
+      const fork = await ensureWritableJob();
+      if (!fork) return;
+      const jobId = fork.jobId;
       const cat = electricAddonsCatalog.find((c) => c.id === catalogId);
       if (!cat) return;
       const payload = {
@@ -1295,43 +1405,47 @@ function DetailsStep() {
         },
       ]);
     },
-    [jobId, electricAddonsCatalog],
+    [ensureWritableJob, electricAddonsCatalog],
   );
 
   const updateElectricAddonAmount = useCallback(
     async (rowId: string, v: number | null) => {
+      const fork = await ensureWritableJob();
+      const id = fork?.idMap?.job_electric_addons?.[rowId] ?? rowId;
       setElectricAddons((prev) =>
-        prev.map((r) =>
-          r.id === rowId ? { ...r, amount: v == null ? "" : String(v) } : r,
-        ),
+        prev.map((r) => (r.id === id ? { ...r, amount: v == null ? "" : String(v) } : r)),
       );
       const { error: e } = await supabase
         .from("job_electric_addons")
         .update({ amount: v })
-        .eq("id", rowId);
+        .eq("id", id);
       if (e) setError("Add-on amount update failed: " + e.message);
     },
-    [],
+    [ensureWritableJob],
   );
 
   const removeElectricAddon = useCallback(async (rowId: string) => {
+    const fork = await ensureWritableJob();
+    const id = fork?.idMap?.job_electric_addons?.[rowId] ?? rowId;
     const { error: e } = await supabase
       .from("job_electric_addons")
       .delete()
-      .eq("id", rowId);
+      .eq("id", id);
     if (e) {
       setError("Remove add-on failed: " + e.message);
       return;
     }
-    setElectricAddons((prev) => prev.filter((r) => r.id !== rowId));
-  }, []);
+    setElectricAddons((prev) => prev.filter((r) => r.id !== id));
+  }, [ensureWritableJob]);
 
   // Appliances — immediate persistence (insert/update/delete)
   // Low-level insert from a catalog row, used by the normal add flow AND by
   // the jacket auto-match / picker. Returns the inserted JobApplianceRow.
   const insertApplianceFromCatalog = useCallback(
     async (c: ApplianceCatalogRow, quantity: number): Promise<JobApplianceRow | null> => {
-      if (!jobId) return null;
+      const fork = await ensureWritableJob();
+      if (!fork) return null;
+      const jobId = fork.jobId;
       const qty = Math.max(1, Math.floor(quantity || 1));
       const discSnap = c.brand && c.brand in brandMarkups ? brandMarkups[c.brand] : null;
       const payload = {
@@ -1373,7 +1487,7 @@ function DetailsStep() {
       setAppliances((prev) => [...prev, row]);
       return row;
     },
-    [jobId, brandMarkups],
+    [ensureWritableJob, brandMarkups],
   );
 
   const addApplianceFromCatalog = useCallback(
@@ -1428,7 +1542,9 @@ function DetailsStep() {
 
   const addCustomAppliance = useCallback(
     async (input: { category: string; item_name: string; retail_price_map: number; quantity: number }) => {
-      if (!jobId) return;
+      const fork = await ensureWritableJob();
+      if (!fork) return;
+      const jobId = fork.jobId;
       const payload = {
         job_id: jobId,
         appliance_id: null,
@@ -1469,41 +1585,43 @@ function DetailsStep() {
         },
       ]);
     },
-    [jobId],
+    [ensureWritableJob],
   );
 
   const updateApplianceQuantity = useCallback(
     async (rowId: string, v: number | null) => {
       const q = v == null ? 0 : Math.max(0, Math.floor(v));
-      setAppliances((prev) =>
-        prev.map((r) => (r.id === rowId ? { ...r, quantity: q } : r)),
-      );
+      const fork = await ensureWritableJob();
+      const id = fork?.idMap?.job_appliances?.[rowId] ?? rowId;
+      setAppliances((prev) => prev.map((r) => (r.id === id ? { ...r, quantity: q } : r)));
       const { error: e } = await supabase
         .from("job_appliances")
         .update({ quantity: q })
-        .eq("id", rowId);
+        .eq("id", id);
       if (e) setError("Appliance quantity update failed: " + e.message);
     },
-    [],
+    [ensureWritableJob],
   );
 
   const removeAppliance = useCallback(async (rowId: string) => {
+    const fork = await ensureWritableJob();
+    const id = fork?.idMap?.job_appliances?.[rowId] ?? rowId;
     const { error: e } = await supabase
       .from("job_appliances")
       .delete()
-      .eq("id", rowId);
+      .eq("id", id);
     if (e) {
       setError("Remove appliance failed: " + e.message);
       return;
     }
-    setAppliances((prev) => prev.filter((r) => r.id !== rowId));
+    setAppliances((prev) => prev.filter((r) => r.id !== id));
     setJacketMeta((m) => {
-      if (!(rowId in m)) return m;
-      const { [rowId]: _drop, ...rest } = m;
+      if (!(id in m)) return m;
+      const { [id]: _drop, ...rest } = m;
       return rest;
     });
-    setJacketSuggestion((s) => (s && s.grillRowId === rowId ? null : s));
-  }, []);
+    setJacketSuggestion((s) => (s && s.grillRowId === id ? null : s));
+  }, [ensureWritableJob]);
 
   // Pick a jacket from the not-confident prompt — add the row, clear the suggestion.
   const pickJacketForSuggestion = useCallback(
@@ -1541,17 +1659,19 @@ function DetailsStep() {
       const newCat = appliancesCatalog.find((x) => x.id === newJacketCatalogId);
       if (!newCat) return;
       // Delete the current jacket row, then insert the replacement.
+      const fork = await ensureWritableJob();
+      const curId = fork?.idMap?.job_appliances?.[currentRowId] ?? currentRowId;
       const { error: e } = await supabase
         .from("job_appliances")
         .delete()
-        .eq("id", currentRowId);
+        .eq("id", curId);
       if (e) {
         setError("Swap jacket failed: " + e.message);
         return;
       }
-      setAppliances((prev) => prev.filter((r) => r.id !== currentRowId));
+      setAppliances((prev) => prev.filter((r) => r.id !== curId));
       setJacketMeta((m) => {
-        const { [currentRowId]: _drop, ...rest } = m;
+        const { [curId]: _drop, ...rest } = m;
         return rest;
       });
       const row = await insertApplianceFromCatalog(newCat, qty);
@@ -1562,7 +1682,7 @@ function DetailsStep() {
         }));
       }
     },
-    [jacketMeta, appliances, appliancesCatalog, insertApplianceFromCatalog],
+    [jacketMeta, appliances, appliancesCatalog, insertApplianceFromCatalog, ensureWritableJob],
   );
 
 
@@ -1802,6 +1922,7 @@ function DetailsStep() {
             {jobId ? (
               <CategoryBuilder
                 jobId={jobId}
+                ensureWritable={ensureWritableJob}
                 jobType={jobType}
                 laborRows={labor.rows}
                 onLaborCategoryAdd={(name) =>
@@ -3578,6 +3699,7 @@ function fmtUSD(n: number): string {
 
 function CategoryBuilder({
   jobId,
+  ensureWritable,
   jobType,
   laborRows,
   onLaborCategoryAdd,
@@ -3585,6 +3707,7 @@ function CategoryBuilder({
   onLaborCategoryDelete,
 }: {
   jobId: string;
+  ensureWritable?: () => Promise<WritableJob | null>;
   jobType?: JobType | string;
   laborRows?: LaborRow[];
   onLaborCategoryAdd?: (name: string) => void;
@@ -3592,6 +3715,16 @@ function CategoryBuilder({
   onLaborCategoryDelete?: (name: string) => void;
 }) {
   const syncLabor = jobType === "Remodel" || jobType === "Other";
+  // Copy-on-write: the first write in this session forks a new version, so
+  // every mutation resolves its target job + row ids through the fork map.
+  const writable = async () => {
+    const fork = (await ensureWritable?.()) ?? null;
+    return {
+      jid: fork?.jobId ?? jobId,
+      cid: (id: string) => fork?.idMap?.job_categories?.[id] ?? id,
+      lid: (id: string) => fork?.idMap?.line_items?.[id] ?? id,
+    };
+  };
   const [cats, setCats] = useState<CategoryRow[]>([]);
   const [lines, setLines] = useState<ManualLineRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -3653,9 +3786,10 @@ function CategoryBuilder({
       return;
     }
     const maxSort = cats.reduce((m, c) => Math.max(m, Number(c.sort_order) || 0), 0);
+    const { jid } = await writable();
     const { data, error } = await supabase
       .from("job_categories")
-      .insert({ job_id: jobId, name, sort_order: maxSort + 1 })
+      .insert({ job_id: jid, name, sort_order: maxSort + 1 })
       .select("id, name, sort_order")
       .single();
     if (error) {
@@ -3675,10 +3809,11 @@ function CategoryBuilder({
       setErr("A category with that name already exists.");
       return;
     }
+    const { jid, cid } = await writable();
     const { error: cErr } = await supabase
       .from("job_categories")
       .update({ name })
-      .eq("id", cat.id);
+      .eq("id", cid(cat.id));
     if (cErr) {
       setErr(cErr.message);
       return;
@@ -3686,7 +3821,7 @@ function CategoryBuilder({
     const { error: lErr } = await supabase
       .from("line_items")
       .update({ section: name })
-      .eq("job_id", jobId)
+      .eq("job_id", jid)
       .eq("line_source", "manual")
       .eq("section", cat.name);
     if (lErr) {
@@ -3714,7 +3849,8 @@ function CategoryBuilder({
         if (!ok) return;
       }
     }
-    const { error } = await supabase.from("job_categories").delete().eq("id", cat.id);
+    const { cid } = await writable();
+    const { error } = await supabase.from("job_categories").delete().eq("id", cid(cat.id));
     if (error) {
       setErr(error.message);
       return;
@@ -3732,9 +3868,10 @@ function CategoryBuilder({
     if (!swap) return;
     const a = Number(cat.sort_order);
     const b = Number(swap.sort_order);
+    const { cid } = await writable();
     const [uA, uB] = await Promise.all([
-      supabase.from("job_categories").update({ sort_order: b }).eq("id", cat.id),
-      supabase.from("job_categories").update({ sort_order: a }).eq("id", swap.id),
+      supabase.from("job_categories").update({ sort_order: b }).eq("id", cid(cat.id)),
+      supabase.from("job_categories").update({ sort_order: a }).eq("id", cid(swap.id)),
     ]);
     if (uA.error || uB.error) {
       setErr((uA.error || uB.error)!.message);
@@ -3750,10 +3887,11 @@ function CategoryBuilder({
   const addLine = async (cat: CategoryRow) => {
     const catLines = linesByCat.get(cat.name) ?? [];
     const maxSort = catLines.reduce((m, l) => Math.max(m, Number(l.sort_order) || 0), 0);
+    const { jid } = await writable();
     const { data, error } = await supabase
       .from("line_items")
       .insert({
-        job_id: jobId,
+        job_id: jid,
         section: cat.name,
         sort_order: maxSort + 1,
         line_source: "manual",
@@ -3785,17 +3923,19 @@ function CategoryBuilder({
     const lt = lineTotalOf(Number(q) || 0, Number(uc) || 0, Number(mp) || 0);
     const next: ManualLineRow = { ...row, ...patch, line_total: lt };
     setLines((prev) => prev.map((l) => (l.id === row.id ? next : l)));
+    const { lid } = await writable();
     const { error } = await supabase
       .from("line_items")
       .update({ ...patch, line_total: lt })
-      .eq("id", row.id);
+      .eq("id", lid(row.id));
     if (error) setErr(error.message);
   };
 
   const deleteLine = async (row: ManualLineRow) => {
     const prev = lines;
     setLines((p) => p.filter((l) => l.id !== row.id));
-    const { error } = await supabase.from("line_items").delete().eq("id", row.id);
+    const { lid } = await writable();
+    const { error } = await supabase.from("line_items").delete().eq("id", lid(row.id));
     if (error) {
       setErr(error.message);
       setLines(prev);
@@ -3809,9 +3949,10 @@ function CategoryBuilder({
     if (!swap) return;
     const a = Number(row.sort_order);
     const b = Number(swap.sort_order);
+    const { lid } = await writable();
     const [uA, uB] = await Promise.all([
-      supabase.from("line_items").update({ sort_order: b }).eq("id", row.id),
-      supabase.from("line_items").update({ sort_order: a }).eq("id", swap.id),
+      supabase.from("line_items").update({ sort_order: b }).eq("id", lid(row.id)),
+      supabase.from("line_items").update({ sort_order: a }).eq("id", lid(swap.id)),
     ]);
     if (uA.error || uB.error) {
       setErr((uA.error || uB.error)!.message);

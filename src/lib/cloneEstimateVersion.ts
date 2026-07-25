@@ -71,6 +71,13 @@ export function bumpEstimateVersionMinor(name: string): string {
 
 
 /**
+ * Maps source child-row ids to their clone's ids, per table:
+ *   { job_cabinets: { "<old-id>": "<new-id>" } }
+ * Callers holding row ids in local state use this to re-point after a fork.
+ */
+export type ChildIdMap = Record<string, Record<string, string>>;
+
+/**
  * Copy a jobs row (with all job_* children AND line_items) into a NEW jobs
  * row. Manual lines and every display/override field are preserved exactly;
  * no recompute. Overrides let callers set the target estimate_id,
@@ -88,7 +95,9 @@ export async function copyJobWithChildren(
     version_number?: number;
     is_current_version?: boolean;
   },
+  idMapOut?: ChildIdMap,
 ): Promise<string> {
+
   const { data: src, error: srcErr } = await supabase
     .from("jobs")
     .select("*")
@@ -145,8 +154,22 @@ export async function copyJobWithChildren(
         out.job_id = newJobId;
         return out;
       });
-      const { error: iErr } = await supabase.from(table).insert(payloadChildren);
+      const { data: insertedChildren, error: iErr } = await supabase
+        .from(table)
+        .insert(payloadChildren)
+        .select("id");
       if (iErr) throw new Error(`${table} insert failed: ${iErr.message}`);
+      if (idMapOut) {
+        const newIds = (insertedChildren ?? []) as Array<{ id: string }>;
+        const map: Record<string, string> = idMapOut[table] ?? {};
+        (rows as Array<Record<string, unknown>>).forEach((r, i) => {
+          const oldId = r.id as string | undefined;
+          const newId = newIds[i]?.id;
+          if (oldId && newId) map[oldId] = newId;
+        });
+        idMapOut[table] = map;
+      }
+
     }
 
     const { data: liRows, error: liErr } = await supabase
@@ -160,8 +183,22 @@ export async function copyJobWithChildren(
         out.job_id = newJobId;
         return out;
       });
-      const { error: iErr } = await supabase.from("line_items").insert(liPayload);
+      const { data: insertedLines, error: iErr } = await supabase
+        .from("line_items")
+        .insert(liPayload)
+        .select("id");
       if (iErr) throw new Error("line_items insert failed: " + iErr.message);
+      if (idMapOut) {
+        const newIds = (insertedLines ?? []) as Array<{ id: string }>;
+        const map: Record<string, string> = idMapOut.line_items ?? {};
+        (liRows as Array<Record<string, unknown>>).forEach((r, i) => {
+          const oldId = r.id as string | undefined;
+          const newId = newIds[i]?.id;
+          if (oldId && newId) map[oldId] = newId;
+        });
+        idMapOut.line_items = map;
+      }
+
     }
   } catch (err) {
     await cleanup();
@@ -190,7 +227,9 @@ export async function copyJobWithChildren(
 export async function cloneEstimateVersion(
   estimateId: string,
   fromJobId?: string,
+  idMapOut?: ChildIdMap,
 ): Promise<string> {
+
   // 1. Load current job — needed for name/version_number bump and for the
   //    flip step, regardless of which version we clone content from.
   const { data: cur, error: curErr } = await supabase
@@ -224,7 +263,8 @@ export async function cloneEstimateVersion(
   const newJobId = await copyJobWithChildren(sourceJobId, {
     version_number: newVersion,
     is_current_version: false,
-  });
+  }, idMapOut);
+
 
   // Cleanup helper for post-copy failures (flip step). copyJobWithChildren
   // already handles its own partial-insert cleanup, but if the flip fails

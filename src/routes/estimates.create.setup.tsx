@@ -13,6 +13,9 @@ import {
   suggestEstimateName as suggestName,
   uniqueEstimateName as uniqueName,
 } from "@/lib/estimateName";
+import { ensureEditableJob } from "@/lib/ensureEditableJob";
+import { claimSessionJob } from "@/lib/editSession";
+
 
 export const Route = createFileRoute("/estimates/create/setup")({
   component: SetupStep,
@@ -23,9 +26,32 @@ type BacksplashType = "none" | "A" | "B" | "C" | "D";
 
 
 
+type VersionSnapInput = {
+  jobType: string;
+  gas: boolean;
+  electric: boolean;
+  plumbing: boolean;
+  backsplashType: string;
+  c22: number;
+  c23: number;
+  bw: number;
+  cols: number;
+  marginOverridePct: string;
+};
+
+// Fingerprint of every Setup field that lives on the VERSION (jobs row and
+// its children). Used to decide whether a save is an actual change.
+function snapOf(v: VersionSnapInput): string {
+  return JSON.stringify([
+    v.jobType, v.gas, v.electric, v.plumbing, v.backsplashType,
+    v.c22, v.c23, v.bw, v.cols, v.marginOverridePct.trim(),
+  ]);
+}
+
 function SetupStep() {
   const navigate = useNavigate();
-  const { estimateId, setEstimateId, registerSaver } = useCreateEstimate();
+  const { estimateId, setEstimateId, registerSaver, setForkBanner } = useCreateEstimate();
+
 
   // Resume from ?id=<uuid>, or pre-fill customer from ?customerId=<uuid>
   useEffect(() => {
@@ -59,6 +85,13 @@ function SetupStep() {
   const [bw, setBw] = useState(0);
   const [cols, setCols] = useState(0);
   const [marginOverridePct, setMarginOverridePct] = useState<string>("");
+
+  // Version fingerprint as loaded from the DB; null until hydrated.
+  const versionSnapRef = useRef<string | null>(null);
+  const versionSnap = () =>
+    snapOf({ jobType, gas, electric, plumbing, backsplashType, c22, c23, bw, cols, marginOverridePct });
+
+
 
   // Load customers + (if resuming) the estimate snapshot
   useEffect(() => {
@@ -111,16 +144,34 @@ function SetupStep() {
               ]);
             if (cancelled) return;
             const cabList = (cabs ?? []) as { kind: string }[];
-            setC22(cabList.filter((c) => c.kind === "2x2").length);
-            setC23(cabList.filter((c) => c.kind === "2x3").length);
-            setBw((backs ?? []).length);
-            setCols((clmns ?? []).length);
-            const bsT = bsRow?.type as BacksplashType | undefined;
-            setBacksplashType(bsT ?? "none");
+            const n22 = cabList.filter((c) => c.kind === "2x2").length;
+            const n23 = cabList.filter((c) => c.kind === "2x3").length;
+            const nBw = (backs ?? []).length;
+            const nCols = (clmns ?? []).length;
+            const bsT = (bsRow?.type as BacksplashType | undefined) ?? "none";
+            const mopct = mo == null ? "" : String(Math.round(Number(mo) * 10000) / 100);
+            setC22(n22);
+            setC23(n23);
+            setBw(nBw);
+            setCols(nCols);
+            setBacksplashType(bsT);
             setGas(!!gasRow);
             setElectric(!!elecRow);
             setPlumbing(!!plumbRow);
+            versionSnapRef.current = snapOf({
+              jobType: ((est.job_type as JobType) ?? DEFAULT_JOB_TYPE),
+              gas: !!gasRow,
+              electric: !!elecRow,
+              plumbing: !!plumbRow,
+              backsplashType: bsT,
+              c22: n22,
+              c23: n23,
+              bw: nBw,
+              cols: nCols,
+              marginOverridePct: mopct,
+            });
           }
+
         }
       }
       setLoaded(true);
@@ -234,14 +285,27 @@ function SetupStep() {
           .single();
         if (jErr) throw new Error("jobs insert failed: " + jErr.message);
         jobId = j!.id as string;
+        // Born in this session → built in place, never forked.
+        claimSessionJob(currentEstId, jobId);
       } else {
-        jobId = existingJob.id as string;
+        // Copy-on-write: the first actual change in this session forks a new
+        // minor (drafts included). No change → no new version.
+        const snapNow = versionSnap();
+        if (snapNow !== versionSnapRef.current) {
+          const editable = await ensureEditableJob(currentEstId);
+          if (editable.forked && editable.banner) setForkBanner(editable.banner);
+          jobId = editable.jobId;
+        } else {
+          jobId = existingJob.id as string;
+        }
+        versionSnapRef.current = snapNow;
         const { error: jUErr } = await supabase
           .from("jobs")
           .update({ takeoff_name: trimmedName, markup_override_pct: markupOverride })
           .eq("id", jobId);
         if (jUErr) throw new Error("jobs update failed: " + jUErr.message);
       }
+
 
       // 3) Structure rows — framed only; on HDPE and blank paths, purge
       const path = getJobPath(jobType);
