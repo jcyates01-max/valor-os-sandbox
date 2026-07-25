@@ -71,6 +71,13 @@ export function bumpEstimateVersionMinor(name: string): string {
 
 
 /**
+ * Maps source child-row ids to their clone's ids, per table:
+ *   { job_cabinets: { "<old-id>": "<new-id>" } }
+ * Callers holding row ids in local state use this to re-point after a fork.
+ */
+export type ChildIdMap = Record<string, Record<string, string>>;
+
+/**
  * Copy a jobs row (with all job_* children AND line_items) into a NEW jobs
  * row. Manual lines and every display/override field are preserved exactly;
  * no recompute. Overrides let callers set the target estimate_id,
@@ -88,7 +95,9 @@ export async function copyJobWithChildren(
     version_number?: number;
     is_current_version?: boolean;
   },
+  idMapOut?: ChildIdMap,
 ): Promise<string> {
+
   const { data: src, error: srcErr } = await supabase
     .from("jobs")
     .select("*")
