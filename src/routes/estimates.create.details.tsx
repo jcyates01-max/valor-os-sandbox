@@ -2781,6 +2781,7 @@ function TradesCard({
               title="Electric vendor note"
               value={electricNote}
               onChange={onElectricNoteChange}
+              trade
             />
 
           </div>
@@ -2820,6 +2821,7 @@ function TradesCard({
               title="Gas vendor note"
               value={gasNote}
               onChange={onGasNoteChange}
+              trade
             />
           </div>
         )}
@@ -2877,6 +2879,7 @@ function TradesCard({
               title="Plumbing vendor note"
               value={plumbingNote}
               onChange={onPlumbingNoteChange}
+              trade
             />
           </div>
         )}
