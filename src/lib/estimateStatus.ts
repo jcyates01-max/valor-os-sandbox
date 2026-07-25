@@ -47,16 +47,46 @@ export function nextEstimateStatus(
   return ESTIMATE_STATUS_ORDER[idx + 1];
 }
 
+/**
+ * Write an estimate's status.
+ *
+ * History pointers: marking an estimate `sent` stamps
+ * `estimates.sent_version_id` with the job id of the version that was current
+ * at that moment; marking it `approved` stamps `approved_version_id` the same
+ * way. Both are HISTORY, not state — no other transition (including the
+ * warned reversion back to `draft`) reads or clears them, and the
+ * copy-on-write fork never touches them.
+ */
 export async function updateEstimateStatus(
   estimateId: string,
   next: EstimateStatus,
 ): Promise<{ status: string | null; status_changed_at: string | null }> {
+  const patch: Record<string, unknown> = {
+    status: next,
+    status_changed_at: new Date().toISOString(),
+  };
+
+  if (next === "sent" || next === "approved") {
+    const { data: job, error: jErr } = await supabase
+      .from("jobs")
+      .select("id")
+      .eq("estimate_id", estimateId)
+      .eq("is_current_version", true)
+      .maybeSingle();
+    if (jErr) throw new Error(jErr.message);
+    const jobId = (job as { id: string } | null)?.id;
+    if (jobId) {
+      patch[next === "sent" ? "sent_version_id" : "approved_version_id"] = jobId;
+    }
+  }
+
   const { data, error } = await supabase
     .from("estimates")
-    .update({ status: next, status_changed_at: new Date().toISOString() })
+    .update(patch)
     .eq("id", estimateId)
     .select("status, status_changed_at")
     .single();
   if (error) throw new Error(error.message);
   return data as { status: string | null; status_changed_at: string | null };
 }
+
