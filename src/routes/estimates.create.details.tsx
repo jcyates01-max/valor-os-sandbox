@@ -925,8 +925,71 @@ function DetailsStep() {
   const updateColumn = (id: string, patch: Partial<ColumnRow>) =>
     setColumns((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
+  // ---- Copy-on-write ------------------------------------------------------
+  // The first actual write in this session forks a new minor version (drafts
+  // included). Local row ids are re-pointed at the clone's rows so in-flight
+  // edits land on the new version, not the frozen one.
+  const jobIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    jobIdRef.current = jobId;
+  }, [jobId]);
+  const forkInFlight = useRef<Promise<WritableJob | null> | null>(null);
+
+  const remapLocalIds = useCallback((map: ChildIdMap) => {
+    const m = (t: string, id: string) => map[t]?.[id] ?? id;
+    setCabinets((rs) => rs.map((r) => ({ ...r, id: m("job_cabinets", r.id) })));
+    setBackwalls((rs) => rs.map((r) => ({ ...r, id: m("job_backwalls", r.id) })));
+    setColumns((rs) => rs.map((r) => ({ ...r, id: m("job_columns", r.id) })));
+    setBacksplash((b) => (b ? { ...b, id: m("job_backsplashes", b.id) } : b));
+    setElectricAddons((rs) => rs.map((r) => ({ ...r, id: m("job_electric_addons", r.id) })));
+    setAppliances((rs) => rs.map((r) => ({ ...r, id: m("job_appliances", r.id) })));
+    setJacketMeta((prev) => {
+      const next: Record<string, JacketMetaEntry> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        next[m("job_appliances", k)] = {
+          ...v,
+          grillRowId: m("job_appliances", v.grillRowId),
+        };
+      }
+      return next;
+    });
+    setJacketSuggestion((s) =>
+      s ? { ...s, grillRowId: m("job_appliances", s.grillRowId) } : s,
+    );
+    setLabor((prev) => ({
+      rows: prev.rows.map((r) => (r._isNew ? r : { ...r, id: m("job_labor", r.id) })),
+      adjustment: prev.adjustment,
+      loadedIds: prev.loadedIds.map((id) => m("job_labor", id)),
+    }));
+  }, []);
+
+  const ensureWritableJob = useCallback(async (): Promise<WritableJob | null> => {
+    if (!estimateId || !jobIdRef.current) return null;
+    if (forkInFlight.current) return forkInFlight.current;
+    const p = (async (): Promise<WritableJob> => {
+      const editable = await ensureEditableJob(estimateId);
+      if (editable.forked) {
+        if (editable.banner) setForkBanner(editable.banner);
+        remapLocalIds(editable.idMap ?? {});
+        jobIdRef.current = editable.jobId;
+        setJobId(editable.jobId);
+      }
+      return {
+        jobId: editable.jobId,
+        idMap: editable.forked ? (editable.idMap ?? {}) : undefined,
+      };
+    })();
+    forkInFlight.current = p;
+    try {
+      return await p;
+    } finally {
+      forkInFlight.current = null;
+    }
+  }, [estimateId, remapLocalIds, setForkBanner]);
+
   const save = useCallback(async (): Promise<boolean> => {
-    if (!estimateId || !jobId) return true; // nothing to save yet
+    if (!estimateId || !jobIdRef.current) return true; // nothing to save yet
+
     setError(null);
     try {
       const path = getJobPath(jobType);
