@@ -1922,6 +1922,7 @@ function DetailsStep() {
             {jobId ? (
               <CategoryBuilder
                 jobId={jobId}
+                ensureWritable={ensureWritableJob}
                 jobType={jobType}
                 laborRows={labor.rows}
                 onLaborCategoryAdd={(name) =>
@@ -3698,6 +3699,7 @@ function fmtUSD(n: number): string {
 
 function CategoryBuilder({
   jobId,
+  ensureWritable,
   jobType,
   laborRows,
   onLaborCategoryAdd,
@@ -3705,6 +3707,7 @@ function CategoryBuilder({
   onLaborCategoryDelete,
 }: {
   jobId: string;
+  ensureWritable?: () => Promise<WritableJob | null>;
   jobType?: JobType | string;
   laborRows?: LaborRow[];
   onLaborCategoryAdd?: (name: string) => void;
@@ -3712,6 +3715,16 @@ function CategoryBuilder({
   onLaborCategoryDelete?: (name: string) => void;
 }) {
   const syncLabor = jobType === "Remodel" || jobType === "Other";
+  // Copy-on-write: the first write in this session forks a new version, so
+  // every mutation resolves its target job + row ids through the fork map.
+  const writable = async () => {
+    const fork = (await ensureWritable?.()) ?? null;
+    return {
+      jid: fork?.jobId ?? jobId,
+      cid: (id: string) => fork?.idMap?.job_categories?.[id] ?? id,
+      lid: (id: string) => fork?.idMap?.line_items?.[id] ?? id,
+    };
+  };
   const [cats, setCats] = useState<CategoryRow[]>([]);
   const [lines, setLines] = useState<ManualLineRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -3773,9 +3786,10 @@ function CategoryBuilder({
       return;
     }
     const maxSort = cats.reduce((m, c) => Math.max(m, Number(c.sort_order) || 0), 0);
+    const { jid } = await writable();
     const { data, error } = await supabase
       .from("job_categories")
-      .insert({ job_id: jobId, name, sort_order: maxSort + 1 })
+      .insert({ job_id: jid, name, sort_order: maxSort + 1 })
       .select("id, name, sort_order")
       .single();
     if (error) {
@@ -3795,10 +3809,11 @@ function CategoryBuilder({
       setErr("A category with that name already exists.");
       return;
     }
+    const { jid, cid } = await writable();
     const { error: cErr } = await supabase
       .from("job_categories")
       .update({ name })
-      .eq("id", cat.id);
+      .eq("id", cid(cat.id));
     if (cErr) {
       setErr(cErr.message);
       return;
@@ -3806,7 +3821,7 @@ function CategoryBuilder({
     const { error: lErr } = await supabase
       .from("line_items")
       .update({ section: name })
-      .eq("job_id", jobId)
+      .eq("job_id", jid)
       .eq("line_source", "manual")
       .eq("section", cat.name);
     if (lErr) {
@@ -3834,7 +3849,8 @@ function CategoryBuilder({
         if (!ok) return;
       }
     }
-    const { error } = await supabase.from("job_categories").delete().eq("id", cat.id);
+    const { cid } = await writable();
+    const { error } = await supabase.from("job_categories").delete().eq("id", cid(cat.id));
     if (error) {
       setErr(error.message);
       return;
@@ -3852,9 +3868,10 @@ function CategoryBuilder({
     if (!swap) return;
     const a = Number(cat.sort_order);
     const b = Number(swap.sort_order);
+    const { cid } = await writable();
     const [uA, uB] = await Promise.all([
-      supabase.from("job_categories").update({ sort_order: b }).eq("id", cat.id),
-      supabase.from("job_categories").update({ sort_order: a }).eq("id", swap.id),
+      supabase.from("job_categories").update({ sort_order: b }).eq("id", cid(cat.id)),
+      supabase.from("job_categories").update({ sort_order: a }).eq("id", cid(swap.id)),
     ]);
     if (uA.error || uB.error) {
       setErr((uA.error || uB.error)!.message);
@@ -3870,10 +3887,11 @@ function CategoryBuilder({
   const addLine = async (cat: CategoryRow) => {
     const catLines = linesByCat.get(cat.name) ?? [];
     const maxSort = catLines.reduce((m, l) => Math.max(m, Number(l.sort_order) || 0), 0);
+    const { jid } = await writable();
     const { data, error } = await supabase
       .from("line_items")
       .insert({
-        job_id: jobId,
+        job_id: jid,
         section: cat.name,
         sort_order: maxSort + 1,
         line_source: "manual",
@@ -3905,17 +3923,19 @@ function CategoryBuilder({
     const lt = lineTotalOf(Number(q) || 0, Number(uc) || 0, Number(mp) || 0);
     const next: ManualLineRow = { ...row, ...patch, line_total: lt };
     setLines((prev) => prev.map((l) => (l.id === row.id ? next : l)));
+    const { lid } = await writable();
     const { error } = await supabase
       .from("line_items")
       .update({ ...patch, line_total: lt })
-      .eq("id", row.id);
+      .eq("id", lid(row.id));
     if (error) setErr(error.message);
   };
 
   const deleteLine = async (row: ManualLineRow) => {
     const prev = lines;
     setLines((p) => p.filter((l) => l.id !== row.id));
-    const { error } = await supabase.from("line_items").delete().eq("id", row.id);
+    const { lid } = await writable();
+    const { error } = await supabase.from("line_items").delete().eq("id", lid(row.id));
     if (error) {
       setErr(error.message);
       setLines(prev);
@@ -3929,9 +3949,10 @@ function CategoryBuilder({
     if (!swap) return;
     const a = Number(row.sort_order);
     const b = Number(swap.sort_order);
+    const { lid } = await writable();
     const [uA, uB] = await Promise.all([
-      supabase.from("line_items").update({ sort_order: b }).eq("id", row.id),
-      supabase.from("line_items").update({ sort_order: a }).eq("id", swap.id),
+      supabase.from("line_items").update({ sort_order: b }).eq("id", lid(row.id)),
+      supabase.from("line_items").update({ sort_order: a }).eq("id", lid(swap.id)),
     ]);
     if (uA.error || uB.error) {
       setErr((uA.error || uB.error)!.message);
