@@ -391,35 +391,43 @@ export function DistributeVendorsDialog({
                       </span>
                     </label>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Last sent: {fmtDate(r.lastSent)}
+                      Last sent: {fmtDate(r.lastSent)} · Last update:{" "}
+                      {r.thread.length > 0
+                        ? fmtStamp(r.thread[r.thread.length - 1].created_at) || "—"
+                        : "—"}
                     </p>
                   </div>
                 </div>
 
                 {r.trade !== "hdpe" && r.specNote.trim().length > 0 && (
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="rounded-[4px] bg-muted/50 px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                       From estimate
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap rounded-[4px] border border-border bg-muted/40 px-2 py-1.5 text-sm text-foreground">
+                    <p className="mt-1 whitespace-pre-wrap text-sm italic text-muted-foreground">
                       {r.specNote}
                     </p>
                   </div>
                 )}
 
                 {(r.thread.length > 0 || r.earlierCount > 0) && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-4">
                     {r.earlierCount > 0 && (
                       <p className="text-xs text-muted-foreground">
                         +{r.earlierCount} earlier
                       </p>
                     )}
                     {r.thread.map((n) => (
-                      <div key={n.id} className="text-sm">
-                        <p className="text-[11px] text-muted-foreground">
-                          {fmtStamp(n.created_at)} · Valor
+                      <div key={n.id} className="border-l-2 border-teal pl-3">
+                        <p className="text-[11px] uppercase tracking-wide">
+                          <span className="font-semibold text-foreground">
+                            {fmtStamp(n.created_at)}
+                          </span>
+                          <span className="text-muted-foreground"> · Valor</span>
                         </p>
-                        <p className="whitespace-pre-wrap text-foreground">{n.body}</p>
+                        <p className="mt-1 whitespace-pre-wrap text-sm font-medium text-foreground">
+                          {n.body}
+                        </p>
                       </div>
                     ))}
                   </div>
