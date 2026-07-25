@@ -250,6 +250,7 @@ function VendorPortalContent({
             <li key={job.estimateId}>
               <JobCard
                 job={job}
+                vendorName={data.vendor.name}
                 open={openId === job.estimateId}
                 onToggle={() => onToggle(job.estimateId)}
               />
@@ -263,13 +264,17 @@ function VendorPortalContent({
 
 function JobCard({
   job,
+  vendorName,
   open,
   onToggle,
 }: {
   job: Job;
+  vendorName: string | null;
   open: boolean;
   onToggle: () => void;
 }) {
+  const thread = (job.thread ?? []).filter((t) => t.body && t.body.trim());
+  const latest = thread.length > 0 ? thread[thread.length - 1] : null;
   const addressBrief = [job.customer.addressLine1, job.customer.city]
     .filter(Boolean)
     .join(", ");
