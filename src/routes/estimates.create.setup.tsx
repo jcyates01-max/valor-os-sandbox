@@ -228,7 +228,13 @@ function SetupStep() {
 
       let currentEstId = estimateId;
       if (!currentEstId) {
+        // Re-resolve the major counter at WRITE time so a concurrently created
+        // estimate can't hand out the same " V<n>".
+        if (!nameDirty) {
+          estPayload.name = await uniqueName(trimmedName, null, { customerId, jobType });
+        }
         const { data: ins, error: insErr } = await supabase
+
           .from("estimates")
           .insert(estPayload)
           .select("id")
