@@ -56,6 +56,14 @@ type Job = {
   lastSentAt: string | null;
   updatedSinceLastVisit: boolean;
   slice: Slice;
+  thread?: ThreadEntry[];
+  lastActivityAt?: string | null;
+};
+
+type ThreadEntry = {
+  body: string | null;
+  authorKind: string | null;
+  createdAt: string | null;
 };
 
 type Payload = {
@@ -76,6 +84,18 @@ const SECTION_LABEL: Record<string, string> = {
   countertop: "Countertops",
   backsplash: "Backsplash",
 };
+
+function formatTimestamp(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 function formatDate(iso: string | null): string | null {
   if (!iso) return null;
@@ -230,6 +250,7 @@ function VendorPortalContent({
             <li key={job.estimateId}>
               <JobCard
                 job={job}
+                vendorName={data.vendor.name}
                 open={openId === job.estimateId}
                 onToggle={() => onToggle(job.estimateId)}
               />
@@ -243,13 +264,17 @@ function VendorPortalContent({
 
 function JobCard({
   job,
+  vendorName,
   open,
   onToggle,
 }: {
   job: Job;
+  vendorName: string | null;
   open: boolean;
   onToggle: () => void;
 }) {
+  const thread = (job.thread ?? []).filter((t) => t.body && t.body.trim());
+  const latest = thread.length > 0 ? thread[thread.length - 1] : null;
   const addressBrief = [job.customer.addressLine1, job.customer.city]
     .filter(Boolean)
     .join(", ");
@@ -304,11 +329,16 @@ function JobCard({
             ))}
           </div>
         )}
+        {latest?.body && (
+          <div className="mt-1 w-full truncate text-xs text-muted-foreground">
+            {latest.body}
+          </div>
+        )}
       </button>
 
       {open && (
         <div className="border-t border-border px-4 py-4 sm:px-5">
-          <ExpandedJob job={job} chips={chips} />
+          <ExpandedJob job={job} chips={chips} thread={thread} vendorName={vendorName} />
         </div>
       )}
     </div>
@@ -318,9 +348,13 @@ function JobCard({
 function ExpandedJob({
   job,
   chips,
+  thread,
+  vendorName,
 }: {
   job: Job;
   chips: Array<{ label: string; value: string }>;
+  thread: ThreadEntry[];
+  vendorName: string | null;
 }) {
   const fullAddress = [
     job.customer.addressLine1,
@@ -356,10 +390,43 @@ function ExpandedJob({
         </div>
       )}
 
-      {job.note && (
-        <p className="whitespace-pre-wrap text-sm italic text-muted-foreground">
-          {job.note}
-        </p>
+      {(job.note || thread.length > 0) && (
+        <div>
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Notes &amp; updates
+          </div>
+          <div className="mt-2 space-y-3">
+            {job.note && (
+              <div>
+                <div className="text-xs text-muted-foreground">From estimate</div>
+                <p className="mt-0.5 whitespace-pre-wrap text-sm italic text-muted-foreground">
+                  {job.note}
+                </p>
+              </div>
+            )}
+            {thread.map((entry, i) => {
+              const ts = formatTimestamp(entry.createdAt);
+              const author =
+                entry.authorKind === "valor"
+                  ? "Valor Construction"
+                  : entry.authorKind === "vendor"
+                    ? vendorName ?? "Vendor"
+                    : null;
+              return (
+                <div key={i}>
+                  <p className="whitespace-pre-wrap text-sm text-foreground">
+                    {entry.body}
+                  </p>
+                  {(author || ts) && (
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {[author, ts].filter(Boolean).join(" · ")}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       <SliceView slice={job.slice} />
