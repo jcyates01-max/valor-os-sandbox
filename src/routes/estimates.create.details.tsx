@@ -1373,7 +1373,9 @@ function DetailsStep() {
   // Electric add-ons — immediate persistence (insert/update/delete)
   const addElectricAddon = useCallback(
     async (catalogId: string) => {
-      if (!jobId) return;
+      const fork = await ensureWritableJob();
+      if (!fork) return;
+      const jobId = fork.jobId;
       const cat = electricAddonsCatalog.find((c) => c.id === catalogId);
       if (!cat) return;
       const payload = {
@@ -1403,43 +1405,47 @@ function DetailsStep() {
         },
       ]);
     },
-    [jobId, electricAddonsCatalog],
+    [ensureWritableJob, electricAddonsCatalog],
   );
 
   const updateElectricAddonAmount = useCallback(
     async (rowId: string, v: number | null) => {
+      const fork = await ensureWritableJob();
+      const id = fork?.idMap?.job_electric_addons?.[rowId] ?? rowId;
       setElectricAddons((prev) =>
-        prev.map((r) =>
-          r.id === rowId ? { ...r, amount: v == null ? "" : String(v) } : r,
-        ),
+        prev.map((r) => (r.id === id ? { ...r, amount: v == null ? "" : String(v) } : r)),
       );
       const { error: e } = await supabase
         .from("job_electric_addons")
         .update({ amount: v })
-        .eq("id", rowId);
+        .eq("id", id);
       if (e) setError("Add-on amount update failed: " + e.message);
     },
-    [],
+    [ensureWritableJob],
   );
 
   const removeElectricAddon = useCallback(async (rowId: string) => {
+    const fork = await ensureWritableJob();
+    const id = fork?.idMap?.job_electric_addons?.[rowId] ?? rowId;
     const { error: e } = await supabase
       .from("job_electric_addons")
       .delete()
-      .eq("id", rowId);
+      .eq("id", id);
     if (e) {
       setError("Remove add-on failed: " + e.message);
       return;
     }
-    setElectricAddons((prev) => prev.filter((r) => r.id !== rowId));
-  }, []);
+    setElectricAddons((prev) => prev.filter((r) => r.id !== id));
+  }, [ensureWritableJob]);
 
   // Appliances — immediate persistence (insert/update/delete)
   // Low-level insert from a catalog row, used by the normal add flow AND by
   // the jacket auto-match / picker. Returns the inserted JobApplianceRow.
   const insertApplianceFromCatalog = useCallback(
     async (c: ApplianceCatalogRow, quantity: number): Promise<JobApplianceRow | null> => {
-      if (!jobId) return null;
+      const fork = await ensureWritableJob();
+      if (!fork) return null;
+      const jobId = fork.jobId;
       const qty = Math.max(1, Math.floor(quantity || 1));
       const discSnap = c.brand && c.brand in brandMarkups ? brandMarkups[c.brand] : null;
       const payload = {
@@ -1481,7 +1487,7 @@ function DetailsStep() {
       setAppliances((prev) => [...prev, row]);
       return row;
     },
-    [jobId, brandMarkups],
+    [ensureWritableJob, brandMarkups],
   );
 
   const addApplianceFromCatalog = useCallback(
@@ -1536,7 +1542,9 @@ function DetailsStep() {
 
   const addCustomAppliance = useCallback(
     async (input: { category: string; item_name: string; retail_price_map: number; quantity: number }) => {
-      if (!jobId) return;
+      const fork = await ensureWritableJob();
+      if (!fork) return;
+      const jobId = fork.jobId;
       const payload = {
         job_id: jobId,
         appliance_id: null,
