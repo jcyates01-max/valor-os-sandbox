@@ -56,6 +56,14 @@ type Job = {
   lastSentAt: string | null;
   updatedSinceLastVisit: boolean;
   slice: Slice;
+  thread?: ThreadEntry[];
+  lastActivityAt?: string | null;
+};
+
+type ThreadEntry = {
+  body: string | null;
+  authorKind: string | null;
+  createdAt: string | null;
 };
 
 type Payload = {
@@ -76,6 +84,18 @@ const SECTION_LABEL: Record<string, string> = {
   countertop: "Countertops",
   backsplash: "Backsplash",
 };
+
+function formatTimestamp(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 function formatDate(iso: string | null): string | null {
   if (!iso) return null;
