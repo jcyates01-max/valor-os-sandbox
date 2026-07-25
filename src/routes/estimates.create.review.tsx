@@ -263,6 +263,37 @@ function ReviewStep() {
   );
   const animatedTotal = useCountUp(grandTotal, 750);
 
+  // Copy-on-write: the first actual edit made on Review forks a new minor and
+  // re-points local row ids at the clone's rows.
+  const forkInFlight = useRef<Promise<Writable> | null>(null);
+  const ensureWritableJob = useCallback(async (): Promise<Writable> => {
+    const jid = jobIdRef.current;
+    if (!estimateId || !jid) {
+      return { jid: jid ?? "", lid: (id: string) => id, cid: (id: string) => id };
+    }
+    if (forkInFlight.current) return forkInFlight.current;
+    const p = (async (): Promise<Writable> => {
+      const editable = await ensureEditableJob(estimateId);
+      const map = editable.forked ? (editable.idMap ?? {}) : {};
+      const lid = (id: string) => map.line_items?.[id] ?? id;
+      const cid = (id: string) => map.job_categories?.[id] ?? id;
+      if (editable.forked) {
+        if (editable.banner) setForkBanner(editable.banner);
+        jobIdRef.current = editable.jobId;
+        setJobId(editable.jobId);
+        setLines((prev) => prev.map((r) => ({ ...r, id: lid(r.id) })));
+        setUserCategories((prev) => prev.map((c) => ({ ...c, id: cid(c.id) })));
+      }
+      return { jid: editable.jobId, lid, cid };
+    })();
+    forkInFlight.current = p;
+    try {
+      return await p;
+    } finally {
+      forkInFlight.current = null;
+    }
+  }, [estimateId, setForkBanner]);
+
   const commitEdit = useCallback(
     async (row: LineRow, field: "quantity" | "unit_cost" | "margin_pct", next: number | null) => {
       const v = next == null ? 0 : Number(next);
@@ -270,11 +301,11 @@ function ReviewStep() {
       const uc = field === "unit_cost" ? v : Number(row.unit_cost) || 0;
       const mp = field === "margin_pct" ? v : Number(row.margin_pct) || 0;
       const lt = computeLineTotal(q, uc, mp);
+      const { lid } = await ensureWritableJob();
+      const id = lid(row.id);
       setLines((prev) =>
         prev.map((r) =>
-          r.id === row.id
-            ? { ...r, [field]: v, line_total: lt, is_overridden: true }
-            : r,
+          r.id === id ? { ...r, [field]: v, line_total: lt, is_overridden: true } : r,
         ),
       );
       const patch: Record<string, number | boolean> = {
@@ -285,10 +316,10 @@ function ReviewStep() {
       const { error: uErr } = await supabase
         .from("line_items")
         .update(patch)
-        .eq("id", row.id);
+        .eq("id", id);
       if (uErr) setError("Save failed: " + uErr.message);
     },
-    [],
+    [ensureWritableJob],
   );
 
   const resetRow = useCallback(async (row: LineRow) => {
@@ -296,9 +327,11 @@ function ReviewStep() {
     const uc = Number(row.computed_unit_cost ?? row.unit_cost) || 0;
     const mp = Number(row.computed_margin_pct ?? row.margin_pct) || 0;
     const lt = computeLineTotal(q, uc, mp);
+    const { lid } = await ensureWritableJob();
+    const id = lid(row.id);
     setLines((prev) =>
       prev.map((r) =>
-        r.id === row.id
+        r.id === id
           ? { ...r, quantity: q, unit_cost: uc, margin_pct: mp, line_total: lt, is_overridden: false }
           : r,
       ),
@@ -312,22 +345,22 @@ function ReviewStep() {
         line_total: lt,
         is_overridden: false,
       })
-      .eq("id", row.id);
+      .eq("id", id);
     if (uErr) setError("Reset failed: " + uErr.message);
-  }, []);
+  }, [ensureWritableJob]);
 
   const commitText = useCallback(
     async (row: LineRow, field: "description" | "unit", value: string) => {
-      setLines((prev) =>
-        prev.map((r) => (r.id === row.id ? { ...r, [field]: value } : r)),
-      );
+      const { lid } = await ensureWritableJob();
+      const id = lid(row.id);
+      setLines((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
       const { error: uErr } = await supabase
         .from("line_items")
         .update({ [field]: value })
-        .eq("id", row.id);
+        .eq("id", id);
       if (uErr) setError("Save failed: " + uErr.message);
     },
-    [],
+    [ensureWritableJob],
   );
 
   const commitLabel = useCallback(
@@ -335,16 +368,16 @@ function ReviewStep() {
       const trimmed = value.trim();
       const next = trimmed.length ? trimmed : null;
       if ((row.display_label ?? null) === next) return;
-      setLines((prev) =>
-        prev.map((r) => (r.id === row.id ? { ...r, display_label: next } : r)),
-      );
+      const { lid } = await ensureWritableJob();
+      const id = lid(row.id);
+      setLines((prev) => prev.map((r) => (r.id === id ? { ...r, display_label: next } : r)));
       const { error: uErr } = await supabase
         .from("line_items")
         .update({ display_label: next })
-        .eq("id", row.id);
+        .eq("id", id);
       if (uErr) setError("Save failed: " + uErr.message);
     },
-    [],
+    [ensureWritableJob],
   );
 
   const [extraEditing, setExtraEditing] = useState<Record<string, boolean>>({});
@@ -353,23 +386,24 @@ function ReviewStep() {
       const trimmed = value.replace(/\s+$/g, "");
       const next = trimmed.length ? trimmed : null;
       if ((row.extra_details ?? null) === next) return;
-      setLines((prev) =>
-        prev.map((r) => (r.id === row.id ? { ...r, extra_details: next } : r)),
-      );
+      const { lid } = await ensureWritableJob();
+      const id = lid(row.id);
+      setLines((prev) => prev.map((r) => (r.id === id ? { ...r, extra_details: next } : r)));
       const { error: uErr } = await supabase
         .from("line_items")
         .update({ extra_details: next })
-        .eq("id", row.id);
+        .eq("id", id);
       if (uErr) setError("Save failed: " + uErr.message);
     },
-    [],
+    [ensureWritableJob],
   );
 
   const addManualLine = useCallback(
     async (section: string, sortOrder: number) => {
-      if (!jobId) return;
+      if (!jobIdRef.current) return;
+      const { jid } = await ensureWritableJob();
       const payload = {
-        job_id: jobId,
+        job_id: jid,
         section,
         sort_order: sortOrder,
         line_source: "manual" as const,
@@ -395,48 +429,54 @@ function ReviewStep() {
       }
       setLines((prev) => [...prev, data as LineRow]);
     },
-    [jobId],
+    [ensureWritableJob],
   );
 
   const deleteRow = useCallback(async (row: LineRow) => {
-    const prevLines = lines;
-    setLines((prev) => prev.filter((r) => r.id !== row.id));
-    const { error: dErr } = await supabase.from("line_items").delete().eq("id", row.id);
+    const { lid } = await ensureWritableJob();
+    const id = lid(row.id);
+    let prevLines: LineRow[] = [];
+    setLines((prev) => {
+      prevLines = prev;
+      return prev.filter((r) => r.id !== id);
+    });
+    const { error: dErr } = await supabase.from("line_items").delete().eq("id", id);
     if (dErr) {
       setError("Delete failed: " + dErr.message);
       setLines(prevLines);
     }
-  }, [lines]);
+  }, [ensureWritableJob]);
 
   const setDisplayMode = useCallback(
     async (row: LineRow, mode: DisplayMode) => {
       const show_price = mode === "price";
       const show_cost = mode === "cost";
-      setLines((prev) =>
-        prev.map((r) => (r.id === row.id ? { ...r, show_price, show_cost } : r)),
-      );
+      const { lid } = await ensureWritableJob();
+      const id = lid(row.id);
+      setLines((prev) => prev.map((r) => (r.id === id ? { ...r, show_price, show_cost } : r)));
       const { error: uErr } = await supabase
         .from("line_items")
         .update({ show_price, show_cost })
-        .eq("id", row.id);
+        .eq("id", id);
       if (uErr) setError("Save failed: " + uErr.message);
     },
-    [],
+    [ensureWritableJob],
   );
 
   const bulkSetDisplayMode = useCallback(
     async (mode: "price" | "cost") => {
-      if (!jobId) return;
+      if (!jobIdRef.current) return;
+      const { jid } = await ensureWritableJob();
       const show_price = mode === "price";
       const show_cost = mode === "cost";
       setLines((prev) => prev.map((r) => ({ ...r, show_price, show_cost })));
       const { error: uErr } = await supabase
         .from("line_items")
         .update({ show_price, show_cost })
-        .eq("job_id", jobId);
+        .eq("job_id", jid);
       if (uErr) setError("Bulk update failed: " + uErr.message);
     },
-    [jobId],
+    [ensureWritableJob],
   );
 
   const userCategoryByName = useMemo(() => {
@@ -448,14 +488,16 @@ function ReviewStep() {
   const isRemodelOrOther = jobType === "Remodel" || jobType === "Other";
 
   const confirmDeleteCategory = useCallback(async () => {
-    if (!pendingCatDelete || !jobId) return;
+    if (!pendingCatDelete || !jobIdRef.current) return;
     setDeletingCat(true);
     try {
-      const { name, id } = pendingCatDelete;
+      const { name, id: catId } = pendingCatDelete;
+      const { jid, cid } = await ensureWritableJob();
+      const id = cid(catId);
       const { error: liErr } = await supabase
         .from("line_items")
         .delete()
-        .eq("job_id", jobId)
+        .eq("job_id", jid)
         .eq("section", name);
       if (liErr) throw new Error("Line delete failed: " + liErr.message);
 
@@ -463,7 +505,7 @@ function ReviewStep() {
         const { error: lbErr } = await supabase
           .from("job_labor")
           .delete()
-          .eq("job_id", jobId)
+          .eq("job_id", jid)
           .eq("label", name);
         if (lbErr) throw new Error("Labor delete failed: " + lbErr.message);
       }
@@ -483,7 +525,7 @@ function ReviewStep() {
     } finally {
       setDeletingCat(false);
     }
-  }, [pendingCatDelete, jobId, isRemodelOrOther]);
+  }, [pendingCatDelete, ensureWritableJob, isRemodelOrOther]);
 
 
 
