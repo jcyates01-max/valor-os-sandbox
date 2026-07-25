@@ -2781,6 +2781,7 @@ function TradesCard({
               title="Electric vendor note"
               value={electricNote}
               onChange={onElectricNoteChange}
+              trade
             />
 
           </div>
@@ -2820,6 +2821,7 @@ function TradesCard({
               title="Gas vendor note"
               value={gasNote}
               onChange={onGasNoteChange}
+              trade
             />
           </div>
         )}
@@ -2877,6 +2879,7 @@ function TradesCard({
               title="Plumbing vendor note"
               value={plumbingNote}
               onChange={onPlumbingNoteChange}
+              trade
             />
           </div>
         )}
@@ -2889,7 +2892,9 @@ function TradesCard({
 function TradeBlock({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-[4px] border border-[var(--brand-border)] bg-[var(--brand-bg)]/30 p-4">
-      <h4 className="font-display font-bold text-[14px] text-[#111] mb-3">{title}</h4>
+      <h3 className="font-display font-bold text-[16px] text-[var(--brand-ink)] border-l-4 border-teal pl-3 mb-4">
+        {title}
+      </h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
         {children}
       </div>
@@ -3506,11 +3511,28 @@ function VendorNoteCard({
   title,
   value,
   onChange,
+  trade = false,
 }: {
   title: string;
   value: string;
   onChange: (next: string) => void;
+  trade?: boolean;
 }) {
+  if (trade) {
+    return (
+      <div>
+        <label className="block font-sans font-semibold uppercase tracking-[0.5px] text-[12px] text-[var(--brand-muted)] mb-2">
+          {title}
+        </label>
+        <textarea
+          className="min-h-[80px] w-full rounded-[4px] border border-[var(--brand-border)] bg-white px-3 py-2 text-[14px] shadow-sm placeholder:text-[var(--brand-muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          value={value}
+          placeholder="Notes for this vendor…"
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+    );
+  }
   return (
     <CardShell title={title} complete={false}>
       <textarea
