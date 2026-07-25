@@ -148,6 +148,11 @@ function ReviewStep() {
 
   const [loaded, setLoaded] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
+  const jobIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    jobIdRef.current = jobId;
+  }, [jobId]);
+
   const [jobType, setJobType] = useState<JobType>(DEFAULT_JOB_TYPE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
