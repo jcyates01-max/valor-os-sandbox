@@ -5,6 +5,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { sortSections } from "@/lib/section-order";
 import { cloneEstimateVersion } from "@/lib/cloneEstimateVersion";
 import { JOB_TYPE_LABEL } from "@/lib/job-type";
+import {
+  parseMajor,
+  versionLabelForIndex,
+  displayEstimateName,
+} from "@/lib/estimateVersionLabel";
 import { AuthGate } from "@/components/AuthGate";
 import { ActionLink, actionButtonClasses } from "@/components/valor/ActionButton";
 import { DuplicateEstimateButton } from "@/components/valor/DuplicateEstimateButton";
@@ -154,13 +159,6 @@ type VersionRow = {
   label: string;
 };
 
-function parseMajorFromName(name: string | null): number {
-  if (!name) return 1;
-  const m = name.match(/\sV(\d+)(?:\.\d+)?(?=\s|$)/);
-  if (m) return Number(m[1]) || 1;
-  return 1;
-}
-
 function ViewEstimate() {
   const { estimateId } = Route.useParams();
   const { job: jobFromSearch } = Route.useSearch();
@@ -242,13 +240,13 @@ function ViewEstimate() {
           }
         }
 
-        const major = parseMajorFromName(est.name);
+        const major = parseMajor(est.name);
         const withLabels: VersionRow[] = jobRows.map((j, idx) => ({
           id: j.id,
           created_at: j.created_at,
           is_current_version: j.is_current_version,
           grand_total: totals.get(j.id) ?? 0,
-          label: idx === 0 ? `V${major}` : `V${major}.${idx}`,
+          label: versionLabelForIndex(major, idx),
         }));
         if (cancelled) return;
         setVersions(withLabels);
@@ -573,9 +571,8 @@ function ViewEstimate() {
         style={{ color: "#111111", fontWeight: 700 }}
       >
         {(() => {
-          const base = (estimate.name ?? "Estimate").replace(/\s+V\d+(?:\.\d+)?\s*$/, "").trim();
           const label = activeVersionLabel ?? currentVersion?.label;
-          return label ? `${base} ${label}` : base;
+          return displayEstimateName(estimate.name, label);
         })()}
       </h1>
 
