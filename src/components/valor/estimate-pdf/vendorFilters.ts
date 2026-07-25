@@ -17,10 +17,9 @@ export const VENDOR_LABELS: Record<VendorKey, string> = {
   gas: "Gas",
 };
 
-const GRANITE_MANUAL_SECTIONS = new Set(["countertop", "backsplash"]);
-const PLUMBING_MANUAL_SECTIONS = new Set(["plumbing"]);
-const ELECTRIC_MANUAL_SECTIONS = new Set(["electric"]);
-const GAS_MANUAL_SECTIONS = new Set(["gas"]);
+function sect(l: PdfLine): string {
+  return (l.section ?? "").trim().toLowerCase();
+}
 
 function ref(l: PdfLine): string {
   return l.calc_reference ?? "";
@@ -28,37 +27,21 @@ function ref(l: PdfLine): string {
 function labelText(l: PdfLine): string {
   return ((l.display_label ?? "") + " " + (l.description ?? "")).toLowerCase();
 }
-function isManual(l: PdfLine): boolean {
-  return (l as PdfLine & { line_source?: string | null }).line_source === "manual";
-}
 
 export function isGraniteLine(l: PdfLine): boolean {
-  if (l.section === "countertop") return true;
-  if (l.section === "backsplash" && labelText(l).includes("granite")) return true;
-  if (isManual(l) && l.section && GRANITE_MANUAL_SECTIONS.has(l.section)) return true;
+  const s = sect(l);
+  if (s === "countertop") return true;
+  if (s === "backsplash" && labelText(l).includes("granite")) return true;
   return false;
 }
 export function isPlumbingLine(l: PdfLine): boolean {
-  const r = ref(l);
-  if (r === "trade:plumbing") return true;
-  if (r.startsWith("plumbing:")) return true;
-  if (isManual(l) && l.section && PLUMBING_MANUAL_SECTIONS.has(l.section)) return true;
-  return false;
+  return sect(l) === "plumbing";
 }
 export function isElectricLine(l: PdfLine): boolean {
-  const r = ref(l);
-  if (r === "trade:electric") return true;
-  if (r.startsWith("trade:electric_addon:")) return true;
-  if (isManual(l) && l.section && ELECTRIC_MANUAL_SECTIONS.has(l.section)) return true;
-  return false;
+  return sect(l) === "electric";
 }
 export function isGasLine(l: PdfLine, _appliances: AppliancesById): boolean {
-  // Vendor sheets are SCOPE only — the Gas sheet is the gas trade line itself.
-  // Appliances (grill etc.) are NEVER on any vendor sheet.
-  const r = ref(l);
-  if (r === "trade:gas") return true;
-  if (isManual(l) && l.section && GAS_MANUAL_SECTIONS.has(l.section)) return true;
-  return false;
+  return sect(l) === "gas";
 }
 
 export function filterForVendor(
