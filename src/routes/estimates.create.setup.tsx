@@ -86,6 +86,13 @@ function SetupStep() {
   const [cols, setCols] = useState(0);
   const [marginOverridePct, setMarginOverridePct] = useState<string>("");
 
+  // Version fingerprint as loaded from the DB; null until hydrated.
+  const versionSnapRef = useRef<string | null>(null);
+  const versionSnap = () =>
+    snapOf({ jobType, gas, electric, plumbing, backsplashType, c22, c23, bw, cols, marginOverridePct });
+
+
+
   // Load customers + (if resuming) the estimate snapshot
   useEffect(() => {
     let cancelled = false;
