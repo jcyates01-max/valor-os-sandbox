@@ -72,21 +72,23 @@ function fmtDate(iso: string | null): string {
 
 function detectTrades(job_type: string | null, lines: LineRow[]): TradeKey[] {
   const trades: TradeKey[] = [];
+  const sect = (l: LineRow) => (l.section ?? "").trim().toLowerCase();
   const hasGranite = lines.some(
     (l) =>
-      l.section === "countertop" ||
-      (l.section === "backsplash" &&
+      sect(l) === "countertop" ||
+      (sect(l) === "backsplash" &&
         ((l.display_label ?? "") + " " + (l.description ?? ""))
           .toLowerCase()
           .includes("granite")),
   );
   if (hasGranite) trades.push("granite");
-  if (lines.some((l) => l.section === "plumbing")) trades.push("plumbing");
-  if (lines.some((l) => l.section === "electric")) trades.push("electric");
-  if (lines.some((l) => l.section === "gas")) trades.push("gas");
+  if (lines.some((l) => sect(l) === "plumbing")) trades.push("plumbing");
+  if (lines.some((l) => sect(l) === "electric")) trades.push("electric");
+  if (lines.some((l) => sect(l) === "gas")) trades.push("gas");
   if (job_type === "ODK HDPE" || job_type === "ODK Composite") trades.push("hdpe");
   return trades;
 }
+
 
 export function DistributeVendorsDialog({
   open,
