@@ -55,17 +55,10 @@ export async function ensureEditableJob(
   const newJobId = await cloneEstimateVersion(estimateId, undefined, idMap);
   claimSessionJob(estimateId, newJobId);
 
-  // Re-read name — cloneEstimateVersion bumped it.
-  const { data: renamed } = await supabase
-    .from("estimates")
-    .select("name")
-    .eq("id", estimateId)
-    .maybeSingle();
-  const toLabel = await estimateVersionLabel(
-    estimateId,
-    newJobId,
-    (renamed?.name as string | null) ?? estName,
-  );
+  // The stored name is untouched by forking (majors only) — derive the new
+  // label from the same shared helper.
+  const toLabel = await estimateVersionLabel(estimateId, newJobId, estName);
+
 
   let banner: string;
   if (status === "draft") {

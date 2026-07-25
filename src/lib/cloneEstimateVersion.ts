@@ -34,40 +34,11 @@ function stripRow(row: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-/**
- * Bump the MINOR version segment in an estimate name.
- * Naming schema: "Customer Name | Project Type [version] | Month Year".
- *  - no token           → insert " V1.1"
- *  - existing " V{n}"   → replace with " V{n}.1"
- *  - existing " V{n}.{m}" → replace with " V{n}.{m+1}"
- * Majors (V2, V3, ...) are reserved for new-estimate collisions and are
- * NOT bumped here. Legacy names (no pipe format) fall back to a trailing
- * minor-bumped token.
- */
-export function bumpEstimateVersionMinor(name: string): string {
-  const tokenRe = /\s+V(\d+)(?:\.(\d+))?$/;
-  const bumpSegment = (seg: string): string => {
-    const m = seg.match(tokenRe);
-    if (m) {
-      const major = Number(m[1]);
-      const minor = Number(m[2] ?? 0);
-      return seg.replace(tokenRe, ` V${major}.${minor + 1}`);
-    }
-    return `${seg} V1.1`;
-  };
+// NOTE: minor-version tokens are never written into estimates.name. Labels
+// (V2, V2.1, ...) are derived from jobs ordinals in
+// src/lib/estimateVersionLabel.ts. Only the MAJOR token is stored, and only
+// at creation/duplicate time (src/lib/estimateName.ts).
 
-  const parts = name.split(" | ");
-  if (parts.length === 3) {
-    // Legacy 3-part name ("... | Month Year") — bump mid, keep date tail.
-    const [left, mid, right] = parts;
-    return `${left} | ${bumpSegment(mid)} | ${right}`;
-  }
-  if (parts.length === 2) {
-    const [left, mid] = parts;
-    return `${left} | ${bumpSegment(mid)}`;
-  }
-  return bumpSegment(name);
-}
 
 
 /**
@@ -310,24 +281,10 @@ export async function cloneEstimateVersion(
     throw new Error("jobs flip (new→true) failed: " + onErr.message);
   }
 
-  // 5. Bump estimate name.
-  const { data: estRow, error: eErr } = await supabase
-    .from("estimates")
-    .select("name")
-    .eq("id", estimateId)
-    .maybeSingle();
-  if (eErr) throw new Error("estimates read failed: " + eErr.message);
-  const oldName = (estRow?.name as string | null) ?? "";
-  if (oldName) {
-    const nextName = bumpEstimateVersionMinor(oldName);
-    if (nextName !== oldName) {
-      const { error: uErr } = await supabase
-        .from("estimates")
-        .update({ name: nextName })
-        .eq("id", estimateId);
-      if (uErr) throw new Error("estimates rename failed: " + uErr.message);
-    }
-  }
+  // 5. Name is intentionally NOT touched. estimates.name carries only the
+  //    MAJOR token; version labels (minors) are derived from jobs ordinals
+  //    by src/lib/estimateVersionLabel.ts.
 
   return newJobId;
+
 }

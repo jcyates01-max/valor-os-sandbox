@@ -228,7 +228,13 @@ function SetupStep() {
 
       let currentEstId = estimateId;
       if (!currentEstId) {
+        // Re-resolve the major counter at WRITE time so a concurrently created
+        // estimate can't hand out the same " V<n>".
+        if (!nameDirty) {
+          estPayload.name = await uniqueName(trimmedName, null, { customerId, jobType });
+        }
         const { data: ins, error: insErr } = await supabase
+
           .from("estimates")
           .insert(estPayload)
           .select("id")
@@ -369,7 +375,8 @@ function SetupStep() {
     }
   }, [
     appliancesText, backsplashType, bw, c22, c23, cols, customerId, electric,
-    estimateId, gas, homeModel, jobType, marginOverridePct, name, plumbing, setEstimateId,
+    estimateId, gas, homeModel, jobType, marginOverridePct, name, nameDirty, plumbing, setEstimateId,
+
   ]);
 
   // Register saver with layout footer

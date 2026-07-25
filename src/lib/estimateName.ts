@@ -54,7 +54,8 @@ export function stripMidVersion(mid: string): string {
  *   trailing " ({k})"    → k (legacy)
  *
  * Minor bumps (New Version / Restore / Apply) live in
- * `bumpEstimateVersionMinor` and are unrelated to this function.
+ * derived at read time (src/lib/estimateVersionLabel.ts) and are NEVER
+ * written into estimates.name.
  */
 export async function uniqueEstimateName(
   base: string,

@@ -20,6 +20,12 @@ import { DuplicateEstimateButton } from "@/components/valor/DuplicateEstimateBut
 import { CONTRACT_TYPE_LABEL, type ContractType } from "@/components/valor/ContractPanel";
 import { JOB_TYPES, JOB_TYPE_LABEL } from "@/lib/job-type";
 import {
+  fetchEstimateLabels,
+  labelForJob,
+  displayEstimateName,
+  type EstimateLabelInfo,
+} from "@/lib/estimateVersionLabel";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -84,6 +90,7 @@ type ContractSummary = {
   status: string | null;
   created_at: string | null;
   estimate_id: string;
+  source_job_id: string | null;
   estimates: { name: string | null } | null;
 };
 
@@ -124,6 +131,9 @@ function CustomerOverview() {
   const [error, setError] = useState<string | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [estimates, setEstimates] = useState<EstimateSummary[]>([]);
+  const [versionLabels, setVersionLabels] = useState<Map<string, EstimateLabelInfo>>(
+    new Map(),
+  );
   const [contracts, setContracts] = useState<ContractSummary[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [jobTypeFilter, setJobTypeFilter] = useState<string>(ALL_JOB_TYPES);
@@ -162,7 +172,7 @@ function CustomerOverview() {
   async function refreshContracts() {
     const { data, error: err } = await supabase
       .from("contracts")
-      .select("id, contract_type, status, created_at, estimate_id, estimates(name)")
+      .select("id, contract_type, status, created_at, estimate_id, source_job_id, estimates(name)")
       .eq("customer_id", customerId)
       .order("created_at", { ascending: false });
     if (!err && data) setContracts(data as unknown as ContractSummary[]);
@@ -247,7 +257,7 @@ function CustomerOverview() {
           .eq("customer_id", customerId),
         supabase
           .from("contracts")
-          .select("id, contract_type, status, created_at, estimate_id, estimates(name)")
+          .select("id, contract_type, status, created_at, estimate_id, source_job_id, estimates(name)")
           .eq("customer_id", customerId)
           .order("created_at", { ascending: false }),
       ]);
@@ -267,6 +277,29 @@ function CustomerOverview() {
       cancelled = true;
     };
   }, [customerId]);
+
+  // Derived version labels for every estimate referenced on this page.
+  useEffect(() => {
+    let cancelled = false;
+    const byId = new Map<string, string | null>();
+    for (const e of estimates) byId.set(e.id, e.name);
+    for (const c of contracts) {
+      if (!byId.has(c.estimate_id)) byId.set(c.estimate_id, c.estimates?.name ?? null);
+    }
+    if (byId.size === 0) {
+      setVersionLabels(new Map());
+      return;
+    }
+    (async () => {
+      const map = await fetchEstimateLabels(
+        [...byId.entries()].map(([id, name]) => ({ id, name })),
+      );
+      if (!cancelled) setVersionLabels(map);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [estimates, contracts]);
 
   const sortedEstimates: EstimateSummary[] = useMemo(() => {
     return [...estimates].sort((a, b) => {
@@ -445,7 +478,10 @@ function CustomerOverview() {
                         >
                           <div className="min-w-0 pr-10 sm:pr-0">
                             <div className="truncate text-sm font-semibold text-foreground">
-                              {e.name ?? "Untitled estimate"}
+                              {displayEstimateName(
+                                e.name,
+                                versionLabels.get(e.id)?.currentLabel ?? null,
+                              )}
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                               <EstimateStatusBadge status={e.status} size="sm" />
@@ -536,7 +572,13 @@ function CustomerOverview() {
                             <span>Created {fmtDate(c.created_at)}</span>
                             <span>•</span>
                             <span className="truncate">
-                              Estimate: {c.estimates?.name ?? "—"}
+                              Estimate:{" "}
+                              {c.estimates?.name
+                                ? displayEstimateName(
+                                    c.estimates.name,
+                                    labelForJob(versionLabels.get(c.estimate_id), c.source_job_id),
+                                  )
+                                : "—"}
                             </span>
                           </div>
                         </div>
@@ -687,7 +729,12 @@ function CustomerOverview() {
                     }`}
                   >
                     <span className="truncate font-medium text-foreground">
-                      {c.estimates?.name ?? "Contract"}
+                      {c.estimates?.name
+                        ? displayEstimateName(
+                            c.estimates.name,
+                            labelForJob(versionLabels.get(c.estimate_id), c.source_job_id),
+                          )
+                        : "Contract"}
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {CONTRACT_TYPE_LABEL[c.contract_type] ?? c.contract_type} · {fmtDate(c.created_at)} · {c.status ?? "draft"}
