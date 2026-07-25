@@ -20,6 +20,14 @@ export function CreateEstimateProvider({ children }: { children: ReactNode }) {
   const [forkBanner, setForkBanner] = useState<string | null>(null);
   const saverRef = useRef<StepSaver | null>(null);
 
+  // A new editing session: nothing is session-owned until built or forked here.
+  useEffect(() => {
+    resetEditSession();
+    return () => resetEditSession();
+  }, []);
+
+
+
   const registerSaver = useCallback((fn: StepSaver | null) => {
     saverRef.current = fn;
   }, []);
