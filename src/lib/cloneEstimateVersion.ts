@@ -154,8 +154,22 @@ export async function copyJobWithChildren(
         out.job_id = newJobId;
         return out;
       });
-      const { error: iErr } = await supabase.from(table).insert(payloadChildren);
+      const { data: insertedChildren, error: iErr } = await supabase
+        .from(table)
+        .insert(payloadChildren)
+        .select("id");
       if (iErr) throw new Error(`${table} insert failed: ${iErr.message}`);
+      if (idMapOut) {
+        const newIds = (insertedChildren ?? []) as Array<{ id: string }>;
+        const map: Record<string, string> = idMapOut[table] ?? {};
+        (rows as Array<Record<string, unknown>>).forEach((r, i) => {
+          const oldId = r.id as string | undefined;
+          const newId = newIds[i]?.id;
+          if (oldId && newId) map[oldId] = newId;
+        });
+        idMapOut[table] = map;
+      }
+
     }
 
     const { data: liRows, error: liErr } = await supabase
