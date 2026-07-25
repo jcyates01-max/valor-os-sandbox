@@ -1,11 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FormulaNumberInput } from "@/components/valor/FormulaNumberInput";
 import { rankJacketCandidates, type JacketProduct, type JacketRanking } from "@/lib/jacket";
 import { useCreateEstimate } from "./-create-estimate/context";
 import { ensureEditableJob } from "@/lib/ensureEditableJob";
+import type { ChildIdMap } from "@/lib/cloneEstimateVersion";
+
+/** The version a write must land on, plus the fork's old→new row id map. */
+type WritableJob = { jobId: string; idMap?: ChildIdMap };
+
+
 
 
 const JACKET_TRIGGER_CATEGORIES = new Set<string>([
