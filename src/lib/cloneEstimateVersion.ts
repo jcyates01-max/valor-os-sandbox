@@ -249,7 +249,8 @@ export async function cloneEstimateVersion(
   const newJobId = await copyJobWithChildren(sourceJobId, {
     version_number: newVersion,
     is_current_version: false,
-  });
+  }, idMapOut);
+
 
   // Cleanup helper for post-copy failures (flip step). copyJobWithChildren
   // already handles its own partial-insert cleanup, but if the flip fails
