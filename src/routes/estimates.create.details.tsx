@@ -1040,7 +1040,7 @@ function DetailsStep() {
               linear_to_finish: r.linear_to_finish,
               corner_count: r.corner_count,
             })
-            .eq("id", r.id);
+            .eq("id", rid("job_cabinets", r.id));
           if (e) throw new Error("job_cabinets update failed: " + e.message);
         }
         for (const r of backwalls) {
@@ -1053,7 +1053,7 @@ function DetailsStep() {
               linear_to_finish: r.linear_to_finish,
               corner_count: r.corner_count,
             })
-            .eq("id", r.id);
+            .eq("id", rid("job_backwalls", r.id));
           if (e) throw new Error("job_backwalls update failed: " + e.message);
         }
         for (const r of columns) {
@@ -1064,7 +1064,7 @@ function DetailsStep() {
               support_bracket_length: r.support_bracket_length,
               support_bracket_count: r.support_bracket_count,
             })
-            .eq("id", r.id);
+            .eq("id", rid("job_columns", r.id));
           if (e) throw new Error("job_columns update failed: " + e.message);
         }
 
@@ -1149,7 +1149,7 @@ function DetailsStep() {
             ceiling_height: hasCeiling ? backsplash.ceiling_height : null,
             tile_waste_pct: hasTile ? backsplash.tile_waste_pct : null,
           })
-          .eq("id", backsplash.id);
+          .eq("id", rid("job_backsplashes", backsplash.id));
         if (bsErr) throw new Error("job_backsplashes update failed: " + bsErr.message);
       }
 
@@ -1281,7 +1281,7 @@ function DetailsStep() {
           const { error: e } = await supabase
             .from("job_labor")
             .delete()
-            .in("id", toDelete);
+            .in("id", toDelete.map((id) => rid("job_labor", id)));
           if (e) throw new Error("job_labor delete failed: " + e.message);
         }
         // 2) insert / update each current row
@@ -1311,7 +1311,7 @@ function DetailsStep() {
             const { error: e } = await supabase
               .from("job_labor")
               .update(payload)
-              .eq("id", r.id);
+              .eq("id", rid("job_labor", r.id));
             if (e) throw new Error("job_labor update failed: " + e.message);
           }
         }
@@ -1363,7 +1363,7 @@ function DetailsStep() {
       setError(err.message ?? "Save failed");
       return false;
     }
-  }, [estimateId, jobId, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor, vendorNotes]);
+  }, [estimateId, ensureWritableJob, detailsSnap, jobType, cabinets, backwalls, columns, cabCat, hdpe, finish, backsplash, schluterSticks, ctSel, ctLevels, manualCt, electric, gas, plumbing, plumbMatBySku, labor, vendorNotes]);
 
   useEffect(() => {
     registerSaver(save);
