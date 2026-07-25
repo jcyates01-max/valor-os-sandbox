@@ -85,17 +85,6 @@ const SECTION_LABEL: Record<string, string> = {
   backsplash: "Backsplash",
 };
 
-function formatTimestamp(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return null;
-  return d.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
 
 function formatShortDate(iso: string | null): string | null {
   if (!iso) return null;
