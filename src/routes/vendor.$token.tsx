@@ -390,10 +390,43 @@ function ExpandedJob({
         </div>
       )}
 
-      {job.note && (
-        <p className="whitespace-pre-wrap text-sm italic text-muted-foreground">
-          {job.note}
-        </p>
+      {(job.note || thread.length > 0) && (
+        <div>
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Notes &amp; updates
+          </div>
+          <div className="mt-2 space-y-3">
+            {job.note && (
+              <div>
+                <div className="text-xs text-muted-foreground">From estimate</div>
+                <p className="mt-0.5 whitespace-pre-wrap text-sm italic text-muted-foreground">
+                  {job.note}
+                </p>
+              </div>
+            )}
+            {thread.map((entry, i) => {
+              const ts = formatTimestamp(entry.createdAt);
+              const author =
+                entry.authorKind === "valor"
+                  ? "Valor Construction"
+                  : entry.authorKind === "vendor"
+                    ? vendorName ?? "Vendor"
+                    : null;
+              return (
+                <div key={i}>
+                  <p className="whitespace-pre-wrap text-sm text-foreground">
+                    {entry.body}
+                  </p>
+                  {(author || ts) && (
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {[author, ts].filter(Boolean).join(" · ")}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       <SliceView slice={job.slice} />
