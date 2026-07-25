@@ -213,7 +213,9 @@ export async function copyJobWithChildren(
 export async function cloneEstimateVersion(
   estimateId: string,
   fromJobId?: string,
+  idMapOut?: ChildIdMap,
 ): Promise<string> {
+
   // 1. Load current job — needed for name/version_number bump and for the
   //    flip step, regardless of which version we clone content from.
   const { data: cur, error: curErr } = await supabase
