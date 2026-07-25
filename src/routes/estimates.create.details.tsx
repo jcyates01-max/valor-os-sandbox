@@ -1585,41 +1585,43 @@ function DetailsStep() {
         },
       ]);
     },
-    [jobId],
+    [ensureWritableJob],
   );
 
   const updateApplianceQuantity = useCallback(
     async (rowId: string, v: number | null) => {
       const q = v == null ? 0 : Math.max(0, Math.floor(v));
-      setAppliances((prev) =>
-        prev.map((r) => (r.id === rowId ? { ...r, quantity: q } : r)),
-      );
+      const fork = await ensureWritableJob();
+      const id = fork?.idMap?.job_appliances?.[rowId] ?? rowId;
+      setAppliances((prev) => prev.map((r) => (r.id === id ? { ...r, quantity: q } : r)));
       const { error: e } = await supabase
         .from("job_appliances")
         .update({ quantity: q })
-        .eq("id", rowId);
+        .eq("id", id);
       if (e) setError("Appliance quantity update failed: " + e.message);
     },
-    [],
+    [ensureWritableJob],
   );
 
   const removeAppliance = useCallback(async (rowId: string) => {
+    const fork = await ensureWritableJob();
+    const id = fork?.idMap?.job_appliances?.[rowId] ?? rowId;
     const { error: e } = await supabase
       .from("job_appliances")
       .delete()
-      .eq("id", rowId);
+      .eq("id", id);
     if (e) {
       setError("Remove appliance failed: " + e.message);
       return;
     }
-    setAppliances((prev) => prev.filter((r) => r.id !== rowId));
+    setAppliances((prev) => prev.filter((r) => r.id !== id));
     setJacketMeta((m) => {
-      if (!(rowId in m)) return m;
-      const { [rowId]: _drop, ...rest } = m;
+      if (!(id in m)) return m;
+      const { [id]: _drop, ...rest } = m;
       return rest;
     });
-    setJacketSuggestion((s) => (s && s.grillRowId === rowId ? null : s));
-  }, []);
+    setJacketSuggestion((s) => (s && s.grillRowId === id ? null : s));
+  }, [ensureWritableJob]);
 
   // Pick a jacket from the not-confident prompt — add the row, clear the suggestion.
   const pickJacketForSuggestion = useCallback(
@@ -1657,17 +1659,19 @@ function DetailsStep() {
       const newCat = appliancesCatalog.find((x) => x.id === newJacketCatalogId);
       if (!newCat) return;
       // Delete the current jacket row, then insert the replacement.
+      const fork = await ensureWritableJob();
+      const curId = fork?.idMap?.job_appliances?.[currentRowId] ?? currentRowId;
       const { error: e } = await supabase
         .from("job_appliances")
         .delete()
-        .eq("id", currentRowId);
+        .eq("id", curId);
       if (e) {
         setError("Swap jacket failed: " + e.message);
         return;
       }
-      setAppliances((prev) => prev.filter((r) => r.id !== currentRowId));
+      setAppliances((prev) => prev.filter((r) => r.id !== curId));
       setJacketMeta((m) => {
-        const { [currentRowId]: _drop, ...rest } = m;
+        const { [curId]: _drop, ...rest } = m;
         return rest;
       });
       const row = await insertApplianceFromCatalog(newCat, qty);
@@ -1678,7 +1682,7 @@ function DetailsStep() {
         }));
       }
     },
-    [jacketMeta, appliances, appliancesCatalog, insertApplianceFromCatalog],
+    [jacketMeta, appliances, appliancesCatalog, insertApplianceFromCatalog, ensureWritableJob],
   );
 
 
