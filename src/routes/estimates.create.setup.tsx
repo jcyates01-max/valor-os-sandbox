@@ -375,7 +375,8 @@ function SetupStep() {
     }
   }, [
     appliancesText, backsplashType, bw, c22, c23, cols, customerId, electric,
-    estimateId, gas, homeModel, jobType, marginOverridePct, name, plumbing, setEstimateId,
+    estimateId, gas, homeModel, jobType, marginOverridePct, name, nameDirty, plumbing, setEstimateId,
+
   ]);
 
   // Register saver with layout footer
