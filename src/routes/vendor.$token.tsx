@@ -329,11 +329,16 @@ function JobCard({
             ))}
           </div>
         )}
+        {latest?.body && (
+          <div className="mt-1 w-full truncate text-xs text-muted-foreground">
+            {latest.body}
+          </div>
+        )}
       </button>
 
       {open && (
         <div className="border-t border-border px-4 py-4 sm:px-5">
-          <ExpandedJob job={job} chips={chips} />
+          <ExpandedJob job={job} chips={chips} thread={thread} vendorName={vendorName} />
         </div>
       )}
     </div>
