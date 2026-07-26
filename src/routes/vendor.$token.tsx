@@ -282,9 +282,7 @@ function JobCard({
 }) {
   const thread = (job.thread ?? []).filter((t) => t.body && t.body.trim());
   const latest = thread.length > 0 ? thread[thread.length - 1] : null;
-  const addressBrief = [job.customer.addressLine1, job.customer.city]
-    .filter(Boolean)
-    .join(", ");
+  const latestDate = latest ? formatShortDate(latest.createdAt) : null;
 
   const chips: Array<{ label: string; value: string }> = [];
   const req = formatDate(job.dates.requestedDeliveryDate);
@@ -315,9 +313,6 @@ function JobCard({
         <div className="text-sm text-foreground">
           {job.customer.name ?? "—"}
         </div>
-        {addressBrief && (
-          <div className="text-sm text-muted-foreground">{addressBrief}</div>
-        )}
         {job.jobType && (
           <div className="text-xs uppercase tracking-wide text-muted-foreground">
             {job.jobType}
@@ -337,10 +332,11 @@ function JobCard({
           </div>
         )}
         {latest?.body && (
-          <div className="mt-1 w-full truncate text-xs text-muted-foreground">
-            {[formatShortDate(latest.createdAt), latest.body]
-              .filter(Boolean)
-              .join(" · ")}
+          <div className="mt-1 w-full truncate text-xs">
+            {latestDate && (
+              <span className="text-muted-foreground">{latestDate} · </span>
+            )}
+            <span className="font-medium text-foreground">{latest.body}</span>
           </div>
         )}
       </button>
@@ -399,6 +395,8 @@ function ExpandedJob({
         </div>
       )}
 
+      <SliceView slice={job.slice} />
+
       {(job.note || thread.length > 0) && (
         <div>
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -441,8 +439,6 @@ function ExpandedJob({
           </div>
         </div>
       )}
-
-      <SliceView slice={job.slice} />
     </div>
   );
 }
