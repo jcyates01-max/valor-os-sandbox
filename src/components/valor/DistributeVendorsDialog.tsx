@@ -49,6 +49,8 @@ type ThreadNote = {
   created_at: string | null;
 };
 
+type Selection = { complete: boolean; missing: string[] } | null;
+
 type RowState = {
   trade: TradeKey;
   vendor: VendorRow;
@@ -61,6 +63,7 @@ type RowState = {
   templateDate: string;
   installDate: string;
   requestedDeliveryDate: string;
+  selection: Selection;
   error: string | null;
 };
 
@@ -227,6 +230,77 @@ export function DistributeVendorsDialog({
           notesByTrade.set(key, arr);
         }
 
+
+        // Per-trade customer selections, read from the PINNED version.
+        const needPlumb = trades.includes("plumbing");
+        const needElec = trades.includes("electric");
+        const needGas = trades.includes("gas");
+        const needHdpe = trades.includes("hdpe");
+        const [plumbRes, elecRes, gasRes, hdpeRes] = await Promise.all([
+          needPlumb
+            ? supabase
+                .from("job_plumbing")
+                .select("sink_material_id, faucet_material_id")
+                .eq("job_id", job.id)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+          needElec
+            ? supabase
+                .from("job_electric")
+                .select("electric_tier_id")
+                .eq("job_id", job.id)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+          needGas
+            ? supabase.from("job_appliances").select("gas_type").eq("job_id", job.id)
+            : Promise.resolve({ data: null, error: null }),
+          needHdpe
+            ? supabase
+                .from("hdpe_job_inputs")
+                .select("color, door_style, handle")
+                .eq("job_id", job.id)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+        ]);
+
+        const missingOf = (pairs: Array<[string, unknown]>) =>
+          pairs
+            .filter(([, v]) => v == null || String(v).trim() === "" || String(v).trim().toLowerCase() === "none")
+            .map(([k]) => k);
+
+        function selectionFor(trade: TradeKey): Selection {
+          if (trade === "granite") return null;
+          if (trade === "plumbing") {
+            const r = (plumbRes.data ?? null) as
+              | { sink_material_id: string | null; faucet_material_id: string | null }
+              | null;
+            const missing = missingOf([
+              ["sink", r?.sink_material_id ?? null],
+              ["faucet", r?.faucet_material_id ?? null],
+            ]);
+            return { complete: missing.length === 0, missing };
+          }
+          if (trade === "electric") {
+            const r = (elecRes.data ?? null) as { electric_tier_id: string | null } | null;
+            const missing = missingOf([["tier", r?.electric_tier_id ?? null]]);
+            return { complete: missing.length === 0, missing };
+          }
+          if (trade === "gas") {
+            const rows = (gasRes.data ?? []) as Array<{ gas_type: string | null }>;
+            const hasType = rows.some((a) => (a.gas_type ?? "").trim().length > 0);
+            return { complete: hasType, missing: hasType ? [] : ["gas type"] };
+          }
+          const r = (hdpeRes.data ?? null) as
+            | { color: string | null; door_style: string | null; handle: string | null }
+            | null;
+          const missing = missingOf([
+            ["color", r?.color ?? null],
+            ["door style", r?.door_style ?? null],
+            ["handle", r?.handle ?? null],
+          ]);
+          return { complete: missing.length === 0, missing };
+        }
+
         const built: RowState[] = [];
         for (const trade of trades) {
           const v = vendors.find((x) => x.trade === trade);
@@ -248,9 +322,11 @@ export function DistributeVendorsDialog({
             templateDate: "",
             installDate: "",
             requestedDeliveryDate: "",
+            selection: selectionFor(trade),
             error: null,
           });
         }
+
 
         if (cancelled) return;
         setProjectLabel(label);
@@ -389,7 +465,22 @@ export function DistributeVendorsDialog({
                       <span className="text-xs text-muted-foreground">
                         {r.vendor.email ?? "no email"}
                       </span>
+                      {r.selection && (
+                        <span
+                          className={
+                            "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide " +
+                            (r.selection.complete
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-900")
+                          }
+                        >
+                          {r.selection.complete
+                            ? "Selections complete"
+                            : `Pending: ${r.selection.missing.join(", ")}`}
+                        </span>
+                      )}
                     </label>
+
                     <p className="text-xs text-muted-foreground mt-0.5">
                       Last sent: {fmtDate(r.lastSent)} · Last update:{" "}
                       {r.thread.length > 0
