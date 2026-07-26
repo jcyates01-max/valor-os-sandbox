@@ -395,6 +395,8 @@ function ExpandedJob({
         </div>
       )}
 
+      <SliceView slice={job.slice} />
+
       {(job.note || thread.length > 0) && (
         <div>
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -437,8 +439,6 @@ function ExpandedJob({
           </div>
         </div>
       )}
-
-      <SliceView slice={job.slice} />
     </div>
   );
 }
