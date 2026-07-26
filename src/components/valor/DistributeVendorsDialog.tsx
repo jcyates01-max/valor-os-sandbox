@@ -49,6 +49,8 @@ type ThreadNote = {
   created_at: string | null;
 };
 
+type Selection = { complete: boolean; missing: string[] } | null;
+
 type RowState = {
   trade: TradeKey;
   vendor: VendorRow;
@@ -61,6 +63,7 @@ type RowState = {
   templateDate: string;
   installDate: string;
   requestedDeliveryDate: string;
+  selection: Selection;
   error: string | null;
 };
 
