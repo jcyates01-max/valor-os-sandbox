@@ -465,7 +465,22 @@ export function DistributeVendorsDialog({
                       <span className="text-xs text-muted-foreground">
                         {r.vendor.email ?? "no email"}
                       </span>
+                      {r.selection && (
+                        <span
+                          className={
+                            "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide " +
+                            (r.selection.complete
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-900")
+                          }
+                        >
+                          {r.selection.complete
+                            ? "Selections complete"
+                            : `Pending: ${r.selection.missing.join(", ")}`}
+                        </span>
+                      )}
                     </label>
+
                     <p className="text-xs text-muted-foreground mt-0.5">
                       Last sent: {fmtDate(r.lastSent)} · Last update:{" "}
                       {r.thread.length > 0
