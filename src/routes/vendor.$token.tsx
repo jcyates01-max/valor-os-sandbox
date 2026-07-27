@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
 
 export const Route = createFileRoute("/vendor/$token")({
@@ -331,9 +331,8 @@ function VendorPortalContent({
                   const thread = (job.thread ?? []).filter((t) => t.body && t.body.trim());
                   const latest = thread.length > 0 ? thread[thread.length - 1] : null;
                   return (
-                    <>
+                    <Fragment key={job.estimateId}>
                       <tr
-                        key={job.estimateId}
                         onClick={() => onToggle(job.estimateId)}
                         aria-expanded={open}
                         className="cursor-pointer border-t border-border transition-colors hover:bg-accent/40"
@@ -363,7 +362,7 @@ function VendorPortalContent({
                         </td>
                       </tr>
                       {open && (
-                        <tr key={`${job.estimateId}-detail`} className="border-t border-border">
+                        <tr className="border-t border-border">
                           <td colSpan={3 + cols.length} className="bg-background px-4 py-4">
                             <ExpandedJob
                               job={job}
@@ -374,7 +373,7 @@ function VendorPortalContent({
                           </td>
                         </tr>
                       )}
-                    </>
+                    </Fragment>
                   );
                 })}
               </tbody>
