@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
 
 export const Route = createFileRoute("/vendor/$token")({
@@ -35,6 +35,10 @@ type Slice =
       handle: string | null;
     };
 
+type SelectionItem = { label: string; value: string | null };
+
+type Selections = { complete: boolean; items: SelectionItem[] };
+
 type Job = {
   estimateId: string;
   projectLabel: string | null;
@@ -52,7 +56,10 @@ type Job = {
     requestedDeliveryDate: string | null;
     templateDate: string | null;
     installDate: string | null;
+    roughInDate?: string | null;
+    finalDate?: string | null;
   };
+  selections?: Selections | null;
   lastSentAt: string | null;
   updatedSinceLastVisit: boolean;
   slice: Slice;
@@ -85,12 +92,75 @@ const SECTION_LABEL: Record<string, string> = {
   backsplash: "Backsplash",
 };
 
+type DateCol = { key: "template" | "install" | "delivery" | "roughIn" | "final"; label: string };
+
+function dateColumnsFor(trade: string | null): DateCol[] {
+  if (trade === "granite")
+    return [
+      { key: "template", label: "Template" },
+      { key: "install", label: "Install" },
+    ];
+  if (trade === "hdpe") return [{ key: "delivery", label: "Delivery" }];
+  return [
+    { key: "roughIn", label: "Rough-in" },
+    { key: "final", label: "Final" },
+  ];
+}
+
+function dateValue(job: Job, key: DateCol["key"]): string | null {
+  switch (key) {
+    case "template":
+      return job.dates.templateDate;
+    case "install":
+      return job.dates.installDate;
+    case "delivery":
+      return job.dates.requestedDeliveryDate;
+    case "roughIn":
+      return job.dates.roughInDate ?? null;
+    case "final":
+      return job.dates.finalDate ?? null;
+  }
+}
+
+function stripVersionSuffix(name: string): string {
+  return name.replace(/\s+V\d+\s*$/i, "").trim();
+}
+
+function displayNames(jobs: Job[]): Map<string, string> {
+  const original = new Map<string, string>();
+  const stripped = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const j of jobs) {
+    const raw = (j.projectLabel ?? "Project").trim();
+    const s = stripVersionSuffix(raw) || raw;
+    original.set(j.estimateId, raw);
+    stripped.set(j.estimateId, s);
+    counts.set(s, (counts.get(s) ?? 0) + 1);
+  }
+  const out = new Map<string, string>();
+  for (const j of jobs) {
+    const s = stripped.get(j.estimateId)!;
+    out.set(j.estimateId, (counts.get(s) ?? 0) > 1 ? original.get(j.estimateId)! : s);
+  }
+  return out;
+}
 
 function formatShortDate(iso: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function formatCellDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 function formatMetaStamp(iso: string | null): string | null {
@@ -100,20 +170,6 @@ function formatMetaStamp(iso: string | null): string | null {
   const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   return `${date} · ${time}`;
-}
-
-
-
-function formatDate(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }
 
 type State =
@@ -162,7 +218,7 @@ function VendorPortalPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
+      <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-10 lg:max-w-5xl">
         <BrandHeader />
 
         {state.kind === "loading" && (
@@ -229,9 +285,10 @@ function VendorPortalContent({
   openId: string | null;
   onToggle: (id: string) => void;
 }) {
-  const tradeLabel = data.vendor.trade
-    ? TRADE_LABEL[data.vendor.trade] ?? data.vendor.trade
-    : null;
+  const trade = data.vendor.trade;
+  const tradeLabel = trade ? TRADE_LABEL[trade] ?? trade : null;
+  const cols = useMemo(() => dateColumnsFor(trade), [trade]);
+  const names = useMemo(() => displayNames(data.jobs), [data.jobs]);
 
   return (
     <div>
@@ -252,112 +309,181 @@ function VendorPortalContent({
           No active projects right now.
         </p>
       ) : (
-        <ul className="space-y-3">
-          {data.jobs.map((job) => (
-            <li key={job.estimateId}>
-              <JobCard
-                job={job}
-                vendorName={data.vendor.name}
-                open={openId === job.estimateId}
-                onToggle={() => onToggle(job.estimateId)}
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          {/* Desktop table */}
+          <div className="hidden overflow-hidden rounded-lg border border-border bg-card sm:block">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2.5 text-left font-medium">Project</th>
+                  <th className="px-4 py-2.5 text-left font-medium">Selections</th>
+                  {cols.map((c) => (
+                    <th key={c.key} className="px-4 py-2.5 text-left font-medium">
+                      {c.label}
+                    </th>
+                  ))}
+                  <th className="px-4 py-2.5 text-left font-medium">Latest update</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.jobs.map((job) => {
+                  const open = openId === job.estimateId;
+                  const thread = (job.thread ?? []).filter((t) => t.body && t.body.trim());
+                  const latest = thread.length > 0 ? thread[thread.length - 1] : null;
+                  return (
+                    <Fragment key={job.estimateId}>
+                      <tr
+                        onClick={() => onToggle(job.estimateId)}
+                        aria-expanded={open}
+                        className="cursor-pointer border-t border-border transition-colors hover:bg-accent/40"
+                      >
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-foreground">
+                              {names.get(job.estimateId)}
+                            </span>
+                            {job.updatedSinceLastVisit && (
+                              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                                Updated
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <SelectionsChip selections={job.selections ?? null} />
+                        </td>
+                        {cols.map((c) => (
+                          <td key={c.key} className="px-4 py-3">
+                            <DateCell iso={dateValue(job, c.key)} />
+                          </td>
+                        ))}
+                        <td className="max-w-[18rem] px-4 py-3">
+                          <LatestUpdate entry={latest} />
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr className="border-t border-border">
+                          <td colSpan={3 + cols.length} className="bg-background px-4 py-4">
+                            <ExpandedJob
+                              job={job}
+                              cols={cols}
+                              thread={thread}
+                              vendorName={data.vendor.name}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile stacked cards */}
+          <ul className="space-y-3 sm:hidden">
+            {data.jobs.map((job) => {
+              const open = openId === job.estimateId;
+              const thread = (job.thread ?? []).filter((t) => t.body && t.body.trim());
+              const latest = thread.length > 0 ? thread[thread.length - 1] : null;
+              return (
+                <li
+                  key={job.estimateId}
+                  className="overflow-hidden rounded-lg border border-border bg-card"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onToggle(job.estimateId)}
+                    aria-expanded={open}
+                    className="flex w-full flex-col gap-2 px-4 py-4 text-left transition-colors hover:bg-accent/40"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-base font-semibold text-foreground">
+                        {names.get(job.estimateId)}
+                      </span>
+                      {job.updatedSinceLastVisit && (
+                        <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                          Updated
+                        </span>
+                      )}
+                    </div>
+                    <SelectionsChip selections={job.selections ?? null} />
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                      {cols.map((c) => (
+                        <span key={c.key} className="inline-flex items-center gap-1">
+                          <span className="text-muted-foreground">{c.label}:</span>
+                          <DateCell iso={dateValue(job, c.key)} />
+                        </span>
+                      ))}
+                    </div>
+                    <div className="w-full">
+                      <LatestUpdate entry={latest} />
+                    </div>
+                  </button>
+                  {open && (
+                    <div className="border-t border-border px-4 py-4">
+                      <ExpandedJob
+                        job={job}
+                        cols={cols}
+                        thread={thread}
+                        vendorName={data.vendor.name}
+                      />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </div>
   );
 }
 
-function JobCard({
-  job,
-  vendorName,
-  open,
-  onToggle,
-}: {
-  job: Job;
-  vendorName: string | null;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const thread = (job.thread ?? []).filter((t) => t.body && t.body.trim());
-  const latest = thread.length > 0 ? thread[thread.length - 1] : null;
-  const latestDate = latest ? formatShortDate(latest.createdAt) : null;
-
-  const chips: Array<{ label: string; value: string }> = [];
-  const req = formatDate(job.dates.requestedDeliveryDate);
-  const tmpl = formatDate(job.dates.templateDate);
-  const inst = formatDate(job.dates.installDate);
-  if (req) chips.push({ label: "Requested delivery", value: req });
-  if (tmpl) chips.push({ label: "Template", value: tmpl });
-  if (inst) chips.push({ label: "Install", value: inst });
-
+function SelectionsChip({ selections }: { selections: Selections | null }) {
+  if (!selections) return <span className="text-xs text-muted-foreground">—</span>;
+  if (selections.complete) {
+    return (
+      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+        Complete
+      </span>
+    );
+  }
+  const missing = selections.items
+    .filter((i) => i.value == null || String(i.value).trim() === "")
+    .map((i) => i.label.toLowerCase());
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex w-full flex-col gap-2 px-4 py-4 text-left transition-colors hover:bg-accent/40 sm:px-5"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-base font-semibold text-foreground">
-            {job.projectLabel ?? "Project"}
-          </span>
-          {job.updatedSinceLastVisit && (
-            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-              Updated
-            </span>
-          )}
-        </div>
-        <div className="text-sm text-foreground">
-          {job.customer.name ?? "—"}
-        </div>
-        {job.jobType && (
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">
-            {job.jobType}
-          </div>
-        )}
-        {chips.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {chips.map((c) => (
-              <span
-                key={c.label}
-                className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs text-foreground"
-              >
-                <span className="text-muted-foreground">{c.label}:</span>
-                <span>{c.value}</span>
-              </span>
-            ))}
-          </div>
-        )}
-        {latest?.body && (
-          <div className="mt-1 w-full truncate text-xs">
-            {latestDate && (
-              <span className="text-muted-foreground">{latestDate} · </span>
-            )}
-            <span className="font-medium text-foreground">{latest.body}</span>
-          </div>
-        )}
-      </button>
+    <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900">
+      Pending: {missing.join(", ")}
+    </span>
+  );
+}
 
-      {open && (
-        <div className="border-t border-border px-4 py-4 sm:px-5">
-          <ExpandedJob job={job} chips={chips} thread={thread} vendorName={vendorName} />
-        </div>
-      )}
+function DateCell({ iso }: { iso: string | null | undefined }) {
+  const v = formatCellDate(iso);
+  if (!v) return <span className="text-muted-foreground">Not scheduled</span>;
+  return <span className="text-foreground">{v}</span>;
+}
+
+function LatestUpdate({ entry }: { entry: ThreadEntry | null }) {
+  if (!entry?.body) return <span className="text-muted-foreground">—</span>;
+  const d = formatShortDate(entry.createdAt);
+  return (
+    <div className="truncate text-xs">
+      {d && <span className="text-muted-foreground">{d} · </span>}
+      <span className="font-medium text-foreground">{entry.body}</span>
     </div>
   );
 }
 
 function ExpandedJob({
   job,
-  chips,
+  cols,
   thread,
   vendorName,
 }: {
   job: Job;
-  chips: Array<{ label: string; value: string }>;
+  cols: DateCol[];
   thread: ThreadEntry[];
   vendorName: string | null;
 }) {
@@ -370,28 +496,59 @@ function ExpandedJob({
     .filter(Boolean)
     .join(" · ");
 
+  const selections = job.selections ?? null;
+
   return (
-    <div className="space-y-4">
-      {fullAddress && (
+    <div className="space-y-5">
+      <div>
+        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Details
+        </div>
+        <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Address
+            </dt>
+            <dd className="mt-1 text-sm text-foreground">{fullAddress || "—"}</dd>
+          </div>
+          {cols.map((c) => (
+            <div key={c.key}>
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {c.label}
+              </dt>
+              <dd className="mt-1 text-sm">
+                <DateCell iso={dateValue(job, c.key)} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {selections && selections.items.length > 0 && (
         <div>
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Address
+            Selections
           </div>
-          <div className="mt-1 text-sm text-foreground">{fullAddress}</div>
-        </div>
-      )}
-
-      {chips.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {chips.map((c) => (
-            <span
-              key={c.label}
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs text-foreground"
-            >
-              <span className="text-muted-foreground">{c.label}:</span>
-              <span>{c.value}</span>
-            </span>
-          ))}
+          <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {selections.items.map((item) => {
+              const missing = item.value == null || String(item.value).trim() === "";
+              return (
+                <div key={item.label}>
+                  <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {item.label}
+                  </dt>
+                  <dd
+                    className={
+                      "mt-1 text-sm " +
+                      (missing ? "font-medium text-amber-700" : "text-foreground")
+                    }
+                  >
+                    {missing ? "Pending" : item.value}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
         </div>
       )}
 
