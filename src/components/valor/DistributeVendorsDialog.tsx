@@ -526,42 +526,6 @@ export function DistributeVendorsDialog({
                   </div>
                 )}
 
-                {(r.thread.length > 0 || r.earlierCount > 0) && (
-                  <div className="space-y-4">
-                    {r.earlierCount > 0 && (
-                      <p className="text-xs text-muted-foreground">
-                        +{r.earlierCount} earlier
-                      </p>
-                    )}
-                    {r.thread.map((n) => (
-                      <div key={n.id} className="border-l-2 border-teal pl-3">
-                        <p className="text-[11px] uppercase tracking-wide">
-                          <span className="font-semibold text-foreground">
-                            {fmtStamp(n.created_at)}
-                          </span>
-                          <span className="text-muted-foreground"> · Valor</span>
-                        </p>
-                        <p className="mt-1 whitespace-pre-wrap text-sm font-medium text-foreground">
-                          {n.body}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Add an update…
-                  </label>
-                  <Textarea
-                    rows={3}
-                    value={r.draft}
-                    placeholder="Add an update…"
-                    onChange={(e) => update(idx, { draft: e.target.value })}
-                    disabled={submitting}
-                  />
-                </div>
-
                 {r.trade === "granite" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -637,7 +601,6 @@ export function DistributeVendorsDialog({
                   </div>
                 )}
 
-
                 {r.trade === "hdpe" && (
                   <div>
                     <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -654,6 +617,42 @@ export function DistributeVendorsDialog({
                     />
                   </div>
                 )}
+
+                {(r.thread.length > 0 || r.earlierCount > 0) && (
+                  <div className="space-y-4">
+                    {r.earlierCount > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        +{r.earlierCount} earlier
+                      </p>
+                    )}
+                    {r.thread.map((n) => (
+                      <div key={n.id} className="border-l-2 border-teal pl-3">
+                        <p className="text-[11px] uppercase tracking-wide">
+                          <span className="font-semibold text-foreground">
+                            {fmtStamp(n.created_at)}
+                          </span>
+                          <span className="text-muted-foreground"> · Valor</span>
+                        </p>
+                        <p className="mt-1 whitespace-pre-wrap text-sm font-medium text-foreground">
+                          {n.body}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Add an update…
+                  </label>
+                  <Textarea
+                    rows={3}
+                    value={r.draft}
+                    placeholder="Add an update…"
+                    onChange={(e) => update(idx, { draft: e.target.value })}
+                    disabled={submitting}
+                  />
+                </div>
 
                 {r.error && <p className="text-xs text-destructive">{r.error}</p>}
               </li>
