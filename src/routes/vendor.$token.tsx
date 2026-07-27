@@ -133,6 +133,31 @@ function dateValue(job: Job, key: DateCol["key"]): string | null {
   }
 }
 
+function dateChanged(job: Job, key: DateCol["key"]): boolean {
+  const c = job.changed;
+  if (!c) return false;
+  switch (key) {
+    case "template":
+      return c.templateDate === true;
+    case "install":
+      return c.installDate === true;
+    case "delivery":
+      return c.requestedDeliveryDate === true;
+    case "roughIn":
+      return c.roughInDate === true;
+    case "final":
+      return c.finalDate === true;
+  }
+}
+
+const CELL_BASE =
+  "inline-flex max-w-full items-center rounded-md px-2 py-1 text-sm";
+const CELL_NEUTRAL = "bg-muted/60 text-foreground";
+const CELL_MUTED = "bg-muted/60 text-muted-foreground";
+const CELL_TEAL = "bg-primary/10 text-primary";
+
+
+
 function stripVersionSuffix(name: string): string {
   return name.replace(/\s+V\d+\s*$/i, "").trim();
 }
