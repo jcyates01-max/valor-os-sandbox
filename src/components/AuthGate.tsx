@@ -45,8 +45,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
               <img src="/valor-icon.png" alt="" className="h-5 w-auto" />
               Home
             </Link>
+            <Link
+              to="/settings/vendors"
+              className="text-foreground hover:text-primary transition-colors"
+            >
+              Settings
+            </Link>
             <ReturnToCustomerButton />
           </div>
+
 
           <img
             src="/valor-logo.png"
