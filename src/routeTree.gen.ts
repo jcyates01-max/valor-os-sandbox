@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TakeoffTestRouteImport } from './routes/takeoff-test'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as EstimatesIndexRouteImport } from './routes/estimates.index'
 import { Route as VendorTokenRouteImport } from './routes/vendor.$token'
 import { Route as EstimatesNewRouteImport } from './routes/estimates.new'
@@ -45,6 +46,11 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRoute,
 } as any)
 const EstimatesIndexRoute = EstimatesIndexRouteImport.update({
   id: '/estimates/',
@@ -144,7 +150,7 @@ const CustomersCustomerIdContractsContractIdEditRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/takeoff-test': typeof TakeoffTestRoute
   '/api/address-autocomplete': typeof ApiAddressAutocompleteRoute
   '/customers/$customerId': typeof CustomersCustomerIdRouteWithChildren
@@ -154,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/estimates/new': typeof EstimatesNewRoute
   '/vendor/$token': typeof VendorTokenRoute
   '/estimates/': typeof EstimatesIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/customers/$customerId/edit': typeof CustomersCustomerIdEditRoute
   '/customers/$customerId/notes': typeof CustomersCustomerIdNotesRoute
   '/estimates/create/details': typeof EstimatesCreateDetailsRoute
@@ -167,7 +174,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/settings': typeof SettingsRoute
   '/takeoff-test': typeof TakeoffTestRoute
   '/api/address-autocomplete': typeof ApiAddressAutocompleteRoute
   '/customers/new': typeof CustomersNewRoute
@@ -175,6 +181,7 @@ export interface FileRoutesByTo {
   '/estimates/new': typeof EstimatesNewRoute
   '/vendor/$token': typeof VendorTokenRoute
   '/estimates': typeof EstimatesIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/customers/$customerId/edit': typeof CustomersCustomerIdEditRoute
   '/customers/$customerId/notes': typeof CustomersCustomerIdNotesRoute
   '/estimates/create/details': typeof EstimatesCreateDetailsRoute
@@ -189,7 +196,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/takeoff-test': typeof TakeoffTestRoute
   '/api/address-autocomplete': typeof ApiAddressAutocompleteRoute
   '/customers/$customerId': typeof CustomersCustomerIdRouteWithChildren
@@ -199,6 +206,7 @@ export interface FileRoutesById {
   '/estimates/new': typeof EstimatesNewRoute
   '/vendor/$token': typeof VendorTokenRoute
   '/estimates/': typeof EstimatesIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/customers/$customerId/edit': typeof CustomersCustomerIdEditRoute
   '/customers/$customerId/notes': typeof CustomersCustomerIdNotesRoute
   '/estimates/create/details': typeof EstimatesCreateDetailsRoute
@@ -224,6 +232,7 @@ export interface FileRouteTypes {
     | '/estimates/new'
     | '/vendor/$token'
     | '/estimates/'
+    | '/settings/'
     | '/customers/$customerId/edit'
     | '/customers/$customerId/notes'
     | '/estimates/create/details'
@@ -237,7 +246,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/settings'
     | '/takeoff-test'
     | '/api/address-autocomplete'
     | '/customers/new'
@@ -245,6 +253,7 @@ export interface FileRouteTypes {
     | '/estimates/new'
     | '/vendor/$token'
     | '/estimates'
+    | '/settings'
     | '/customers/$customerId/edit'
     | '/customers/$customerId/notes'
     | '/estimates/create/details'
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/estimates/new'
     | '/vendor/$token'
     | '/estimates/'
+    | '/settings/'
     | '/customers/$customerId/edit'
     | '/customers/$customerId/notes'
     | '/estimates/create/details'
@@ -282,7 +292,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  SettingsRoute: typeof SettingsRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
   TakeoffTestRoute: typeof TakeoffTestRoute
   ApiAddressAutocompleteRoute: typeof ApiAddressAutocompleteRoute
   CustomersCustomerIdRoute: typeof CustomersCustomerIdRouteWithChildren
@@ -316,6 +326,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof SettingsRoute
     }
     '/estimates/': {
       id: '/estimates/'
@@ -446,6 +463,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface SettingsRouteChildren {
+  SettingsIndexRoute: typeof SettingsIndexRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsIndexRoute: SettingsIndexRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 interface CustomersCustomerIdRouteChildren {
   CustomersCustomerIdEditRoute: typeof CustomersCustomerIdEditRoute
   CustomersCustomerIdNotesRoute: typeof CustomersCustomerIdNotesRoute
@@ -489,7 +518,7 @@ const EstimatesCreateRouteWithChildren = EstimatesCreateRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  SettingsRoute: SettingsRoute,
+  SettingsRoute: SettingsRouteWithChildren,
   TakeoffTestRoute: TakeoffTestRoute,
   ApiAddressAutocompleteRoute: ApiAddressAutocompleteRoute,
   CustomersCustomerIdRoute: CustomersCustomerIdRouteWithChildren,
