@@ -386,15 +386,24 @@ function VendorPortalContent({
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <SelectionsChip selections={job.selections ?? null} />
+                          <SelectionsChip
+                            selections={job.selections ?? null}
+                            changed={job.changed?.materialSelection === true}
+                          />
                         </td>
                         {cols.map((c) => (
                           <td key={c.key} className="px-4 py-3">
-                            <DateCell iso={dateValue(job, c.key)} />
+                            <DateCell
+                              iso={dateValue(job, c.key)}
+                              changed={dateChanged(job, c.key)}
+                            />
                           </td>
                         ))}
                         <td className="max-w-[18rem] px-4 py-3">
-                          <LatestUpdate entry={latest} />
+                          <LatestUpdate
+                            entry={latest}
+                            changed={job.changed?.latestUpdate === true}
+                          />
                         </td>
                       </tr>
                       {open && (
