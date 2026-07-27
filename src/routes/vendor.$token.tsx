@@ -65,6 +65,17 @@ type Job = {
   slice: Slice;
   thread?: ThreadEntry[];
   lastActivityAt?: string | null;
+  changed?: Changed | null;
+};
+
+type Changed = {
+  requestedDeliveryDate?: boolean;
+  templateDate?: boolean;
+  installDate?: boolean;
+  roughInDate?: boolean;
+  finalDate?: boolean;
+  materialSelection?: boolean;
+  latestUpdate?: boolean;
 };
 
 type ThreadEntry = {
@@ -121,6 +132,31 @@ function dateValue(job: Job, key: DateCol["key"]): string | null {
       return job.dates.finalDate ?? null;
   }
 }
+
+function dateChanged(job: Job, key: DateCol["key"]): boolean {
+  const c = job.changed;
+  if (!c) return false;
+  switch (key) {
+    case "template":
+      return c.templateDate === true;
+    case "install":
+      return c.installDate === true;
+    case "delivery":
+      return c.requestedDeliveryDate === true;
+    case "roughIn":
+      return c.roughInDate === true;
+    case "final":
+      return c.finalDate === true;
+  }
+}
+
+const CELL_BASE =
+  "inline-flex max-w-full items-center rounded-md px-2 py-1 text-sm";
+const CELL_NEUTRAL = "bg-muted/60 text-foreground";
+const CELL_MUTED = "bg-muted/60 text-muted-foreground";
+const CELL_TEAL = "bg-primary/10 text-primary";
+
+
 
 function stripVersionSuffix(name: string): string {
   return name.replace(/\s+V\d+\s*$/i, "").trim();
@@ -350,15 +386,24 @@ function VendorPortalContent({
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <SelectionsChip selections={job.selections ?? null} />
+                          <SelectionsChip
+                            selections={job.selections ?? null}
+                            changed={job.changed?.materialSelection === true}
+                          />
                         </td>
                         {cols.map((c) => (
                           <td key={c.key} className="px-4 py-3">
-                            <DateCell iso={dateValue(job, c.key)} />
+                            <DateCell
+                              iso={dateValue(job, c.key)}
+                              changed={dateChanged(job, c.key)}
+                            />
                           </td>
                         ))}
                         <td className="max-w-[18rem] px-4 py-3">
-                          <LatestUpdate entry={latest} />
+                          <LatestUpdate
+                            entry={latest}
+                            changed={job.changed?.latestUpdate === true}
+                          />
                         </td>
                       </tr>
                       {open && (
@@ -407,17 +452,26 @@ function VendorPortalContent({
                         </span>
                       )}
                     </div>
-                    <SelectionsChip selections={job.selections ?? null} />
+                    <SelectionsChip
+                      selections={job.selections ?? null}
+                      changed={job.changed?.materialSelection === true}
+                    />
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                       {cols.map((c) => (
                         <span key={c.key} className="inline-flex items-center gap-1">
                           <span className="text-muted-foreground">{c.label}:</span>
-                          <DateCell iso={dateValue(job, c.key)} />
+                          <DateCell
+                            iso={dateValue(job, c.key)}
+                            changed={dateChanged(job, c.key)}
+                          />
                         </span>
                       ))}
                     </div>
                     <div className="w-full">
-                      <LatestUpdate entry={latest} />
+                      <LatestUpdate
+                        entry={latest}
+                        changed={job.changed?.latestUpdate === true}
+                      />
                     </div>
                   </button>
                   {open && (
@@ -440,11 +494,23 @@ function VendorPortalContent({
   );
 }
 
-function SelectionsChip({ selections }: { selections: Selections | null }) {
-  if (!selections) return <span className="text-xs text-muted-foreground">—</span>;
+function SelectionsChip({
+  selections,
+  changed,
+}: {
+  selections: Selections | null;
+  changed?: boolean;
+}) {
+  const ring = changed ? " ring-1 ring-primary" : "";
+  if (!selections)
+    return (
+      <span className={`${CELL_BASE} ${CELL_MUTED} text-xs${ring}`}>—</span>
+    );
   if (selections.complete) {
     return (
-      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+      <span
+        className={`inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800${ring}`}
+      >
         Complete
       </span>
     );
@@ -453,28 +519,59 @@ function SelectionsChip({ selections }: { selections: Selections | null }) {
     .filter((i) => i.value == null || String(i.value).trim() === "")
     .map((i) => i.label.toLowerCase());
   return (
-    <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900">
+    <span
+      className={`inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900${ring}`}
+    >
       Pending: {missing.join(", ")}
     </span>
   );
 }
 
-function DateCell({ iso }: { iso: string | null | undefined }) {
-  const v = formatCellDate(iso);
-  if (!v) return <span className="text-muted-foreground">Not scheduled</span>;
-  return <span className="text-foreground">{v}</span>;
+function ValueCell({
+  children,
+  tone = "neutral",
+  className = "",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "muted" | "teal";
+  className?: string;
+}) {
+  const toneClass =
+    tone === "teal" ? CELL_TEAL : tone === "muted" ? CELL_MUTED : CELL_NEUTRAL;
+  return <span className={`${CELL_BASE} ${toneClass} ${className}`}>{children}</span>;
 }
 
-function LatestUpdate({ entry }: { entry: ThreadEntry | null }) {
-  if (!entry?.body) return <span className="text-muted-foreground">—</span>;
+function DateCell({
+  iso,
+  changed,
+}: {
+  iso: string | null | undefined;
+  changed?: boolean;
+}) {
+  const v = formatCellDate(iso);
+  if (!v) return <ValueCell tone="muted">Not scheduled</ValueCell>;
+  return <ValueCell tone={changed ? "teal" : "neutral"}>{v}</ValueCell>;
+}
+
+function LatestUpdate({
+  entry,
+  changed,
+}: {
+  entry: ThreadEntry | null;
+  changed?: boolean;
+}) {
+  if (!entry?.body) return <ValueCell tone="muted">—</ValueCell>;
   const d = formatShortDate(entry.createdAt);
   return (
-    <div className="truncate text-xs">
-      {d && <span className="text-muted-foreground">{d} · </span>}
-      <span className="font-medium text-foreground">{entry.body}</span>
-    </div>
+    <ValueCell tone={changed ? "teal" : "neutral"} className="w-full">
+      <span className="block truncate text-xs">
+        {d && <span className="opacity-70">{d} · </span>}
+        <span className="font-medium">{entry.body}</span>
+      </span>
+    </ValueCell>
   );
 }
+
 
 function ExpandedJob({
   job,
@@ -507,15 +604,24 @@ function ExpandedJob({
             <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Address
             </dt>
-            <dd className="mt-1 text-sm text-foreground">{fullAddress || "—"}</dd>
+            <dd className="mt-1">
+              {fullAddress ? (
+                <ValueCell>{fullAddress}</ValueCell>
+              ) : (
+                <ValueCell tone="muted">—</ValueCell>
+              )}
+            </dd>
           </div>
           {cols.map((c) => (
             <div key={c.key}>
               <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {c.label}
               </dt>
-              <dd className="mt-1 text-sm">
-                <DateCell iso={dateValue(job, c.key)} />
+              <dd className="mt-1">
+                <DateCell
+                  iso={dateValue(job, c.key)}
+                  changed={dateChanged(job, c.key)}
+                />
               </dd>
             </div>
           ))}
@@ -528,18 +634,26 @@ function ExpandedJob({
           <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {selections.items.map((item) => {
               const missing = item.value == null || String(item.value).trim() === "";
+              const isSlab = /slab|color/i.test(item.label);
+              const teal =
+                !missing && isSlab && job.changed?.materialSelection === true;
               return (
                 <div key={item.label}>
                   <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     {item.label}
                   </dt>
-                  <dd
-                    className={
-                      "mt-1 text-sm " +
-                      (missing ? "font-medium text-amber-700" : "text-foreground")
-                    }
-                  >
-                    {missing ? "Pending" : item.value}
+                  <dd className="mt-1">
+                    {missing ? (
+                      <span
+                        className={`${CELL_BASE} bg-muted/60 font-medium text-amber-700`}
+                      >
+                        Pending
+                      </span>
+                    ) : (
+                      <ValueCell tone={teal ? "teal" : "neutral"}>
+                        {item.value}
+                      </ValueCell>
+                    )}
                   </dd>
                 </div>
               );
