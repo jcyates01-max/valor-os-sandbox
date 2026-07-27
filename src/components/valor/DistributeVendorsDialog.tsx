@@ -43,6 +43,14 @@ type LineRow = {
   description: string | null;
 };
 
+type SendRow = {
+  vendor_id: string;
+  sent_at: string;
+  rough_in_date: string | null;
+  final_date: string | null;
+  material_selection: string | null;
+};
+
 type ThreadNote = {
   id: string;
   body: string | null;
@@ -63,6 +71,9 @@ type RowState = {
   templateDate: string;
   installDate: string;
   requestedDeliveryDate: string;
+  roughInDate: string;
+  finalDate: string;
+  materialSelection: string;
   selection: Selection;
   error: string | null;
 };
@@ -200,18 +211,17 @@ export function DistributeVendorsDialog({
         const sendsRes = vendorIds.length
           ? await supabase
               .from("vendor_sends")
-              .select("vendor_id, sent_at")
+              .select(
+                "vendor_id, sent_at, rough_in_date, final_date, material_selection",
+              )
               .eq("estimate_id", estimateId)
               .in("vendor_id", vendorIds)
               .order("sent_at", { ascending: false })
-          : { data: [] as { vendor_id: string; sent_at: string }[], error: null };
+          : { data: [] as SendRow[], error: null };
         if (sendsRes.error) throw new Error(sendsRes.error.message);
-        const lastByVendor = new Map<string, string>();
-        for (const s of (sendsRes.data ?? []) as {
-          vendor_id: string;
-          sent_at: string;
-        }[]) {
-          if (!lastByVendor.has(s.vendor_id)) lastByVendor.set(s.vendor_id, s.sent_at);
+        const lastByVendor = new Map<string, SendRow>();
+        for (const s of (sendsRes.data ?? []) as SendRow[]) {
+          if (!lastByVendor.has(s.vendor_id)) lastByVendor.set(s.vendor_id, s);
         }
 
         // Thread: vendor_notes for this estimate, per trade.
@@ -310,6 +320,7 @@ export function DistributeVendorsDialog({
               ? ""
               : ((job[NOTE_COLUMN[trade] as keyof typeof job] as string | null) ?? "");
           const all = notesByTrade.get(trade) ?? [];
+          const lastSend = lastByVendor.get(v.id) ?? null;
           built.push({
             trade,
             vendor: v,
@@ -318,10 +329,13 @@ export function DistributeVendorsDialog({
             thread: all.slice(-3),
             earlierCount: Math.max(0, all.length - 3),
             draft: "",
-            lastSent: lastByVendor.get(v.id) ?? null,
+            lastSent: lastSend?.sent_at ?? null,
             templateDate: "",
             installDate: "",
             requestedDeliveryDate: "",
+            roughInDate: lastSend?.rough_in_date ?? "",
+            finalDate: lastSend?.final_date ?? "",
+            materialSelection: lastSend?.material_selection ?? "",
             selection: selectionFor(trade),
             error: null,
           });
@@ -386,6 +400,9 @@ export function DistributeVendorsDialog({
               template_date: r.templateDate || null,
               install_date: r.installDate || null,
               requested_delivery_date: r.requestedDeliveryDate || null,
+              rough_in_date: r.roughInDate || null,
+              final_date: r.finalDate || null,
+              material_selection: r.materialSelection.trim() || null,
             };
             const ins = await supabase.from("vendor_sends").insert(insert);
             if (ins.error) throw new Error(ins.error.message);
@@ -563,8 +580,55 @@ export function DistributeVendorsDialog({
                         disabled={submitting}
                       />
                     </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Slab / color
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Alaska White — leathered"
+                        className="mt-1 w-full rounded-[4px] border border-border bg-white px-2 py-1.5 text-sm"
+                        value={r.materialSelection}
+                        onChange={(e) =>
+                          update(idx, { materialSelection: e.target.value })
+                        }
+                        disabled={submitting}
+                      />
+                    </div>
                   </div>
                 )}
+
+                {(r.trade === "electric" ||
+                  r.trade === "plumbing" ||
+                  r.trade === "gas") && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Rough-in date
+                      </label>
+                      <input
+                        type="date"
+                        className="mt-1 w-full rounded-[4px] border border-border bg-white px-2 py-1.5 text-sm"
+                        value={r.roughInDate}
+                        onChange={(e) => update(idx, { roughInDate: e.target.value })}
+                        disabled={submitting}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Final date
+                      </label>
+                      <input
+                        type="date"
+                        className="mt-1 w-full rounded-[4px] border border-border bg-white px-2 py-1.5 text-sm"
+                        value={r.finalDate}
+                        onChange={(e) => update(idx, { finalDate: e.target.value })}
+                        disabled={submitting}
+                      />
+                    </div>
+                  </div>
+                )}
+
 
                 {r.trade === "hdpe" && (
                   <div>
