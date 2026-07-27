@@ -476,11 +476,23 @@ function VendorPortalContent({
   );
 }
 
-function SelectionsChip({ selections }: { selections: Selections | null }) {
-  if (!selections) return <span className="text-xs text-muted-foreground">—</span>;
+function SelectionsChip({
+  selections,
+  changed,
+}: {
+  selections: Selections | null;
+  changed?: boolean;
+}) {
+  const ring = changed ? " ring-1 ring-primary" : "";
+  if (!selections)
+    return (
+      <span className={`${CELL_BASE} ${CELL_MUTED} text-xs${ring}`}>—</span>
+    );
   if (selections.complete) {
     return (
-      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+      <span
+        className={`inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800${ring}`}
+      >
         Complete
       </span>
     );
@@ -489,28 +501,59 @@ function SelectionsChip({ selections }: { selections: Selections | null }) {
     .filter((i) => i.value == null || String(i.value).trim() === "")
     .map((i) => i.label.toLowerCase());
   return (
-    <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900">
+    <span
+      className={`inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900${ring}`}
+    >
       Pending: {missing.join(", ")}
     </span>
   );
 }
 
-function DateCell({ iso }: { iso: string | null | undefined }) {
-  const v = formatCellDate(iso);
-  if (!v) return <span className="text-muted-foreground">Not scheduled</span>;
-  return <span className="text-foreground">{v}</span>;
+function ValueCell({
+  children,
+  tone = "neutral",
+  className = "",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "muted" | "teal";
+  className?: string;
+}) {
+  const toneClass =
+    tone === "teal" ? CELL_TEAL : tone === "muted" ? CELL_MUTED : CELL_NEUTRAL;
+  return <span className={`${CELL_BASE} ${toneClass} ${className}`}>{children}</span>;
 }
 
-function LatestUpdate({ entry }: { entry: ThreadEntry | null }) {
-  if (!entry?.body) return <span className="text-muted-foreground">—</span>;
+function DateCell({
+  iso,
+  changed,
+}: {
+  iso: string | null | undefined;
+  changed?: boolean;
+}) {
+  const v = formatCellDate(iso);
+  if (!v) return <ValueCell tone="muted">Not scheduled</ValueCell>;
+  return <ValueCell tone={changed ? "teal" : "neutral"}>{v}</ValueCell>;
+}
+
+function LatestUpdate({
+  entry,
+  changed,
+}: {
+  entry: ThreadEntry | null;
+  changed?: boolean;
+}) {
+  if (!entry?.body) return <ValueCell tone="muted">—</ValueCell>;
   const d = formatShortDate(entry.createdAt);
   return (
-    <div className="truncate text-xs">
-      {d && <span className="text-muted-foreground">{d} · </span>}
-      <span className="font-medium text-foreground">{entry.body}</span>
-    </div>
+    <ValueCell tone={changed ? "teal" : "neutral"} className="w-full">
+      <span className="block truncate text-xs">
+        {d && <span className="opacity-70">{d} · </span>}
+        <span className="font-medium">{entry.body}</span>
+      </span>
+    </ValueCell>
   );
 }
+
 
 function ExpandedJob({
   job,
