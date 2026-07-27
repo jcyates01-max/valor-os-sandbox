@@ -151,10 +151,10 @@ function dateChanged(job: Job, key: DateCol["key"]): boolean {
 }
 
 const CELL_BASE =
-  "inline-flex max-w-full items-center rounded-md px-2 py-1 text-sm";
-const CELL_NEUTRAL = "bg-muted/60 text-foreground";
-const CELL_MUTED = "bg-muted/60 text-muted-foreground";
-const CELL_TEAL = "bg-primary/10 text-primary";
+  "inline-flex max-w-full items-center rounded-md border px-2 py-1 text-sm";
+const CELL_NEUTRAL = "border-border bg-muted/60 text-foreground";
+const CELL_MUTED = "border-border bg-muted/60 text-muted-foreground";
+const CELL_TEAL = "border-primary bg-primary/10 text-primary";
 
 
 
