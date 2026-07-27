@@ -625,18 +625,26 @@ function ExpandedJob({
           <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {selections.items.map((item) => {
               const missing = item.value == null || String(item.value).trim() === "";
+              const isSlab = /slab|color/i.test(item.label);
+              const teal =
+                !missing && isSlab && job.changed?.materialSelection === true;
               return (
                 <div key={item.label}>
                   <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     {item.label}
                   </dt>
-                  <dd
-                    className={
-                      "mt-1 text-sm " +
-                      (missing ? "font-medium text-amber-700" : "text-foreground")
-                    }
-                  >
-                    {missing ? "Pending" : item.value}
+                  <dd className="mt-1">
+                    {missing ? (
+                      <span
+                        className={`${CELL_BASE} bg-muted/60 font-medium text-amber-700`}
+                      >
+                        Pending
+                      </span>
+                    ) : (
+                      <ValueCell tone={teal ? "teal" : "neutral"}>
+                        {item.value}
+                      </ValueCell>
+                    )}
                   </dd>
                 </div>
               );
