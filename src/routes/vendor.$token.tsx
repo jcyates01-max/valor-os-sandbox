@@ -65,6 +65,17 @@ type Job = {
   slice: Slice;
   thread?: ThreadEntry[];
   lastActivityAt?: string | null;
+  changed?: Changed | null;
+};
+
+type Changed = {
+  requestedDeliveryDate?: boolean;
+  templateDate?: boolean;
+  installDate?: boolean;
+  roughInDate?: boolean;
+  finalDate?: boolean;
+  materialSelection?: boolean;
+  latestUpdate?: boolean;
 };
 
 type ThreadEntry = {
