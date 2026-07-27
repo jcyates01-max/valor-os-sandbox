@@ -63,6 +63,9 @@ type RowState = {
   templateDate: string;
   installDate: string;
   requestedDeliveryDate: string;
+  roughInDate: string;
+  finalDate: string;
+  materialSelection: string;
   selection: Selection;
   error: string | null;
 };
