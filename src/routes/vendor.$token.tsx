@@ -644,11 +644,9 @@ function ExpandedJob({
                   </dt>
                   <dd className="mt-1">
                     {missing ? (
-                      <span
-                        className={`${CELL_BASE} bg-muted/60 font-medium text-amber-700`}
-                      >
+                      <ValueCell tone="muted" className="font-medium text-amber-700">
                         Pending
-                      </span>
+                      </ValueCell>
                     ) : (
                       <ValueCell tone={teal ? "teal" : "neutral"}>
                         {item.value}
