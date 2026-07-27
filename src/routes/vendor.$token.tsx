@@ -604,15 +604,24 @@ function ExpandedJob({
             <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Address
             </dt>
-            <dd className="mt-1 text-sm text-foreground">{fullAddress || "—"}</dd>
+            <dd className="mt-1">
+              {fullAddress ? (
+                <ValueCell>{fullAddress}</ValueCell>
+              ) : (
+                <ValueCell tone="muted">—</ValueCell>
+              )}
+            </dd>
           </div>
           {cols.map((c) => (
             <div key={c.key}>
               <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {c.label}
               </dt>
-              <dd className="mt-1 text-sm">
-                <DateCell iso={dateValue(job, c.key)} />
+              <dd className="mt-1">
+                <DateCell
+                  iso={dateValue(job, c.key)}
+                  changed={dateChanged(job, c.key)}
+                />
               </dd>
             </div>
           ))}
