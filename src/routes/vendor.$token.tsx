@@ -452,17 +452,26 @@ function VendorPortalContent({
                         </span>
                       )}
                     </div>
-                    <SelectionsChip selections={job.selections ?? null} />
+                    <SelectionsChip
+                      selections={job.selections ?? null}
+                      changed={job.changed?.materialSelection === true}
+                    />
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                       {cols.map((c) => (
                         <span key={c.key} className="inline-flex items-center gap-1">
                           <span className="text-muted-foreground">{c.label}:</span>
-                          <DateCell iso={dateValue(job, c.key)} />
+                          <DateCell
+                            iso={dateValue(job, c.key)}
+                            changed={dateChanged(job, c.key)}
+                          />
                         </span>
                       ))}
                     </div>
                     <div className="w-full">
-                      <LatestUpdate entry={latest} />
+                      <LatestUpdate
+                        entry={latest}
+                        changed={job.changed?.latestUpdate === true}
+                      />
                     </div>
                   </button>
                   {open && (
