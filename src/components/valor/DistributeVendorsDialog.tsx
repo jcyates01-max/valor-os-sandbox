@@ -312,6 +312,7 @@ export function DistributeVendorsDialog({
               ? ""
               : ((job[NOTE_COLUMN[trade] as keyof typeof job] as string | null) ?? "");
           const all = notesByTrade.get(trade) ?? [];
+          const lastSend = lastByVendor.get(v.id) ?? null;
           built.push({
             trade,
             vendor: v,
@@ -320,10 +321,13 @@ export function DistributeVendorsDialog({
             thread: all.slice(-3),
             earlierCount: Math.max(0, all.length - 3),
             draft: "",
-            lastSent: lastByVendor.get(v.id) ?? null,
+            lastSent: lastSend?.sent_at ?? null,
             templateDate: "",
             installDate: "",
             requestedDeliveryDate: "",
+            roughInDate: lastSend?.rough_in_date ?? "",
+            finalDate: lastSend?.final_date ?? "",
+            materialSelection: lastSend?.material_selection ?? "",
             selection: selectionFor(trade),
             error: null,
           });
