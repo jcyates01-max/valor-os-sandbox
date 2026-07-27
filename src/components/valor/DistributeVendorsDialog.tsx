@@ -494,7 +494,7 @@ export function DistributeVendorsDialog({
             });
           }
         }
-      } catch (e) {
+      } catch {
         toast.error(
           "Distribution recorded, but emails could not be sent — the rows remain pending.",
           { duration: Infinity },
