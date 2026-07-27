@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
 
 export const Route = createFileRoute("/vendor/$token")({
@@ -501,9 +501,7 @@ function ExpandedJob({
   return (
     <div className="space-y-5">
       <div>
-        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Details
-        </div>
+        <SectionHeading>Details</SectionHeading>
         <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -526,9 +524,7 @@ function ExpandedJob({
 
       {selections && selections.items.length > 0 && (
         <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Selections
-          </div>
+          <SectionHeading>Selections</SectionHeading>
           <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {selections.items.map((item) => {
               const missing = item.value == null || String(item.value).trim() === "";
@@ -556,9 +552,7 @@ function ExpandedJob({
 
       {(job.note || thread.length > 0) && (
         <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Notes &amp; updates
-          </div>
+          <SectionHeading>Notes &amp; updates</SectionHeading>
           <div className="mt-2 space-y-4">
             {job.note && (
               <div className="rounded-md bg-muted/50 px-3 py-2">
@@ -669,6 +663,16 @@ function Field({ label, value }: { label: string; value: string | null }) {
         {label}
       </dt>
       <dd className="mt-1 text-sm text-foreground">{value ?? "—"}</dd>
+    </div>
+  );
+}
+
+function SectionHeading({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-6 border-b border-border pb-2 first:mt-0">
+      <h2 className="text-sm font-semibold uppercase tracking-widest text-foreground">
+        {children}
+      </h2>
     </div>
   );
 }
