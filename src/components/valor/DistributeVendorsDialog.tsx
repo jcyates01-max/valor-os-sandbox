@@ -344,7 +344,7 @@ export function DistributeVendorsDialog({
             roughInDate: lastSend?.rough_in_date ?? "",
             finalDate: lastSend?.final_date ?? "",
             materialSelection: lastSend?.material_selection ?? "",
-            selection: selectionFor(trade),
+            selection: selectionFor(trade, lastSend),
             error: null,
           });
         }
