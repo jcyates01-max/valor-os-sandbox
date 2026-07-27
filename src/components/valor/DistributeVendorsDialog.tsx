@@ -278,8 +278,16 @@ export function DistributeVendorsDialog({
             .filter(([, v]) => v == null || String(v).trim() === "" || String(v).trim().toLowerCase() === "none")
             .map(([k]) => k);
 
-        function selectionFor(trade: TradeKey): Selection {
-          if (trade === "granite") return null;
+        const hasCountertopLine = lines.some(
+          (l) => (l.section ?? "").trim().toLowerCase() === "countertop",
+        );
+
+        function selectionFor(trade: TradeKey, lastSend: SendRow | null): Selection {
+          if (trade === "granite") {
+            const slab = (lastSend?.material_selection ?? "").trim();
+            const complete = hasCountertopLine && slab.length > 0;
+            return { complete, missing: complete ? [] : ["slab / color"] };
+          }
           if (trade === "plumbing") {
             const r = (plumbRes.data ?? null) as
               | { sink_material_id: string | null; faucet_material_id: string | null }
