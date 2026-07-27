@@ -203,18 +203,17 @@ export function DistributeVendorsDialog({
         const sendsRes = vendorIds.length
           ? await supabase
               .from("vendor_sends")
-              .select("vendor_id, sent_at")
+              .select(
+                "vendor_id, sent_at, rough_in_date, final_date, material_selection",
+              )
               .eq("estimate_id", estimateId)
               .in("vendor_id", vendorIds)
               .order("sent_at", { ascending: false })
-          : { data: [] as { vendor_id: string; sent_at: string }[], error: null };
+          : { data: [] as SendRow[], error: null };
         if (sendsRes.error) throw new Error(sendsRes.error.message);
-        const lastByVendor = new Map<string, string>();
-        for (const s of (sendsRes.data ?? []) as {
-          vendor_id: string;
-          sent_at: string;
-        }[]) {
-          if (!lastByVendor.has(s.vendor_id)) lastByVendor.set(s.vendor_id, s.sent_at);
+        const lastByVendor = new Map<string, SendRow>();
+        for (const s of (sendsRes.data ?? []) as SendRow[]) {
+          if (!lastByVendor.has(s.vendor_id)) lastByVendor.set(s.vendor_id, s);
         }
 
         // Thread: vendor_notes for this estimate, per trade.
