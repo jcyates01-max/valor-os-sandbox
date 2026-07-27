@@ -400,6 +400,9 @@ export function DistributeVendorsDialog({
               template_date: r.templateDate || null,
               install_date: r.installDate || null,
               requested_delivery_date: r.requestedDeliveryDate || null,
+              rough_in_date: r.roughInDate || null,
+              final_date: r.finalDate || null,
+              material_selection: r.materialSelection.trim() || null,
             };
             const ins = await supabase.from("vendor_sends").insert(insert);
             if (ins.error) throw new Error(ins.error.message);
