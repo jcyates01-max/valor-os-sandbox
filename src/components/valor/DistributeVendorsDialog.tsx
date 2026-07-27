@@ -580,8 +580,55 @@ export function DistributeVendorsDialog({
                         disabled={submitting}
                       />
                     </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Slab / color
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Alaska White — leathered"
+                        className="mt-1 w-full rounded-[4px] border border-border bg-white px-2 py-1.5 text-sm"
+                        value={r.materialSelection}
+                        onChange={(e) =>
+                          update(idx, { materialSelection: e.target.value })
+                        }
+                        disabled={submitting}
+                      />
+                    </div>
                   </div>
                 )}
+
+                {(r.trade === "electric" ||
+                  r.trade === "plumbing" ||
+                  r.trade === "gas") && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Rough-in date
+                      </label>
+                      <input
+                        type="date"
+                        className="mt-1 w-full rounded-[4px] border border-border bg-white px-2 py-1.5 text-sm"
+                        value={r.roughInDate}
+                        onChange={(e) => update(idx, { roughInDate: e.target.value })}
+                        disabled={submitting}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Final date
+                      </label>
+                      <input
+                        type="date"
+                        className="mt-1 w-full rounded-[4px] border border-border bg-white px-2 py-1.5 text-sm"
+                        value={r.finalDate}
+                        onChange={(e) => update(idx, { finalDate: e.target.value })}
+                        disabled={submitting}
+                      />
+                    </div>
+                  </div>
+                )}
+
 
                 {r.trade === "hdpe" && (
                   <div>
