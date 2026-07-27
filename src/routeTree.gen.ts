@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TakeoffTestRouteImport } from './routes/takeoff-test'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EstimatesIndexRouteImport } from './routes/estimates.index'
 import { Route as VendorTokenRouteImport } from './routes/vendor.$token'
@@ -33,6 +34,11 @@ import { Route as CustomersCustomerIdContractsContractIdEditRouteImport } from '
 const TakeoffTestRoute = TakeoffTestRouteImport.update({
   id: '/takeoff-test',
   path: '/takeoff-test',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -138,6 +144,7 @@ const CustomersCustomerIdContractsContractIdEditRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
   '/takeoff-test': typeof TakeoffTestRoute
   '/api/address-autocomplete': typeof ApiAddressAutocompleteRoute
   '/customers/$customerId': typeof CustomersCustomerIdRouteWithChildren
@@ -160,6 +167,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
   '/takeoff-test': typeof TakeoffTestRoute
   '/api/address-autocomplete': typeof ApiAddressAutocompleteRoute
   '/customers/new': typeof CustomersNewRoute
@@ -181,6 +189,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
   '/takeoff-test': typeof TakeoffTestRoute
   '/api/address-autocomplete': typeof ApiAddressAutocompleteRoute
   '/customers/$customerId': typeof CustomersCustomerIdRouteWithChildren
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/settings'
     | '/takeoff-test'
     | '/api/address-autocomplete'
     | '/customers/$customerId'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/settings'
     | '/takeoff-test'
     | '/api/address-autocomplete'
     | '/customers/new'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/settings'
     | '/takeoff-test'
     | '/api/address-autocomplete'
     | '/customers/$customerId'
@@ -270,6 +282,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SettingsRoute: typeof SettingsRoute
   TakeoffTestRoute: typeof TakeoffTestRoute
   ApiAddressAutocompleteRoute: typeof ApiAddressAutocompleteRoute
   CustomersCustomerIdRoute: typeof CustomersCustomerIdRouteWithChildren
@@ -288,6 +301,13 @@ declare module '@tanstack/react-router' {
       path: '/takeoff-test'
       fullPath: '/takeoff-test'
       preLoaderRoute: typeof TakeoffTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -469,6 +489,7 @@ const EstimatesCreateRouteWithChildren = EstimatesCreateRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SettingsRoute: SettingsRoute,
   TakeoffTestRoute: TakeoffTestRoute,
   ApiAddressAutocompleteRoute: ApiAddressAutocompleteRoute,
   CustomersCustomerIdRoute: CustomersCustomerIdRouteWithChildren,
