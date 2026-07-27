@@ -46,6 +46,7 @@ type LineRow = {
 type SendRow = {
   vendor_id: string;
   sent_at: string;
+  status: string | null;
   rough_in_date: string | null;
   final_date: string | null;
   material_selection: string | null;
@@ -68,6 +69,7 @@ type RowState = {
   earlierCount: number;
   draft: string;
   lastSent: string | null;
+  lastSentFailed: boolean;
   templateDate: string;
   installDate: string;
   requestedDeliveryDate: string;
@@ -212,7 +214,7 @@ export function DistributeVendorsDialog({
           ? await supabase
               .from("vendor_sends")
               .select(
-                "vendor_id, sent_at, rough_in_date, final_date, material_selection",
+                "vendor_id, sent_at, status, rough_in_date, final_date, material_selection",
               )
               .eq("estimate_id", estimateId)
               .in("vendor_id", vendorIds)
@@ -338,6 +340,7 @@ export function DistributeVendorsDialog({
             earlierCount: Math.max(0, all.length - 3),
             draft: "",
             lastSent: lastSend?.sent_at ?? null,
+            lastSentFailed: (lastSend?.status ?? "") === "failed",
             templateDate: "",
             installDate: "",
             requestedDeliveryDate: "",
@@ -381,7 +384,12 @@ export function DistributeVendorsDialog({
     const userRes = await supabase.auth.getUser();
     const userId = userRes.data.user?.id ?? null;
 
-    const results = await Promise.all(
+    const results: Array<{
+      idx: number;
+      ok: boolean;
+      message?: string;
+      sendId?: string | null;
+    }> = await Promise.all(
       rows.map(async (r, idx) => {
         const body = r.draft.trim();
         if (!r.checked && body.length === 0) return { idx, ok: true };
@@ -412,8 +420,18 @@ export function DistributeVendorsDialog({
               final_date: r.finalDate || null,
               material_selection: r.materialSelection.trim() || null,
             };
-            const ins = await supabase.from("vendor_sends").insert(insert);
+            insert.status = "pending";
+            const ins = await supabase
+              .from("vendor_sends")
+              .insert(insert)
+              .select("id")
+              .single();
             if (ins.error) throw new Error(ins.error.message);
+            return {
+              idx,
+              ok: true,
+              sendId: (ins.data as { id: string } | null)?.id ?? null,
+            };
           }
           return { idx, ok: true };
         } catch (e) {
@@ -422,9 +440,9 @@ export function DistributeVendorsDialog({
       }),
     );
 
-    setSubmitting(false);
     const failures = results.filter((r) => !r.ok);
     if (failures.length > 0) {
+      setSubmitting(false);
       setRows((prev) =>
         prev.map((row, i) => {
           const f = failures.find((x) => x.idx === i);
@@ -434,16 +452,68 @@ export function DistributeVendorsDialog({
       toast.error(`Failed for ${failures.length} vendor(s). See details below.`);
       return;
     }
-    toast.success(
-      checkedCount > 0
-        ? "Distribution recorded — vendor portals updated"
-        : "Updates saved",
-    );
+
+    const sendIdByIdx = new Map<string, number>();
+    const sendIds: string[] = [];
+    for (const r of results) {
+      if (r.sendId) {
+        sendIds.push(r.sendId);
+        sendIdByIdx.set(r.sendId, r.idx);
+      }
+    }
+
+    if (sendIds.length > 0) {
+      try {
+        const { data, error } = await supabase.functions.invoke(
+          "vendor-distribute",
+          { body: { sendIds } },
+        );
+        if (error) throw error;
+        const list = (
+          Array.isArray(data)
+            ? data
+            : ((data as { results?: unknown } | null)?.results ?? [])
+        ) as Array<{
+          sendId?: string;
+          id?: string;
+          status?: string;
+          error?: string;
+        }>;
+        for (const res of list) {
+          const id = res.sendId ?? res.id ?? "";
+          const idx = sendIdByIdx.get(id);
+          const label =
+            idx !== undefined
+              ? `${TRADE_LABEL[rows[idx].trade]} — ${rows[idx].vendor.name ?? "Vendor"}`
+              : "vendor";
+          if (res.status === "sent") {
+            toast.success(`Email sent to ${label}`);
+          } else {
+            toast.error(`${label}: ${res.error ?? res.status ?? "failed"}`, {
+              duration: Infinity,
+            });
+          }
+        }
+      } catch (e) {
+        toast.error(
+          "Distribution recorded, but emails could not be sent — the rows remain pending.",
+          { duration: Infinity },
+        );
+        setSubmitting(false);
+        onOpenChange(false);
+        return;
+      }
+    }
+
+    setSubmitting(false);
+    if (checkedCount === 0) toast.success("Updates saved");
     onOpenChange(false);
   }
 
   const confirmLabel =
-    checkedCount > 0 ? `Record distribution (${checkedCount})` : "Save updates";
+    checkedCount > 0
+      ? `Send to ${checkedCount} vendor${checkedCount === 1 ? "" : "s"}`
+      : "Save updates";
   const confirmDisabled = submitting || (checkedCount === 0 && draftCount === 0);
 
   return (
@@ -507,7 +577,11 @@ export function DistributeVendorsDialog({
                     </label>
 
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Last sent: {fmtDate(r.lastSent)} · Last update:{" "}
+                      Last sent: {fmtDate(r.lastSent)}
+                      {r.lastSentFailed && (
+                        <span className="text-destructive"> · email failed</span>
+                      )}{" "}
+                      · Last update:{" "}
                       {r.thread.length > 0
                         ? fmtStamp(r.thread[r.thread.length - 1].created_at) || "—"
                         : "—"}
@@ -661,7 +735,8 @@ export function DistributeVendorsDialog({
         )}
 
         <p className="text-xs text-muted-foreground">
-          Updates post to the vendor portal. Distribution also records a send.
+          Updates post to the vendor portal. Sending emails the selected
+          vendors their update and portal link.
         </p>
 
         <DialogFooter>
