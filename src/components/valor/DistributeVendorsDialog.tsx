@@ -43,6 +43,14 @@ type LineRow = {
   description: string | null;
 };
 
+type SendRow = {
+  vendor_id: string;
+  sent_at: string;
+  rough_in_date: string | null;
+  final_date: string | null;
+  material_selection: string | null;
+};
+
 type ThreadNote = {
   id: string;
   body: string | null;
