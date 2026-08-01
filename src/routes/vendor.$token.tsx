@@ -1,7 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
-import { PortalPdfButton } from "@/components/valor/vendor-portal/PortalPdfButton";
+import { PortalEstimateRow } from "@/components/valor/vendor-portal/PortalEstimateRow";
+import {
+  ImageLightbox,
+  PdfViewerOverlay,
+} from "@/components/valor/vendor-portal/PortalOverlays";
+
+/** At most one decimal, trailing zeros dropped (42.099 → 42.1; 16 → 16). */
+function formatQty(q: number | null): string {
+  if (q == null || !isFinite(q)) return "";
+  return String(Math.round(q * 10) / 10);
+}
+
 
 
 export const Route = createFileRoute("/vendor/$token")({
