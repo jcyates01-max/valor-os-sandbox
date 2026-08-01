@@ -9,7 +9,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+
 import { Textarea } from "@/components/ui/textarea";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
 import {
@@ -143,6 +154,10 @@ export function DistributeVendorsDialog({
   const [submitting, setSubmitting] = useState(false);
   const [shareFiles, setShareFiles] = useState<ShareableFile[]>([]);
   const [sharesByTrade, setSharesByTrade] = useState<Record<string, string[]>>({});
+  const [reloadKey, setReloadKey] = useState(0);
+  const [pendingRemove, setPendingRemove] = useState<RowState | null>(null);
+  const [removing, setRemoving] = useState(false);
+
 
   // Photo/render sharing: trade-keyed, independent of vendor selection.
   useEffect(() => {
@@ -309,8 +324,10 @@ export function DistributeVendorsDialog({
               )
               .eq("estimate_id", estimateId)
               .in("vendor_id", vendorIds)
+              .is("revoked_at", null)
               .order("sent_at", { ascending: false })
           : { data: [] as SendRow[], error: null };
+
         if (sendsRes.error) throw new Error(sendsRes.error.message);
         const lastByVendor = new Map<string, SendRow>();
         for (const s of (sendsRes.data ?? []) as SendRow[]) {
@@ -478,7 +495,7 @@ export function DistributeVendorsDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, estimateId, contractId]);
+  }, [open, estimateId, contractId, reloadKey]);
 
   const checkedCount = useMemo(() => rows.filter((r) => r.checked).length, [rows]);
   const draftCount = useMemo(
@@ -486,9 +503,35 @@ export function DistributeVendorsDialog({
     [rows],
   );
 
+  async function handleRemove() {
+    if (!pendingRemove) return;
+    setRemoving(true);
+    try {
+      const userRes = await supabase.auth.getUser();
+      const userId = userRes.data.user?.id ?? null;
+      const { error } = await supabase
+        .from("vendor_sends")
+        .update({ revoked_at: new Date().toISOString(), revoked_by: userId })
+        .eq("vendor_id", pendingRemove.vendor.id)
+        .eq("estimate_id", estimateId)
+        .is("revoked_at", null);
+      if (error) throw new Error(error.message);
+      setPendingRemove(null);
+      setReloadKey((k) => k + 1);
+      toast.success(
+        `Removed from ${pendingRemove.vendor.name ?? "vendor"}'s portal`,
+      );
+    } catch (e) {
+      toast.error(`Could not remove: ${(e as Error).message}`);
+    } finally {
+      setRemoving(false);
+    }
+  }
+
   function update(idx: number, patch: Partial<RowState>) {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
   }
+
 
   async function handleConfirm() {
     if (checkedCount === 0 && draftCount === 0) return;
@@ -722,6 +765,18 @@ export function DistributeVendorsDialog({
                         ? fmtStamp(r.thread[r.thread.length - 1].created_at) || "—"
                         : "—"}
                     </p>
+
+                    {r.sendByVendor[r.vendor.id] && (
+                      <button
+                        type="button"
+                        disabled={submitting || removing}
+                        onClick={() => setPendingRemove(r)}
+                        className="mt-1 text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-destructive disabled:opacity-50"
+                      >
+                        Remove from this vendor's portal…
+                      </button>
+                    )}
+
                   </div>
                 </div>
 
@@ -901,6 +956,39 @@ export function DistributeVendorsDialog({
           </button>
         </DialogFooter>
       </DialogContent>
+
+      <AlertDialog
+        open={pendingRemove !== null}
+        onOpenChange={(o) => {
+          if (!o && !removing) setPendingRemove(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove from this vendor's portal?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This hides {projectLabel} from {pendingRemove?.vendor.name ?? "this vendor"}'s
+              portal and withdraws its communicated dates and facts from their view. Emails
+              already sent cannot be recalled, and their portal link stays active for any
+              other jobs. Sending again later re-lists the job.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={removing}
+              onClick={(ev) => {
+                ev.preventDefault();
+                void handleRemove();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {removing ? "Removing…" : "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
+
   );
 }
