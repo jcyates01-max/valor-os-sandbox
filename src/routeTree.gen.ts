@@ -9,33 +9,33 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TakeoffTestRouteImport } from './routes/takeoff-test'
-import { Route as ApiAddressAutocompleteRouteImport } from './routes/api.address-autocomplete'
-import { Route as CustomersCustomerIdRouteImport } from './routes/customers.$customerId'
-import { Route as CustomersNewRouteImport } from './routes/customers.new'
-import { Route as EstimatesIndexRouteImport } from './routes/estimates.index'
-import { Route as EstimatesEstimateIdRouteImport } from './routes/estimates.$estimateId'
-import { Route as EstimatesCreateRouteImport } from './routes/estimates.create'
-import { Route as EstimatesNewRouteImport } from './routes/estimates.new'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
-import { Route as SettingsVendorsRouteImport } from './routes/settings.vendors'
+import { Route as EstimatesIndexRouteImport } from './routes/estimates.index'
 import { Route as VendorTokenRouteImport } from './routes/vendor.$token'
-import { Route as CustomersCustomerIdIndexRouteImport } from './routes/customers.$customerId.index'
-import { Route as CustomersCustomerIdEditRouteImport } from './routes/customers.$customerId.edit'
-import { Route as CustomersCustomerIdNotesRouteImport } from './routes/customers.$customerId.notes'
+import { Route as SettingsVendorsRouteImport } from './routes/settings.vendors'
+import { Route as EstimatesNewRouteImport } from './routes/estimates.new'
+import { Route as EstimatesCreateRouteImport } from './routes/estimates.create'
+import { Route as EstimatesEstimateIdRouteImport } from './routes/estimates.$estimateId'
+import { Route as CustomersNewRouteImport } from './routes/customers.new'
+import { Route as CustomersCustomerIdRouteImport } from './routes/customers.$customerId'
+import { Route as ApiAddressAutocompleteRouteImport } from './routes/api.address-autocomplete'
 import { Route as EstimatesCreateIndexRouteImport } from './routes/estimates.create.index'
-import { Route as EstimatesCreateDetailsRouteImport } from './routes/estimates.create.details'
-import { Route as EstimatesCreateReviewRouteImport } from './routes/estimates.create.review'
+import { Route as CustomersCustomerIdIndexRouteImport } from './routes/customers.$customerId.index'
 import { Route as EstimatesCreateSetupRouteImport } from './routes/estimates.create.setup'
+import { Route as EstimatesCreateReviewRouteImport } from './routes/estimates.create.review'
+import { Route as EstimatesCreateDetailsRouteImport } from './routes/estimates.create.details'
+import { Route as CustomersCustomerIdNotesRouteImport } from './routes/customers.$customerId.notes'
+import { Route as CustomersCustomerIdEditRouteImport } from './routes/customers.$customerId.edit'
 import { Route as CustomersCustomerIdContractsNewRouteImport } from './routes/customers.$customerId.contracts.new'
 import { Route as CustomersCustomerIdContractsContractIdIndexRouteImport } from './routes/customers.$customerId.contracts.$contractId.index'
 import { Route as CustomersCustomerIdContractsContractIdEditRouteImport } from './routes/customers.$customerId.contracts.$contractId.edit'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const TakeoffTestRoute = TakeoffTestRouteImport.update({
+  id: '/takeoff-test',
+  path: '/takeoff-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -43,44 +43,9 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TakeoffTestRoute = TakeoffTestRouteImport.update({
-  id: '/takeoff-test',
-  path: '/takeoff-test',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAddressAutocompleteRoute = ApiAddressAutocompleteRouteImport.update({
-  id: '/api/address-autocomplete',
-  path: '/api/address-autocomplete',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CustomersCustomerIdRoute = CustomersCustomerIdRouteImport.update({
-  id: '/customers/$customerId',
-  path: '/customers/$customerId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CustomersNewRoute = CustomersNewRouteImport.update({
-  id: '/customers/new',
-  path: '/customers/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EstimatesIndexRoute = EstimatesIndexRouteImport.update({
-  id: '/estimates/',
-  path: '/estimates/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EstimatesEstimateIdRoute = EstimatesEstimateIdRouteImport.update({
-  id: '/estimates/$estimateId',
-  path: '/estimates/$estimateId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EstimatesCreateRoute = EstimatesCreateRouteImport.update({
-  id: '/estimates/create',
-  path: '/estimates/create',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EstimatesNewRoute = EstimatesNewRouteImport.update({
-  id: '/estimates/new',
-  path: '/estimates/new',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
@@ -88,15 +53,55 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SettingsRoute,
 } as any)
-const SettingsVendorsRoute = SettingsVendorsRouteImport.update({
-  id: '/vendors',
-  path: '/vendors',
-  getParentRoute: () => SettingsRoute,
+const EstimatesIndexRoute = EstimatesIndexRouteImport.update({
+  id: '/estimates/',
+  path: '/estimates/',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const VendorTokenRoute = VendorTokenRouteImport.update({
   id: '/vendor/$token',
   path: '/vendor/$token',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsVendorsRoute = SettingsVendorsRouteImport.update({
+  id: '/vendors',
+  path: '/vendors',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const EstimatesNewRoute = EstimatesNewRouteImport.update({
+  id: '/estimates/new',
+  path: '/estimates/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EstimatesCreateRoute = EstimatesCreateRouteImport.update({
+  id: '/estimates/create',
+  path: '/estimates/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EstimatesEstimateIdRoute = EstimatesEstimateIdRouteImport.update({
+  id: '/estimates/$estimateId',
+  path: '/estimates/$estimateId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomersNewRoute = CustomersNewRouteImport.update({
+  id: '/customers/new',
+  path: '/customers/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomersCustomerIdRoute = CustomersCustomerIdRouteImport.update({
+  id: '/customers/$customerId',
+  path: '/customers/$customerId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAddressAutocompleteRoute = ApiAddressAutocompleteRouteImport.update({
+  id: '/api/address-autocomplete',
+  path: '/api/address-autocomplete',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EstimatesCreateIndexRoute = EstimatesCreateIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => EstimatesCreateRoute,
 } as any)
 const CustomersCustomerIdIndexRoute =
   CustomersCustomerIdIndexRouteImport.update({
@@ -104,25 +109,9 @@ const CustomersCustomerIdIndexRoute =
     path: '/',
     getParentRoute: () => CustomersCustomerIdRoute,
   } as any)
-const CustomersCustomerIdEditRoute = CustomersCustomerIdEditRouteImport.update({
-  id: '/edit',
-  path: '/edit',
-  getParentRoute: () => CustomersCustomerIdRoute,
-} as any)
-const CustomersCustomerIdNotesRoute =
-  CustomersCustomerIdNotesRouteImport.update({
-    id: '/notes',
-    path: '/notes',
-    getParentRoute: () => CustomersCustomerIdRoute,
-  } as any)
-const EstimatesCreateIndexRoute = EstimatesCreateIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => EstimatesCreateRoute,
-} as any)
-const EstimatesCreateDetailsRoute = EstimatesCreateDetailsRouteImport.update({
-  id: '/details',
-  path: '/details',
+const EstimatesCreateSetupRoute = EstimatesCreateSetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
   getParentRoute: () => EstimatesCreateRoute,
 } as any)
 const EstimatesCreateReviewRoute = EstimatesCreateReviewRouteImport.update({
@@ -130,10 +119,21 @@ const EstimatesCreateReviewRoute = EstimatesCreateReviewRouteImport.update({
   path: '/review',
   getParentRoute: () => EstimatesCreateRoute,
 } as any)
-const EstimatesCreateSetupRoute = EstimatesCreateSetupRouteImport.update({
-  id: '/setup',
-  path: '/setup',
+const EstimatesCreateDetailsRoute = EstimatesCreateDetailsRouteImport.update({
+  id: '/details',
+  path: '/details',
   getParentRoute: () => EstimatesCreateRoute,
+} as any)
+const CustomersCustomerIdNotesRoute =
+  CustomersCustomerIdNotesRouteImport.update({
+    id: '/notes',
+    path: '/notes',
+    getParentRoute: () => CustomersCustomerIdRoute,
+  } as any)
+const CustomersCustomerIdEditRoute = CustomersCustomerIdEditRouteImport.update({
+  id: '/edit',
+  path: '/edit',
+  getParentRoute: () => CustomersCustomerIdRoute,
 } as any)
 const CustomersCustomerIdContractsNewRoute =
   CustomersCustomerIdContractsNewRouteImport.update({
@@ -318,11 +318,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/takeoff-test': {
+      id: '/takeoff-test'
+      path: '/takeoff-test'
+      fullPath: '/takeoff-test'
+      preLoaderRoute: typeof TakeoffTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -332,60 +332,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/takeoff-test': {
-      id: '/takeoff-test'
-      path: '/takeoff-test'
-      fullPath: '/takeoff-test'
-      preLoaderRoute: typeof TakeoffTestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/address-autocomplete': {
-      id: '/api/address-autocomplete'
-      path: '/api/address-autocomplete'
-      fullPath: '/api/address-autocomplete'
-      preLoaderRoute: typeof ApiAddressAutocompleteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/customers/$customerId': {
-      id: '/customers/$customerId'
-      path: '/customers/$customerId'
-      fullPath: '/customers/$customerId'
-      preLoaderRoute: typeof CustomersCustomerIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/customers/new': {
-      id: '/customers/new'
-      path: '/customers/new'
-      fullPath: '/customers/new'
-      preLoaderRoute: typeof CustomersNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/estimates/': {
-      id: '/estimates/'
-      path: '/estimates'
-      fullPath: '/estimates/'
-      preLoaderRoute: typeof EstimatesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/estimates/$estimateId': {
-      id: '/estimates/$estimateId'
-      path: '/estimates/$estimateId'
-      fullPath: '/estimates/$estimateId'
-      preLoaderRoute: typeof EstimatesEstimateIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/estimates/create': {
-      id: '/estimates/create'
-      path: '/estimates/create'
-      fullPath: '/estimates/create'
-      preLoaderRoute: typeof EstimatesCreateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/estimates/new': {
-      id: '/estimates/new'
-      path: '/estimates/new'
-      fullPath: '/estimates/new'
-      preLoaderRoute: typeof EstimatesNewRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/': {
@@ -395,12 +346,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof SettingsRoute
     }
-    '/settings/vendors': {
-      id: '/settings/vendors'
-      path: '/vendors'
-      fullPath: '/settings/vendors'
-      preLoaderRoute: typeof SettingsVendorsRouteImport
-      parentRoute: typeof SettingsRoute
+    '/estimates/': {
+      id: '/estimates/'
+      path: '/estimates'
+      fullPath: '/estimates/'
+      preLoaderRoute: typeof EstimatesIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/vendor/$token': {
       id: '/vendor/$token'
@@ -409,26 +360,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VendorTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/customers/$customerId/': {
-      id: '/customers/$customerId/'
-      path: '/'
-      fullPath: '/customers/$customerId/'
-      preLoaderRoute: typeof CustomersCustomerIdIndexRouteImport
-      parentRoute: typeof CustomersCustomerIdRoute
+    '/settings/vendors': {
+      id: '/settings/vendors'
+      path: '/vendors'
+      fullPath: '/settings/vendors'
+      preLoaderRoute: typeof SettingsVendorsRouteImport
+      parentRoute: typeof SettingsRoute
     }
-    '/customers/$customerId/edit': {
-      id: '/customers/$customerId/edit'
-      path: '/edit'
-      fullPath: '/customers/$customerId/edit'
-      preLoaderRoute: typeof CustomersCustomerIdEditRouteImport
-      parentRoute: typeof CustomersCustomerIdRoute
+    '/estimates/new': {
+      id: '/estimates/new'
+      path: '/estimates/new'
+      fullPath: '/estimates/new'
+      preLoaderRoute: typeof EstimatesNewRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/customers/$customerId/notes': {
-      id: '/customers/$customerId/notes'
-      path: '/notes'
-      fullPath: '/customers/$customerId/notes'
-      preLoaderRoute: typeof CustomersCustomerIdNotesRouteImport
-      parentRoute: typeof CustomersCustomerIdRoute
+    '/estimates/create': {
+      id: '/estimates/create'
+      path: '/estimates/create'
+      fullPath: '/estimates/create'
+      preLoaderRoute: typeof EstimatesCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/estimates/$estimateId': {
+      id: '/estimates/$estimateId'
+      path: '/estimates/$estimateId'
+      fullPath: '/estimates/$estimateId'
+      preLoaderRoute: typeof EstimatesEstimateIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customers/new': {
+      id: '/customers/new'
+      path: '/customers/new'
+      fullPath: '/customers/new'
+      preLoaderRoute: typeof CustomersNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customers/$customerId': {
+      id: '/customers/$customerId'
+      path: '/customers/$customerId'
+      fullPath: '/customers/$customerId'
+      preLoaderRoute: typeof CustomersCustomerIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/address-autocomplete': {
+      id: '/api/address-autocomplete'
+      path: '/api/address-autocomplete'
+      fullPath: '/api/address-autocomplete'
+      preLoaderRoute: typeof ApiAddressAutocompleteRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/estimates/create/': {
       id: '/estimates/create/'
@@ -437,11 +416,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EstimatesCreateIndexRouteImport
       parentRoute: typeof EstimatesCreateRoute
     }
-    '/estimates/create/details': {
-      id: '/estimates/create/details'
-      path: '/details'
-      fullPath: '/estimates/create/details'
-      preLoaderRoute: typeof EstimatesCreateDetailsRouteImport
+    '/customers/$customerId/': {
+      id: '/customers/$customerId/'
+      path: '/'
+      fullPath: '/customers/$customerId/'
+      preLoaderRoute: typeof CustomersCustomerIdIndexRouteImport
+      parentRoute: typeof CustomersCustomerIdRoute
+    }
+    '/estimates/create/setup': {
+      id: '/estimates/create/setup'
+      path: '/setup'
+      fullPath: '/estimates/create/setup'
+      preLoaderRoute: typeof EstimatesCreateSetupRouteImport
       parentRoute: typeof EstimatesCreateRoute
     }
     '/estimates/create/review': {
@@ -451,12 +437,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EstimatesCreateReviewRouteImport
       parentRoute: typeof EstimatesCreateRoute
     }
-    '/estimates/create/setup': {
-      id: '/estimates/create/setup'
-      path: '/setup'
-      fullPath: '/estimates/create/setup'
-      preLoaderRoute: typeof EstimatesCreateSetupRouteImport
+    '/estimates/create/details': {
+      id: '/estimates/create/details'
+      path: '/details'
+      fullPath: '/estimates/create/details'
+      preLoaderRoute: typeof EstimatesCreateDetailsRouteImport
       parentRoute: typeof EstimatesCreateRoute
+    }
+    '/customers/$customerId/notes': {
+      id: '/customers/$customerId/notes'
+      path: '/notes'
+      fullPath: '/customers/$customerId/notes'
+      preLoaderRoute: typeof CustomersCustomerIdNotesRouteImport
+      parentRoute: typeof CustomersCustomerIdRoute
+    }
+    '/customers/$customerId/edit': {
+      id: '/customers/$customerId/edit'
+      path: '/edit'
+      fullPath: '/customers/$customerId/edit'
+      preLoaderRoute: typeof CustomersCustomerIdEditRouteImport
+      parentRoute: typeof CustomersCustomerIdRoute
     }
     '/customers/$customerId/contracts/new': {
       id: '/customers/$customerId/contracts/new'
