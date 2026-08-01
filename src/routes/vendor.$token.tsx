@@ -839,7 +839,7 @@ function FilesSection({
   const [lightbox, setLightbox] = useState<PortalFile | null>(null);
 
   return (
-    <div>
+    <section className="rounded-lg border border-border bg-card p-4">
       <SectionHeading>Files</SectionHeading>
       <div className="mt-3 space-y-5">
         <div>
