@@ -171,6 +171,28 @@ export function CustomerFiles({
     void refresh();
   }, [refresh]);
 
+  const showShareChips = active === "site_picture" || active === "render";
+  const [shares, setShares] = useState<Record<string, string[]>>({});
+
+  useEffect(() => {
+    if (!showShareChips || !files || files.length === 0) {
+      setShares({});
+      return;
+    }
+    let cancelled = false;
+    fetchFileShares(files.map((f) => f.id))
+      .then((m) => {
+        if (!cancelled) setShares(m);
+      })
+      .catch(() => {
+        if (!cancelled) setShares({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showShareChips, files]);
+
+
   useEffect(() => {
     setWarning(null);
   }, [active]);
