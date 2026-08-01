@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
 
-const PdfCanvas = lazy(() => import("./PdfCanvas"));
+const PdfCanvas = lazy(() => import("@/components/valor/PdfCanvas"));
 
 function Overlay({
   title,
