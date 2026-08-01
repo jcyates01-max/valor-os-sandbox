@@ -181,28 +181,8 @@ const CELL_TEAL = "border-primary bg-primary/10 text-primary";
 
 
 
-function stripVersionSuffix(name: string): string {
-  return name.replace(/\s+V\d+\s*$/i, "").trim();
-}
 
-function displayNames(jobs: Job[]): Map<string, string> {
-  const original = new Map<string, string>();
-  const stripped = new Map<string, string>();
-  const counts = new Map<string, number>();
-  for (const j of jobs) {
-    const raw = (j.projectLabel ?? "Project").trim();
-    const s = stripVersionSuffix(raw) || raw;
-    original.set(j.estimateId, raw);
-    stripped.set(j.estimateId, s);
-    counts.set(s, (counts.get(s) ?? 0) + 1);
-  }
-  const out = new Map<string, string>();
-  for (const j of jobs) {
-    const s = stripped.get(j.estimateId)!;
-    out.set(j.estimateId, (counts.get(s) ?? 0) > 1 ? original.get(j.estimateId)! : s);
-  }
-  return out;
-}
+
 
 function formatShortDate(iso: string | null): string | null {
   if (!iso) return null;
@@ -347,7 +327,7 @@ function VendorPortalContent({
   const trade = data.vendor.trade;
   const tradeLabel = trade ? TRADE_LABEL[trade] ?? trade : null;
   const cols = useMemo(() => dateColumnsFor(trade), [trade]);
-  const names = useMemo(() => displayNames(data.jobs), [data.jobs]);
+  
 
   return (
     <div>
@@ -399,7 +379,7 @@ function VendorPortalContent({
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-foreground">
-                              {names.get(job.estimateId)}
+                              {job.projectLabel ?? "Project"}
                             </span>
                             {job.updatedSinceLastVisit && (
                               <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
@@ -437,7 +417,7 @@ function VendorPortalContent({
                               thread={thread}
                               vendorName={data.vendor.name}
                               trade={trade}
-                              projectLabel={names.get(job.estimateId) ?? "Project"}
+                              projectLabel={job.projectLabel ?? "Project"}
                             />
 
                           </td>
@@ -469,7 +449,7 @@ function VendorPortalContent({
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-base font-semibold text-foreground">
-                        {names.get(job.estimateId)}
+                        {job.projectLabel ?? "Project"}
                       </span>
                       {job.updatedSinceLastVisit && (
                         <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
@@ -506,7 +486,7 @@ function VendorPortalContent({
                         thread={thread}
                         vendorName={data.vendor.name}
                         trade={trade}
-                        projectLabel={names.get(job.estimateId) ?? "Project"}
+                        projectLabel={job.projectLabel ?? "Project"}
                       />
 
                     </div>
@@ -641,14 +621,9 @@ function ExpandedJob({
   const panelSelections = selectionsForPanel(trade, job.selections ?? null);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-foreground">{projectLabel}</h2>
-      </div>
-
-      <div>
-        <SectionHeading>Details</SectionHeading>
-        <dl className="mt-2 grid grid-cols-1 gap-3">
+    <div className="space-y-6">
+      <SectionCard title="Details">
+        <dl className="grid grid-cols-1 gap-3">
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Address
@@ -662,12 +637,11 @@ function ExpandedJob({
             </dd>
           </div>
         </dl>
-      </div>
+      </SectionCard>
 
       {panelSelections.length > 0 && (
-        <div>
-          <SectionHeading>Selections</SectionHeading>
-          <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <SectionCard title="Selections">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {panelSelections.map((item) => {
               const missing = item.value == null || String(item.value).trim() === "";
               const isSlab = /slab|color/i.test(item.label);
@@ -693,10 +667,12 @@ function ExpandedJob({
               );
             })}
           </dl>
-        </div>
+        </SectionCard>
       )}
 
-      <SliceView slice={job.slice} />
+      <SectionCard title="Scope">
+        <SliceView slice={job.slice} />
+      </SectionCard>
 
       <FilesSection
         files={job.files ?? null}
@@ -706,18 +682,15 @@ function ExpandedJob({
         tradeLabel={(trade && TRADE_LABEL[trade]) || "Vendor"}
       />
 
-
-
       {(job.note || thread.length > 0) && (
-        <div>
-          <SectionHeading>Notes &amp; updates</SectionHeading>
-          <div className="mt-2 space-y-4">
+        <SectionCard title="Notes & updates">
+          <div className="space-y-4">
             {job.note && (
               <div className="rounded-md bg-muted/50 px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   From estimate
                 </div>
-                <p className="mt-1 whitespace-pre-wrap text-sm italic text-muted-foreground">
+                <p className="mt-1 whitespace-pre-wrap text-sm font-normal not-italic text-muted-foreground">
                   {job.note}
                 </p>
               </div>
@@ -746,7 +719,7 @@ function ExpandedJob({
               );
             })}
           </div>
-        </div>
+        </SectionCard>
       )}
     </div>
   );
@@ -828,11 +801,21 @@ function Field({ label, value }: { label: string; value: string | null }) {
 
 function SectionHeading({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-6 border-b border-border pb-2 first:mt-0">
-      <h2 className="text-sm font-semibold uppercase tracking-widest text-foreground">
+    <div className="flex items-center gap-2">
+      <span aria-hidden="true" className="h-4 w-[3px] shrink-0 rounded-full bg-teal" />
+      <h2 className="text-xs font-semibold uppercase tracking-widest text-foreground">
         {children}
       </h2>
     </div>
+  );
+}
+
+function SectionCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-lg border border-border bg-card p-4">
+      <SectionHeading>{title}</SectionHeading>
+      <div className="mt-3">{children}</div>
+    </section>
   );
 }
 
@@ -856,7 +839,7 @@ function FilesSection({
   const [lightbox, setLightbox] = useState<PortalFile | null>(null);
 
   return (
-    <div>
+    <section className="rounded-lg border border-border bg-card p-4">
       <SectionHeading>Files</SectionHeading>
       <div className="mt-3 space-y-5">
         <div>
@@ -916,7 +899,7 @@ function FilesSection({
           onClose={() => setLightbox(null)}
         />
       )}
-    </div>
+    </section>
   );
 }
 
