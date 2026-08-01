@@ -591,16 +591,30 @@ function LatestUpdate({
 }
 
 
+function selectionsForPanel(
+  trade: string | null,
+  selections: Selections | null,
+): SelectionItem[] {
+  if (!selections) return [];
+  if (trade === "plumbing" || trade === "electric") return [];
+  const match = (label: string) => {
+    const l = label.toLowerCase();
+    if (trade === "granite") return /slab|color/.test(l);
+    if (trade === "gas") return /gas/.test(l);
+    if (trade === "hdpe") return /color|door|handle/.test(l);
+    return false;
+  };
+  return selections.items.filter((i) => match(i.label));
+}
+
 function ExpandedJob({
   job,
-  cols,
   thread,
   vendorName,
   trade,
   projectLabel,
 }: {
   job: Job;
-  cols: DateCol[];
   thread: ThreadEntry[];
   vendorName: string | null;
   trade: string | null;
@@ -615,18 +629,17 @@ function ExpandedJob({
     .filter(Boolean)
     .join(" · ");
 
-  const selections = job.selections ?? null;
+  const panelSelections = selectionsForPanel(trade, job.selections ?? null);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-foreground">{projectLabel}</h2>
-        <PortalPdfButton job={job} trade={trade} projectLabel={projectLabel} />
       </div>
 
       <div>
         <SectionHeading>Details</SectionHeading>
-        <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <dl className="mt-2 grid grid-cols-1 gap-3">
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Address
@@ -639,27 +652,14 @@ function ExpandedJob({
               )}
             </dd>
           </div>
-          {cols.map((c) => (
-            <div key={c.key}>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {c.label}
-              </dt>
-              <dd className="mt-1">
-                <DateCell
-                  iso={dateValue(job, c.key)}
-                  changed={dateChanged(job, c.key)}
-                />
-              </dd>
-            </div>
-          ))}
         </dl>
       </div>
 
-      {selections && selections.items.length > 0 && (
+      {panelSelections.length > 0 && (
         <div>
           <SectionHeading>Selections</SectionHeading>
           <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {selections.items.map((item) => {
+            {panelSelections.map((item) => {
               const missing = item.value == null || String(item.value).trim() === "";
               const isSlab = /slab|color/i.test(item.label);
               const teal =
@@ -689,7 +689,14 @@ function ExpandedJob({
 
       <SliceView slice={job.slice} />
 
-      <FilesSection files={job.files ?? null} />
+      <FilesSection
+        files={job.files ?? null}
+        job={job}
+        trade={trade}
+        projectLabel={projectLabel}
+        tradeLabel={(trade && TRADE_LABEL[trade]) || "Vendor"}
+      />
+
 
 
       {(job.note || thread.length > 0) && (
