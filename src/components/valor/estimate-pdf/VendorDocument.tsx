@@ -137,7 +137,7 @@ export function VendorDocument({
             <Text style={styles.jobName}>{estimateName}</Text>
           </View>
           <View>
-            <Text style={styles.meta}>{VENDOR_LABELS[vendor]} — Vendor Copy</Text>
+            <Text style={styles.meta}>{label} — Vendor Copy</Text>
             <Text style={styles.meta}>
               {date.toLocaleDateString("en-US", {
                 year: "numeric",
