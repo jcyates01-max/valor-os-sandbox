@@ -532,14 +532,16 @@ function PortalLinkCard({
 
       {!link ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">No active portal link.</p>
+          <p className="text-sm text-muted-foreground">
+            No link yet — created automatically on first send.
+          </p>
           <ActionButton
             variant="primary"
             disabled={busy}
             onClick={() => setConfirm("rotate")}
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            Create link
+            Create link now
           </ActionButton>
         </div>
       ) : (
