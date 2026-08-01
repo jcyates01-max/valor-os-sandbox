@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Copy, Link2, Pencil, RefreshCw, X } from "lucide-react";
+import { Check, Copy, Link2, Pencil, Plus, RefreshCw, Star, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ActionButton } from "@/components/valor/ActionButton";
 import {
