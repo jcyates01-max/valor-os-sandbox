@@ -828,6 +828,13 @@ export function DistributeVendorsDialog({
                   </div>
                 )}
 
+                <VendorPhotoStrip
+                  files={shareFiles}
+                  sharedIds={new Set(sharesByTrade[r.trade] ?? [])}
+                  disabled={submitting}
+                  onToggle={(file, next) => void toggleShare(r.trade, file, next)}
+                />
+
                 {(r.thread.length > 0 || r.earlierCount > 0) && (
                   <div className="space-y-4">
                     {r.earlierCount > 0 && (
