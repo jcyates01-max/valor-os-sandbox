@@ -12,6 +12,10 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
+import {
+  VendorPhotoStrip,
+  type ShareableFile,
+} from "@/components/valor/VendorPhotoStrip";
 
 type TradeKey = "granite" | "plumbing" | "electric" | "gas" | "hdpe";
 
@@ -137,6 +141,90 @@ export function DistributeVendorsDialog({
   const [rows, setRows] = useState<RowState[]>([]);
   const [projectLabel, setProjectLabel] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
+  const [shareFiles, setShareFiles] = useState<ShareableFile[]>([]);
+  const [sharesByTrade, setSharesByTrade] = useState<Record<string, string[]>>({});
+
+  // Photo/render sharing: trade-keyed, independent of vendor selection.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const filesRes = await supabase
+          .from("customer_files")
+          .select("id, file_name, storage_path, file_type, estimate_id")
+          .eq("customer_id", customerId)
+          .in("file_type", ["site_picture", "render"])
+          .order("created_at", { ascending: false });
+        if (filesRes.error) throw new Error(filesRes.error.message);
+        const files = ((filesRes.data ?? []) as Array<
+          ShareableFile & { estimate_id: string | null }
+        >).filter((f) => f.estimate_id == null || f.estimate_id === estimateId);
+        const ids = files.map((f) => f.id);
+        const sharesRes = ids.length
+          ? await supabase
+              .from("vendor_file_shares")
+              .select("customer_file_id, trade")
+              .in("customer_file_id", ids)
+          : { data: [], error: null };
+        if (sharesRes.error) throw new Error(sharesRes.error.message);
+        const map: Record<string, string[]> = {};
+        for (const s of (sharesRes.data ?? []) as Array<{
+          customer_file_id: string;
+          trade: string | null;
+        }>) {
+          const key = (s.trade ?? "").toLowerCase();
+          (map[key] ??= []).push(s.customer_file_id);
+        }
+        if (cancelled) return;
+        setShareFiles(files.map(({ id, file_name, storage_path, file_type }) => ({
+          id,
+          file_name,
+          storage_path,
+          file_type,
+        })));
+        setSharesByTrade(map);
+      } catch {
+        if (!cancelled) {
+          setShareFiles([]);
+          setSharesByTrade({});
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, customerId, estimateId]);
+
+  async function toggleShare(trade: TradeKey, file: ShareableFile, next: boolean) {
+    const prev = sharesByTrade[trade] ?? [];
+    setSharesByTrade((m) => ({
+      ...m,
+      [trade]: next
+        ? [...(m[trade] ?? []), file.id]
+        : (m[trade] ?? []).filter((id) => id !== file.id),
+    }));
+    try {
+      if (next) {
+        const { error } = await supabase
+          .from("vendor_file_shares")
+          .insert({ customer_file_id: file.id, trade });
+        if (error) throw new Error(error.message);
+      } else {
+        const { error } = await supabase
+          .from("vendor_file_shares")
+          .delete()
+          .eq("customer_file_id", file.id)
+          .eq("trade", trade);
+        if (error) throw new Error(error.message);
+      }
+    } catch (e) {
+      setSharesByTrade((m) => ({ ...m, [trade]: prev }));
+      toast.error(`Could not update sharing: ${(e as Error).message}`);
+    }
+  }
+
+
 
   useEffect(() => {
     if (!open) return;
@@ -739,6 +827,13 @@ export function DistributeVendorsDialog({
                     />
                   </div>
                 )}
+
+                <VendorPhotoStrip
+                  files={shareFiles}
+                  sharedIds={new Set(sharesByTrade[r.trade] ?? [])}
+                  disabled={submitting}
+                  onToggle={(file, next) => void toggleShare(r.trade, file, next)}
+                />
 
                 {(r.thread.length > 0 || r.earlierCount > 0) && (
                   <div className="space-y-4">
