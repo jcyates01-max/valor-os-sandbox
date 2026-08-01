@@ -8,6 +8,7 @@ import {
   type CustomerFileType,
 } from "@/lib/customerFiles";
 import { ActionButton, actionButtonClasses } from "./ActionButton";
+import { TradeShareChips, fetchFileShares } from "./TradeShareChips";
 import {
   AlertDialog,
   AlertDialogAction,
