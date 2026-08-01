@@ -87,6 +87,8 @@ const styles = StyleSheet.create({
   noteBody: { marginTop: 4 },
 });
 
+export type VendorDocExtra = { title: string; items: string[] };
+
 export function VendorDocument({
   vendor,
   estimateName,
@@ -95,6 +97,9 @@ export function VendorDocument({
   appliances,
   vendorNote,
   date,
+  vendorLabel,
+  rowsOverride,
+  extras,
 }: {
   vendor: VendorKey;
   estimateName: string;
@@ -103,8 +108,15 @@ export function VendorDocument({
   appliances: AppliancesById;
   vendorNote: string | null;
   date: Date;
+  /** Optional display label (e.g. for trades outside the four vendor keys). */
+  vendorLabel?: string;
+  /** Optional pre-filtered rows, bypassing the vendor line filter. */
+  rowsOverride?: PdfLine[];
+  /** Optional extra callout blocks (facts, selections). */
+  extras?: VendorDocExtra[];
 }) {
-  const rows = filterForVendor(vendor, lines, appliances);
+  const rows = rowsOverride ?? filterForVendor(vendor, lines, appliances);
+  const label = vendorLabel ?? VENDOR_LABELS[vendor];
 
   const cityLine = customer
     ? [customer.city, [customer.state, customer.postal_code].filter(Boolean).join(" ")]
@@ -114,6 +126,7 @@ export function VendorDocument({
 
   const dims = vendor === "granite" ? graniteDimensionSummary(rows) : null;
   const gasKind = vendor === "gas" ? gasTypeSummary(appliances) : null;
+
 
   return (
     <Document>
