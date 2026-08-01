@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
+import { PortalPdfButton } from "@/components/valor/vendor-portal/PortalPdfButton";
+
 
 export const Route = createFileRoute("/vendor/$token")({
   head: () => ({
@@ -66,7 +68,17 @@ type Job = {
   thread?: ThreadEntry[];
   lastActivityAt?: string | null;
   changed?: Changed | null;
+  files?: JobFiles | null;
 };
+
+type PortalFile = { name: string; url: string };
+
+type JobFiles = {
+  frameplans?: PortalFile[] | null;
+  sitePhotos?: PortalFile[] | null;
+  renders?: PortalFile[] | null;
+};
+
 
 type Changed = {
   requestedDeliveryDate?: boolean;
@@ -414,7 +426,10 @@ function VendorPortalContent({
                               cols={cols}
                               thread={thread}
                               vendorName={data.vendor.name}
+                              trade={trade}
+                              projectLabel={names.get(job.estimateId) ?? "Project"}
                             />
+
                           </td>
                         </tr>
                       )}
@@ -481,7 +496,10 @@ function VendorPortalContent({
                         cols={cols}
                         thread={thread}
                         vendorName={data.vendor.name}
+                        trade={trade}
+                        projectLabel={names.get(job.estimateId) ?? "Project"}
                       />
+
                     </div>
                   )}
                 </li>
@@ -578,11 +596,15 @@ function ExpandedJob({
   cols,
   thread,
   vendorName,
+  trade,
+  projectLabel,
 }: {
   job: Job;
   cols: DateCol[];
   thread: ThreadEntry[];
   vendorName: string | null;
+  trade: string | null;
+  projectLabel: string;
 }) {
   const fullAddress = [
     job.customer.addressLine1,
@@ -597,6 +619,11 @@ function ExpandedJob({
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-foreground">{projectLabel}</h2>
+        <PortalPdfButton job={job} trade={trade} projectLabel={projectLabel} />
+      </div>
+
       <div>
         <SectionHeading>Details</SectionHeading>
         <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -661,6 +688,9 @@ function ExpandedJob({
       )}
 
       <SliceView slice={job.slice} />
+
+      <FilesSection files={job.files ?? null} />
+
 
       {(job.note || thread.length > 0) && (
         <div>
@@ -786,5 +816,98 @@ function SectionHeading({ children }: { children: ReactNode }) {
         {children}
       </h2>
     </div>
+  );
+}
+
+function FilesSection({ files }: { files: JobFiles | null }) {
+  const frameplans = files?.frameplans ?? [];
+  const sitePhotos = files?.sitePhotos ?? [];
+  const renders = files?.renders ?? [];
+  if (frameplans.length === 0 && sitePhotos.length === 0 && renders.length === 0) {
+    return null;
+  }
+
+  return (
+    <div>
+      <SectionHeading>Files</SectionHeading>
+      <div className="mt-3 space-y-5">
+        {frameplans.length > 0 && (
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Frameplans
+            </p>
+            <ul className="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border">
+              {frameplans.map((f, i) => (
+                <li key={`${f.url}-${i}`}>
+                  <a
+                    href={f.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent/40"
+                  >
+                    <FileIcon />
+                    <span className="truncate">{f.name}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <ThumbnailGrid label="Site photos" items={sitePhotos} />
+        <ThumbnailGrid label="Renders" items={renders} />
+
+        <p className="text-xs text-muted-foreground">
+          Links refresh each time you open this page.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ThumbnailGrid({ label, items }: { label: string; items: PortalFile[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </p>
+      <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {items.map((f, i) => (
+          <a
+            key={`${f.url}-${i}`}
+            href={f.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block overflow-hidden rounded-md border border-border bg-muted/60"
+          >
+            <img
+              src={f.url}
+              alt={f.name}
+              loading="lazy"
+              className="h-24 w-full object-cover"
+            />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FileIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="h-4 w-4 shrink-0 text-muted-foreground"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+    </svg>
   );
 }

@@ -87,6 +87,8 @@ const styles = StyleSheet.create({
   noteBody: { marginTop: 4 },
 });
 
+export type VendorDocExtra = { title: string; items: string[] };
+
 export function VendorDocument({
   vendor,
   estimateName,
@@ -95,6 +97,9 @@ export function VendorDocument({
   appliances,
   vendorNote,
   date,
+  vendorLabel,
+  rowsOverride,
+  extras,
 }: {
   vendor: VendorKey;
   estimateName: string;
@@ -103,8 +108,15 @@ export function VendorDocument({
   appliances: AppliancesById;
   vendorNote: string | null;
   date: Date;
+  /** Optional display label (e.g. for trades outside the four vendor keys). */
+  vendorLabel?: string;
+  /** Optional pre-filtered rows, bypassing the vendor line filter. */
+  rowsOverride?: PdfLine[];
+  /** Optional extra callout blocks (facts, selections). */
+  extras?: VendorDocExtra[];
 }) {
-  const rows = filterForVendor(vendor, lines, appliances);
+  const rows = rowsOverride ?? filterForVendor(vendor, lines, appliances);
+  const label = vendorLabel ?? VENDOR_LABELS[vendor];
 
   const cityLine = customer
     ? [customer.city, [customer.state, customer.postal_code].filter(Boolean).join(" ")]
@@ -115,6 +127,7 @@ export function VendorDocument({
   const dims = vendor === "granite" ? graniteDimensionSummary(rows) : null;
   const gasKind = vendor === "gas" ? gasTypeSummary(appliances) : null;
 
+
   return (
     <Document>
       <Page size="LETTER" style={styles.page}>
@@ -124,7 +137,7 @@ export function VendorDocument({
             <Text style={styles.jobName}>{estimateName}</Text>
           </View>
           <View>
-            <Text style={styles.meta}>{VENDOR_LABELS[vendor]} — Vendor Copy</Text>
+            <Text style={styles.meta}>{label} — Vendor Copy</Text>
             <Text style={styles.meta}>
               {date.toLocaleDateString("en-US", {
                 year: "numeric",
@@ -164,19 +177,32 @@ export function VendorDocument({
           </View>
         )}
 
+        {(extras ?? [])
+          .filter((e) => e.items.length > 0)
+          .map((e) => (
+            <View key={e.title} style={styles.callout}>
+              <Text style={styles.calloutTitle}>{e.title}</Text>
+              <View style={{ marginTop: 4 }}>
+                {e.items.map((it, i) => (
+                  <Text key={i}>{it}</Text>
+                ))}
+              </View>
+            </View>
+          ))}
+
         <View style={styles.tableHeader}>
           <Text style={[styles.th, styles.colDesc]}>Description</Text>
           <Text style={[styles.th, styles.colQty, styles.right]}>Qty / Unit</Text>
         </View>
         {rows.map((r) => {
-          const label = vendorLineLabel(r, vendor);
+          const rowLabel = vendorLineLabel(r, vendor);
           const qtyText =
             r.quantity == null
               ? DASH
               : `${Number(r.quantity)}${r.unit ? ` ${r.unit}` : ""}`;
           return (
             <View key={r.id} style={styles.row}>
-              <Text style={[styles.cell, styles.colDesc]}>{label}</Text>
+              <Text style={[styles.cell, styles.colDesc]}>{rowLabel}</Text>
               <Text style={[styles.cell, styles.colQty, styles.right]}>{qtyText}</Text>
             </View>
           );
@@ -184,10 +210,11 @@ export function VendorDocument({
 
         {vendorNote && vendorNote.trim().length > 0 && (
           <View style={styles.noteBox}>
-            <Text style={styles.noteLabel}>{VENDOR_LABELS[vendor]} Note</Text>
+            <Text style={styles.noteLabel}>{label} Note</Text>
             <Text style={styles.noteBody}>{vendorNote}</Text>
           </View>
         )}
+
       </Page>
     </Document>
   );
