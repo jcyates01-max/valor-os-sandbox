@@ -181,28 +181,8 @@ const CELL_TEAL = "border-primary bg-primary/10 text-primary";
 
 
 
-function stripVersionSuffix(name: string): string {
-  return name.replace(/\s+V\d+\s*$/i, "").trim();
-}
 
-function displayNames(jobs: Job[]): Map<string, string> {
-  const original = new Map<string, string>();
-  const stripped = new Map<string, string>();
-  const counts = new Map<string, number>();
-  for (const j of jobs) {
-    const raw = (j.projectLabel ?? "Project").trim();
-    const s = stripVersionSuffix(raw) || raw;
-    original.set(j.estimateId, raw);
-    stripped.set(j.estimateId, s);
-    counts.set(s, (counts.get(s) ?? 0) + 1);
-  }
-  const out = new Map<string, string>();
-  for (const j of jobs) {
-    const s = stripped.get(j.estimateId)!;
-    out.set(j.estimateId, (counts.get(s) ?? 0) > 1 ? original.get(j.estimateId)! : s);
-  }
-  return out;
-}
+
 
 function formatShortDate(iso: string | null): string | null {
   if (!iso) return null;
@@ -347,7 +327,7 @@ function VendorPortalContent({
   const trade = data.vendor.trade;
   const tradeLabel = trade ? TRADE_LABEL[trade] ?? trade : null;
   const cols = useMemo(() => dateColumnsFor(trade), [trade]);
-  const names = useMemo(() => displayNames(data.jobs), [data.jobs]);
+  
 
   return (
     <div>
@@ -399,7 +379,7 @@ function VendorPortalContent({
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-foreground">
-                              {names.get(job.estimateId)}
+                              {job.projectLabel ?? "Project"}
                             </span>
                             {job.updatedSinceLastVisit && (
                               <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
@@ -437,7 +417,7 @@ function VendorPortalContent({
                               thread={thread}
                               vendorName={data.vendor.name}
                               trade={trade}
-                              projectLabel={names.get(job.estimateId) ?? "Project"}
+                              projectLabel={job.projectLabel ?? "Project"}
                             />
 
                           </td>
@@ -469,7 +449,7 @@ function VendorPortalContent({
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-base font-semibold text-foreground">
-                        {names.get(job.estimateId)}
+                        {job.projectLabel ?? "Project"}
                       </span>
                       {job.updatedSinceLastVisit && (
                         <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
@@ -506,7 +486,7 @@ function VendorPortalContent({
                         thread={thread}
                         vendorName={data.vendor.name}
                         trade={trade}
-                        projectLabel={names.get(job.estimateId) ?? "Project"}
+                        projectLabel={job.projectLabel ?? "Project"}
                       />
 
                     </div>
