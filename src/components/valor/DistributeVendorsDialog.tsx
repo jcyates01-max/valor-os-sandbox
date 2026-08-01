@@ -484,7 +484,7 @@ export function DistributeVendorsDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, estimateId, contractId]);
+  }, [open, estimateId, contractId, reloadKey]);
 
   const checkedCount = useMemo(() => rows.filter((r) => r.checked).length, [rows]);
   const draftCount = useMemo(
@@ -492,9 +492,35 @@ export function DistributeVendorsDialog({
     [rows],
   );
 
+  async function handleRemove() {
+    if (!pendingRemove) return;
+    setRemoving(true);
+    try {
+      const userRes = await supabase.auth.getUser();
+      const userId = userRes.data.user?.id ?? null;
+      const { error } = await supabase
+        .from("vendor_sends")
+        .update({ revoked_at: new Date().toISOString(), revoked_by: userId })
+        .eq("vendor_id", pendingRemove.vendor.id)
+        .eq("estimate_id", estimateId)
+        .is("revoked_at", null);
+      if (error) throw new Error(error.message);
+      setPendingRemove(null);
+      setReloadKey((k) => k + 1);
+      toast.success(
+        `Removed from ${pendingRemove.vendor.name ?? "vendor"}'s portal`,
+      );
+    } catch (e) {
+      toast.error(`Could not remove: ${(e as Error).message}`);
+    } finally {
+      setRemoving(false);
+    }
+  }
+
   function update(idx: number, patch: Partial<RowState>) {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
   }
+
 
   async function handleConfirm() {
     if (checkedCount === 0 && draftCount === 0) return;
