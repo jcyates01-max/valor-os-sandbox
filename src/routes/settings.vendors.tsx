@@ -377,14 +377,37 @@ function VendorCard({
           </div>
         ) : (
           <div>
-            <div className="font-display text-base font-semibold text-foreground">
-              {vendor.name ?? "—"}
+            <div className="flex items-center gap-2">
+              <div className="font-display text-base font-semibold text-foreground">
+                {vendor.name ?? "—"}
+              </div>
+              {vendor.is_favorite && (
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                  Favorite
+                </span>
+              )}
             </div>
             <div className="text-sm text-muted-foreground">{vendor.email ?? "—"}</div>
           </div>
         )}
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={vendor.is_favorite ? "Unstar vendor" : "Star vendor"}
+            aria-pressed={!!vendor.is_favorite}
+            onClick={() => void onToggleFavorite()}
+            className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:text-primary"
+          >
+            <Star
+              className={
+                vendor.is_favorite
+                  ? "h-4 w-4 fill-primary text-primary"
+                  : "h-4 w-4"
+              }
+            />
+          </button>
+
           {editing ? (
             <>
               <ActionButton variant="primary" disabled={saving} onClick={save}>
