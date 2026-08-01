@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
+import { PortalPdfButton } from "@/components/valor/vendor-portal/PortalPdfButton";
+
 
 export const Route = createFileRoute("/vendor/$token")({
   head: () => ({
