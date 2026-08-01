@@ -156,6 +156,7 @@ export function DistributeVendorsDialog({
   const [sharesByTrade, setSharesByTrade] = useState<Record<string, string[]>>({});
   const [reloadKey, setReloadKey] = useState(0);
   const [pendingRemove, setPendingRemove] = useState<RowState | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [removing, setRemoving] = useState(false);
 
 
