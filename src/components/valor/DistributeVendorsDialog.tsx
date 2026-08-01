@@ -582,10 +582,11 @@ export function DistributeVendorsDialog({
                       <span className="text-sm font-semibold text-foreground">
                         {TRADE_LABEL[r.trade]}
                       </span>
+                    </label>
+                    <div className="flex flex-wrap items-baseline gap-2">
                       <select
                         value={r.vendor.id}
                         disabled={submitting}
-                        onClick={(e) => e.preventDefault()}
                         onChange={(e) => {
                           const next = r.vendorOptions.find((o) => o.id === e.target.value);
                           if (!next) return;
@@ -621,7 +622,7 @@ export function DistributeVendorsDialog({
                             : `Pending: ${r.selection.missing.join(", ")}`}
                         </span>
                       )}
-                    </label>
+                    </div>
 
                     <p className="text-xs text-muted-foreground mt-0.5">
                       Last sent: {fmtDate(r.lastSent)}
