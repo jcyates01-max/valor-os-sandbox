@@ -6,6 +6,7 @@ import {
   ImageLightbox,
   PdfViewerOverlay,
 } from "@/components/valor/vendor-portal/PortalOverlays";
+import { downloadUrl } from "@/components/valor/vendor-portal/portalDownload";
 
 /** At most one decimal, trailing zeros dropped (42.099 → 42.1; 16 → 16). */
 function formatQty(q: number | null): string {
