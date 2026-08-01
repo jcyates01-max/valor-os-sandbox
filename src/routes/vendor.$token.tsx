@@ -689,6 +689,9 @@ function ExpandedJob({
 
       <SliceView slice={job.slice} />
 
+      <FilesSection files={job.files ?? null} />
+
+
       {(job.note || thread.length > 0) && (
         <div>
           <SectionHeading>Notes &amp; updates</SectionHeading>
