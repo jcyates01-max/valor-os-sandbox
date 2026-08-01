@@ -819,53 +819,99 @@ function SectionHeading({ children }: { children: ReactNode }) {
   );
 }
 
-function FilesSection({ files }: { files: JobFiles | null }) {
+function FilesSection({
+  files,
+  job,
+  trade,
+  projectLabel,
+  tradeLabel,
+}: {
+  files: JobFiles | null;
+  job: Job;
+  trade: string | null;
+  projectLabel: string;
+  tradeLabel: string;
+}) {
   const frameplans = files?.frameplans ?? [];
   const sitePhotos = files?.sitePhotos ?? [];
   const renders = files?.renders ?? [];
-  if (frameplans.length === 0 && sitePhotos.length === 0 && renders.length === 0) {
-    return null;
-  }
+  const [pdfPreview, setPdfPreview] = useState<PortalFile | null>(null);
+  const [lightbox, setLightbox] = useState<PortalFile | null>(null);
 
   return (
     <div>
       <SectionHeading>Files</SectionHeading>
       <div className="mt-3 space-y-5">
-        {frameplans.length > 0 && (
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Frameplans
-            </p>
-            <ul className="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border">
-              {frameplans.map((f, i) => (
-                <li key={`${f.url}-${i}`}>
-                  <a
-                    href={f.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent/40"
-                  >
-                    <FileIcon />
-                    <span className="truncate">{f.name}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Documents
+          </p>
+          <ul className="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border">
+            {frameplans.map((f, i) => (
+              <li key={`${f.url}-${i}`}>
+                <button
+                  type="button"
+                  onClick={() => setPdfPreview(f)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent/40"
+                >
+                  <FileIcon />
+                  <span className="truncate">{f.name}</span>
+                </button>
+              </li>
+            ))}
+            <li>
+              <PortalEstimateRow
+                job={job}
+                trade={trade}
+                projectLabel={projectLabel}
+                tradeLabel={tradeLabel}
+                icon={<FileIcon />}
+              />
+            </li>
+          </ul>
+        </div>
 
-        <ThumbnailGrid label="Site photos" items={sitePhotos} />
-        <ThumbnailGrid label="Renders" items={renders} />
+        <ThumbnailGrid label="Site photos" items={sitePhotos} onOpen={setLightbox} />
+        <ThumbnailGrid label="Renders" items={renders} onOpen={setLightbox} />
 
         <p className="text-xs text-muted-foreground">
           Links refresh each time you open this page.
         </p>
       </div>
+
+      {pdfPreview && (
+        <PdfViewerOverlay
+          title={pdfPreview.name}
+          file={pdfPreview.url}
+          onDownload={() => window.open(pdfPreview.url, "_blank", "noopener,noreferrer")}
+          onClose={() => setPdfPreview(null)}
+          onLoadFailure={() => {
+            window.open(pdfPreview.url, "_blank", "noopener,noreferrer");
+            setPdfPreview(null);
+          }}
+        />
+      )}
+
+      {lightbox && (
+        <ImageLightbox
+          name={lightbox.name}
+          url={lightbox.url}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </div>
   );
 }
 
-function ThumbnailGrid({ label, items }: { label: string; items: PortalFile[] }) {
+function ThumbnailGrid({
+  label,
+  items,
+  onOpen,
+}: {
+  label: string;
+  items: PortalFile[];
+  onOpen: (f: PortalFile) => void;
+}) {
   if (items.length === 0) return null;
   return (
     <div>
@@ -874,11 +920,10 @@ function ThumbnailGrid({ label, items }: { label: string; items: PortalFile[] })
       </p>
       <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
         {items.map((f, i) => (
-          <a
+          <button
             key={`${f.url}-${i}`}
-            href={f.url}
-            target="_blank"
-            rel="noopener noreferrer"
+            type="button"
+            onClick={() => onOpen(f)}
             className="block overflow-hidden rounded-md border border-border bg-muted/60"
           >
             <img
@@ -887,12 +932,13 @@ function ThumbnailGrid({ label, items }: { label: string; items: PortalFile[] })
               loading="lazy"
               className="h-24 w-full object-cover"
             />
-          </a>
+          </button>
         ))}
       </div>
     </div>
   );
 }
+
 
 function FileIcon() {
   return (
