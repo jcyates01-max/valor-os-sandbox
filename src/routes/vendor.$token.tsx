@@ -1,7 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { BrandHeader } from "@/components/valor/estimate-pdf/BrandHeader";
-import { PortalPdfButton } from "@/components/valor/vendor-portal/PortalPdfButton";
+import { PortalEstimateRow } from "@/components/valor/vendor-portal/PortalEstimateRow";
+import {
+  ImageLightbox,
+  PdfViewerOverlay,
+} from "@/components/valor/vendor-portal/PortalOverlays";
+
+/** At most one decimal, trailing zeros dropped (42.099 → 42.1; 16 → 16). */
+function formatQty(q: number | null): string {
+  if (q == null || !isFinite(q)) return "";
+  return String(Math.round(q * 10) / 10);
+}
+
 
 
 export const Route = createFileRoute("/vendor/$token")({
@@ -423,7 +434,6 @@ function VendorPortalContent({
                           <td colSpan={3 + cols.length} className="bg-background px-4 py-4">
                             <ExpandedJob
                               job={job}
-                              cols={cols}
                               thread={thread}
                               vendorName={data.vendor.name}
                               trade={trade}
@@ -493,7 +503,6 @@ function VendorPortalContent({
                     <div className="border-t border-border px-4 py-4">
                       <ExpandedJob
                         job={job}
-                        cols={cols}
                         thread={thread}
                         vendorName={data.vendor.name}
                         trade={trade}
@@ -567,7 +576,7 @@ function DateCell({
   changed?: boolean;
 }) {
   const v = formatCellDate(iso);
-  if (!v) return <ValueCell tone="muted">Not scheduled</ValueCell>;
+  if (!v) return <ValueCell tone="muted">—</ValueCell>;
   return <ValueCell tone={changed ? "teal" : "neutral"}>{v}</ValueCell>;
 }
 
@@ -591,16 +600,30 @@ function LatestUpdate({
 }
 
 
+function selectionsForPanel(
+  trade: string | null,
+  selections: Selections | null,
+): SelectionItem[] {
+  if (!selections) return [];
+  if (trade === "plumbing" || trade === "electric") return [];
+  const match = (label: string) => {
+    const l = label.toLowerCase();
+    if (trade === "granite") return /slab|color/.test(l);
+    if (trade === "gas") return /gas/.test(l);
+    if (trade === "hdpe") return /color|door|handle/.test(l);
+    return false;
+  };
+  return selections.items.filter((i) => match(i.label));
+}
+
 function ExpandedJob({
   job,
-  cols,
   thread,
   vendorName,
   trade,
   projectLabel,
 }: {
   job: Job;
-  cols: DateCol[];
   thread: ThreadEntry[];
   vendorName: string | null;
   trade: string | null;
@@ -615,18 +638,17 @@ function ExpandedJob({
     .filter(Boolean)
     .join(" · ");
 
-  const selections = job.selections ?? null;
+  const panelSelections = selectionsForPanel(trade, job.selections ?? null);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-foreground">{projectLabel}</h2>
-        <PortalPdfButton job={job} trade={trade} projectLabel={projectLabel} />
       </div>
 
       <div>
         <SectionHeading>Details</SectionHeading>
-        <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <dl className="mt-2 grid grid-cols-1 gap-3">
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Address
@@ -639,27 +661,14 @@ function ExpandedJob({
               )}
             </dd>
           </div>
-          {cols.map((c) => (
-            <div key={c.key}>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {c.label}
-              </dt>
-              <dd className="mt-1">
-                <DateCell
-                  iso={dateValue(job, c.key)}
-                  changed={dateChanged(job, c.key)}
-                />
-              </dd>
-            </div>
-          ))}
         </dl>
       </div>
 
-      {selections && selections.items.length > 0 && (
+      {panelSelections.length > 0 && (
         <div>
           <SectionHeading>Selections</SectionHeading>
           <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {selections.items.map((item) => {
+            {panelSelections.map((item) => {
               const missing = item.value == null || String(item.value).trim() === "";
               const isSlab = /slab|color/i.test(item.label);
               const teal =
@@ -689,7 +698,14 @@ function ExpandedJob({
 
       <SliceView slice={job.slice} />
 
-      <FilesSection files={job.files ?? null} />
+      <FilesSection
+        files={job.files ?? null}
+        job={job}
+        trade={trade}
+        projectLabel={projectLabel}
+        tradeLabel={(trade && TRADE_LABEL[trade]) || "Vendor"}
+      />
+
 
 
       {(job.note || thread.length > 0) && (
@@ -782,8 +798,9 @@ function SliceView({ slice }: { slice: Slice }) {
                       {line.name ?? "—"}
                     </td>
                     <td className="px-3 py-2 text-right text-foreground">
-                      {line.quantity ?? ""}
+                      {formatQty(line.quantity)}
                     </td>
+
                     <td className="px-3 py-2 text-foreground">
                       {line.unit ?? ""}
                     </td>
@@ -819,53 +836,99 @@ function SectionHeading({ children }: { children: ReactNode }) {
   );
 }
 
-function FilesSection({ files }: { files: JobFiles | null }) {
+function FilesSection({
+  files,
+  job,
+  trade,
+  projectLabel,
+  tradeLabel,
+}: {
+  files: JobFiles | null;
+  job: Job;
+  trade: string | null;
+  projectLabel: string;
+  tradeLabel: string;
+}) {
   const frameplans = files?.frameplans ?? [];
   const sitePhotos = files?.sitePhotos ?? [];
   const renders = files?.renders ?? [];
-  if (frameplans.length === 0 && sitePhotos.length === 0 && renders.length === 0) {
-    return null;
-  }
+  const [pdfPreview, setPdfPreview] = useState<PortalFile | null>(null);
+  const [lightbox, setLightbox] = useState<PortalFile | null>(null);
 
   return (
     <div>
       <SectionHeading>Files</SectionHeading>
       <div className="mt-3 space-y-5">
-        {frameplans.length > 0 && (
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Frameplans
-            </p>
-            <ul className="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border">
-              {frameplans.map((f, i) => (
-                <li key={`${f.url}-${i}`}>
-                  <a
-                    href={f.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent/40"
-                  >
-                    <FileIcon />
-                    <span className="truncate">{f.name}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Documents
+          </p>
+          <ul className="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border">
+            {frameplans.map((f, i) => (
+              <li key={`${f.url}-${i}`}>
+                <button
+                  type="button"
+                  onClick={() => setPdfPreview(f)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent/40"
+                >
+                  <FileIcon />
+                  <span className="truncate">{f.name}</span>
+                </button>
+              </li>
+            ))}
+            <li>
+              <PortalEstimateRow
+                job={job}
+                trade={trade}
+                projectLabel={projectLabel}
+                tradeLabel={tradeLabel}
+                icon={<FileIcon />}
+              />
+            </li>
+          </ul>
+        </div>
 
-        <ThumbnailGrid label="Site photos" items={sitePhotos} />
-        <ThumbnailGrid label="Renders" items={renders} />
+        <ThumbnailGrid label="Site photos" items={sitePhotos} onOpen={setLightbox} />
+        <ThumbnailGrid label="Renders" items={renders} onOpen={setLightbox} />
 
         <p className="text-xs text-muted-foreground">
           Links refresh each time you open this page.
         </p>
       </div>
+
+      {pdfPreview && (
+        <PdfViewerOverlay
+          title={pdfPreview.name}
+          file={pdfPreview.url}
+          onDownload={() => window.open(pdfPreview.url, "_blank", "noopener,noreferrer")}
+          onClose={() => setPdfPreview(null)}
+          onLoadFailure={() => {
+            window.open(pdfPreview.url, "_blank", "noopener,noreferrer");
+            setPdfPreview(null);
+          }}
+        />
+      )}
+
+      {lightbox && (
+        <ImageLightbox
+          name={lightbox.name}
+          url={lightbox.url}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </div>
   );
 }
 
-function ThumbnailGrid({ label, items }: { label: string; items: PortalFile[] }) {
+function ThumbnailGrid({
+  label,
+  items,
+  onOpen,
+}: {
+  label: string;
+  items: PortalFile[];
+  onOpen: (f: PortalFile) => void;
+}) {
   if (items.length === 0) return null;
   return (
     <div>
@@ -874,11 +937,10 @@ function ThumbnailGrid({ label, items }: { label: string; items: PortalFile[] })
       </p>
       <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
         {items.map((f, i) => (
-          <a
+          <button
             key={`${f.url}-${i}`}
-            href={f.url}
-            target="_blank"
-            rel="noopener noreferrer"
+            type="button"
+            onClick={() => onOpen(f)}
             className="block overflow-hidden rounded-md border border-border bg-muted/60"
           >
             <img
@@ -887,12 +949,13 @@ function ThumbnailGrid({ label, items }: { label: string; items: PortalFile[] })
               loading="lazy"
               className="h-24 w-full object-cover"
             />
-          </a>
+          </button>
         ))}
       </div>
     </div>
   );
 }
+
 
 function FileIcon() {
   return (

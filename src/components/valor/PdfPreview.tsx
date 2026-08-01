@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { Document, Page, pdfjs } from "react-pdf";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import "react-pdf/dist/Page/AnnotationLayer.css";
-import "react-pdf/dist/Page/TextLayer.css";
 import { supabase } from "@/integrations/supabase/client";
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+// pdf.js touches browser-only globals (DOMMatrix), so the renderer is loaded
+// lazily on the client instead of being imported during SSR.
+const PdfCanvas = lazy(() => import("@/components/valor/PdfCanvas"));
+
 
 /**
  * Inline PDF preview backed by PDF.js canvas rendering (via react-pdf).
@@ -115,30 +114,17 @@ export function PdfPreview({
         className="bg-neutral-100 overflow-auto"
       >
         {fileData ? (
-          <div className="flex flex-col items-center gap-3 py-3">
-            <Document
-              file={fileData}
-              onLoadSuccess={({ numPages }) => setNumPages(numPages)}
-              onLoadError={(e) => setError(e.message)}
-              loading={
-                <div className="flex h-32 items-center justify-center">
-                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-[#04bcbc]" />
-                </div>
-              }
-            >
-              {Array.from({ length: numPages ?? 0 }, (_, i) => (
-                <Page
-                  key={`page-${i + 1}`}
-                  pageNumber={i + 1}
-                  width={containerWidth ? Math.max(320, containerWidth - 24) : undefined}
-                  renderAnnotationLayer
-                  renderTextLayer
-                  className="mb-3 shadow-sm bg-white"
-                />
-              ))}
-            </Document>
-          </div>
+          <Suspense
+            fallback={
+              <div className="flex h-32 items-center justify-center">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-[#04bcbc]" />
+              </div>
+            }
+          >
+            <PdfCanvas file={fileData} onLoadError={(m) => setError(m)} />
+          </Suspense>
         ) : (
+
           <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center text-sm text-muted-foreground">
             {loading ? (
               <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-[#04bcbc]" />
