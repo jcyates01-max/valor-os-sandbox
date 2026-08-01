@@ -156,6 +156,7 @@ export function DistributeVendorsDialog({
   const [sharesByTrade, setSharesByTrade] = useState<Record<string, string[]>>({});
   const [reloadKey, setReloadKey] = useState(0);
   const [pendingRemove, setPendingRemove] = useState<RowState | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [removing, setRemoving] = useState(false);
 
 
@@ -691,101 +692,128 @@ export function DistributeVendorsDialog({
             No relevant vendors for this estimate.
           </p>
         ) : (
-          <ul className="space-y-4">
-            {rows.map((r, idx) => (
+          <ul className="space-y-3">
+            {rows.map((r, idx) => {
+              const isOpen = expanded[r.trade] === true;
+              const activeSend = r.sendByVendor[r.vendor.id] ?? null;
+              return (
               <li
                 key={r.trade}
                 className="rounded-md border border-border bg-card p-4 space-y-3"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <Checkbox
                     id={`vendor-${r.vendor.id}`}
                     checked={r.checked}
                     onCheckedChange={(v) => update(idx, { checked: v === true })}
                     disabled={submitting}
-                    className="mt-1"
                   />
-                  <div className="flex-1 min-w-0">
-                    <label
-                      htmlFor={`vendor-${r.vendor.id}`}
-                      className="flex flex-wrap items-baseline gap-2 cursor-pointer"
+                  <label
+                    htmlFor={`vendor-${r.vendor.id}`}
+                    className="cursor-pointer text-sm font-semibold text-foreground"
+                  >
+                    {TRADE_LABEL[r.trade]}
+                  </label>
+                  <select
+                    value={r.vendor.id}
+                    disabled={submitting}
+                    onChange={(e) => {
+                      const next = r.vendorOptions.find((o) => o.id === e.target.value);
+                      if (!next) return;
+                      const send = r.sendByVendor[next.id] ?? null;
+                      update(idx, {
+                        vendor: next,
+                        lastSent: send?.sent_at ?? null,
+                        lastSentFailed: (send?.status ?? "") === "failed",
+                      });
+                    }}
+                    className="max-w-[12rem] rounded-[4px] border border-border bg-background px-2 py-1 text-sm text-foreground"
+                  >
+                    {r.vendorOptions.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name ?? "Vendor"}
+                      </option>
+                    ))}
+                  </select>
+                  {activeSend ? (
+                    <span className="inline-flex items-center rounded-full border border-primary bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                      Sent · {fmtDate(activeSend.sent_at)}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      Not sent yet
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-label={isOpen ? "Collapse" : "Expand"}
+                    onClick={() =>
+                      setExpanded((prev) => ({ ...prev, [r.trade]: !isOpen }))
+                    }
+                    className="ml-auto rounded-[4px] p-1 text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     >
-                      <span className="text-sm font-semibold text-foreground">
-                        {TRADE_LABEL[r.trade]}
-                      </span>
-                    </label>
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <select
-                        value={r.vendor.id}
-                        disabled={submitting}
-                        onChange={(e) => {
-                          const next = r.vendorOptions.find((o) => o.id === e.target.value);
-                          if (!next) return;
-                          const send = r.sendByVendor[next.id] ?? null;
-                          update(idx, {
-                            vendor: next,
-                            lastSent: send?.sent_at ?? null,
-                            lastSentFailed: (send?.status ?? "") === "failed",
-                          });
-                        }}
-                        className="rounded-[4px] border border-border bg-background px-2 py-1 text-sm text-foreground"
-                      >
-                        {r.vendorOptions.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name ?? "Vendor"}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="text-xs text-muted-foreground">
-                        {r.vendor.email ?? "no email"}
-                      </span>
-                      {r.selection && (
-                        <span
-                          className={
-                            "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide " +
-                            (r.selection.complete
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-100 text-amber-900")
-                          }
-                        >
-                          {r.selection.complete
-                            ? "Selections complete"
-                            : `Pending: ${r.selection.missing.join(", ")}`}
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Last sent: {fmtDate(r.lastSent)}
-                      {r.lastSentFailed && (
-                        <span className="text-destructive"> · email failed</span>
-                      )}{" "}
-                      · Last update:{" "}
-                      {r.thread.length > 0
-                        ? fmtStamp(r.thread[r.thread.length - 1].created_at) || "—"
-                        : "—"}
-                    </p>
-
-                    {r.sendByVendor[r.vendor.id] && (
-                      <button
-                        type="button"
-                        disabled={submitting || removing}
-                        onClick={() => setPendingRemove(r)}
-                        className="mt-1 text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-destructive disabled:opacity-50"
-                      >
-                        Remove from this vendor's portal…
-                      </button>
-                    )}
-
-                  </div>
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
                 </div>
+
+                <VendorPhotoStrip
+                  files={shareFiles}
+                  sharedIds={new Set(sharesByTrade[r.trade] ?? [])}
+                  disabled={submitting}
+                  onToggle={(file, next) => void toggleShare(r.trade, file, next)}
+                />
+
+                {isOpen && (
+                  <div className="space-y-3 border-t border-border pt-3">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    {r.vendor.email ?? "no email"}
+                  </span>
+                  {r.selection && (
+                    <span
+                      className={
+                        "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide " +
+                        (r.selection.complete
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-900")
+                      }
+                    >
+                      {r.selection.complete
+                        ? "Selections complete"
+                        : `Pending: ${r.selection.missing.join(", ")}`}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  Last sent: {fmtDate(r.lastSent)}
+                  {r.lastSentFailed && (
+                    <span className="text-destructive"> · email failed</span>
+                  )}{" "}
+                  · Last update:{" "}
+                  {r.thread.length > 0
+                    ? fmtStamp(r.thread[r.thread.length - 1].created_at) || "—"
+                    : "—"}
+                </p>
 
                 {r.trade !== "hdpe" && r.specNote.trim().length > 0 && (
                   <div className="rounded-[4px] bg-muted/50 px-3 py-2">
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                       From estimate
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm italic text-muted-foreground">
+                    <p className="mt-1 whitespace-pre-wrap text-sm font-normal not-italic text-muted-foreground">
                       {r.specNote}
                     </p>
                   </div>
@@ -883,13 +911,6 @@ export function DistributeVendorsDialog({
                   </div>
                 )}
 
-                <VendorPhotoStrip
-                  files={shareFiles}
-                  sharedIds={new Set(sharesByTrade[r.trade] ?? [])}
-                  disabled={submitting}
-                  onToggle={(file, next) => void toggleShare(r.trade, file, next)}
-                />
-
                 {(r.thread.length > 0 || r.earlierCount > 0) && (
                   <div className="space-y-4">
                     {r.earlierCount > 0 && (
@@ -926,9 +947,23 @@ export function DistributeVendorsDialog({
                   />
                 </div>
 
+                {activeSend && (
+                  <button
+                    type="button"
+                    disabled={submitting || removing}
+                    onClick={() => setPendingRemove(r)}
+                    className="text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-destructive disabled:opacity-50"
+                  >
+                    Remove from this vendor's portal…
+                  </button>
+                )}
+                  </div>
+                )}
+
                 {r.error && <p className="text-xs text-destructive">{r.error}</p>}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
 
