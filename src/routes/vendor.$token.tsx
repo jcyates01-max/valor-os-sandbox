@@ -594,11 +594,15 @@ function ExpandedJob({
   cols,
   thread,
   vendorName,
+  trade,
+  projectLabel,
 }: {
   job: Job;
   cols: DateCol[];
   thread: ThreadEntry[];
   vendorName: string | null;
+  trade: string | null;
+  projectLabel: string;
 }) {
   const fullAddress = [
     job.customer.addressLine1,
@@ -613,6 +617,11 @@ function ExpandedJob({
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-foreground">{projectLabel}</h2>
+        <PortalPdfButton job={job} trade={trade} projectLabel={projectLabel} />
+      </div>
+
       <div>
         <SectionHeading>Details</SectionHeading>
         <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
