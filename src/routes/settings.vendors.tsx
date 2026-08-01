@@ -40,6 +40,7 @@ type Vendor = {
   name: string | null;
   email: string | null;
   trade: string;
+  is_favorite: boolean | null;
 };
 
 type VendorLink = {
