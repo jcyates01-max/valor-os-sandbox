@@ -12,6 +12,10 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { actionButtonClasses } from "@/components/valor/ActionButton";
+import {
+  VendorPhotoStrip,
+  type ShareableFile,
+} from "@/components/valor/VendorPhotoStrip";
 
 type TradeKey = "granite" | "plumbing" | "electric" | "gas" | "hdpe";
 
