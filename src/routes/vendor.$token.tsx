@@ -782,8 +782,9 @@ function SliceView({ slice }: { slice: Slice }) {
                       {line.name ?? "—"}
                     </td>
                     <td className="px-3 py-2 text-right text-foreground">
-                      {line.quantity ?? ""}
+                      {formatQty(line.quantity)}
                     </td>
+
                     <td className="px-3 py-2 text-foreground">
                       {line.unit ?? ""}
                     </td>
