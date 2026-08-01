@@ -313,8 +313,10 @@ export function DistributeVendorsDialog({
               )
               .eq("estimate_id", estimateId)
               .in("vendor_id", vendorIds)
+              .is("revoked_at", null)
               .order("sent_at", { ascending: false })
           : { data: [] as SendRow[], error: null };
+
         if (sendsRes.error) throw new Error(sendsRes.error.message);
         const lastByVendor = new Map<string, SendRow>();
         for (const s of (sendsRes.data ?? []) as SendRow[]) {
