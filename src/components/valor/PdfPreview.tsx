@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { Document, Page, pdfjs } from "react-pdf";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import "react-pdf/dist/Page/AnnotationLayer.css";
-import "react-pdf/dist/Page/TextLayer.css";
 import { supabase } from "@/integrations/supabase/client";
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+// pdf.js touches browser-only globals (DOMMatrix), so the renderer is loaded
+// lazily on the client instead of being imported during SSR.
+const PdfCanvas = lazy(() => import("@/components/valor/PdfCanvas"));
+
 
 /**
  * Inline PDF preview backed by PDF.js canvas rendering (via react-pdf).
