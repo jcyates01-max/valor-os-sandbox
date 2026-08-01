@@ -66,7 +66,17 @@ type Job = {
   thread?: ThreadEntry[];
   lastActivityAt?: string | null;
   changed?: Changed | null;
+  files?: JobFiles | null;
 };
+
+type PortalFile = { name: string; url: string };
+
+type JobFiles = {
+  frameplans?: PortalFile[] | null;
+  sitePhotos?: PortalFile[] | null;
+  renders?: PortalFile[] | null;
+};
+
 
 type Changed = {
   requestedDeliveryDate?: boolean;
