@@ -945,6 +945,39 @@ export function DistributeVendorsDialog({
           </button>
         </DialogFooter>
       </DialogContent>
+
+      <AlertDialog
+        open={pendingRemove !== null}
+        onOpenChange={(o) => {
+          if (!o && !removing) setPendingRemove(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove from this vendor's portal?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This hides {projectLabel} from {pendingRemove?.vendor.name ?? "this vendor"}'s
+              portal and withdraws its communicated dates and facts from their view. Emails
+              already sent cannot be recalled, and their portal link stays active for any
+              other jobs. Sending again later re-lists the job.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={removing}
+              onClick={(ev) => {
+                ev.preventDefault();
+                void handleRemove();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {removing ? "Removing…" : "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
+
   );
 }
