@@ -899,7 +899,7 @@ function FilesSection({
           onClose={() => setLightbox(null)}
         />
       )}
-    </div>
+    </section>
   );
 }
 
