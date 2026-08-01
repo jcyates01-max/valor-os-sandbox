@@ -114,7 +114,7 @@ export function PortalEstimateRow({
       {preview && (
         <PdfViewerOverlay
           title={label}
-          file={{ data: preview.data }}
+          file={preview.file}
           onDownload={() => void onDownload()}
           onClose={() => setPreview(null)}
         />
