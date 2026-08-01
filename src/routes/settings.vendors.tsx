@@ -97,7 +97,7 @@ function VendorSettings() {
 
   const load = useCallback(async () => {
     const [v, l] = await Promise.all([
-      supabase.from("vendors").select("id, name, email, trade"),
+      supabase.from("vendors").select("id, name, email, trade, is_favorite"),
       supabase
         .from("vendor_links")
         .select(
@@ -123,15 +123,45 @@ function VendorSettings() {
 
   const grouped = useMemo(() => {
     const list = vendors ?? [];
-    const known = TRADE_ORDER.filter((t) => list.some((v) => v.trade === t));
     const extras = Array.from(
       new Set(list.map((v) => v.trade).filter((t) => !TRADE_ORDER.includes(t as never))),
     ).sort();
-    return [...known, ...extras].map((trade) => ({
+    return [...TRADE_ORDER, ...extras].map((trade) => ({
       trade,
-      vendors: list.filter((v) => v.trade === trade),
+      vendors: list
+        .filter((v) => v.trade === trade)
+        .sort((a, b) => {
+          if (!!a.is_favorite !== !!b.is_favorite) return a.is_favorite ? -1 : 1;
+          return (a.name ?? "").localeCompare(b.name ?? "");
+        }),
     }));
   }, [vendors]);
+
+  async function setFavorite(vendor: Vendor) {
+    setError(null);
+    const siblings = (vendors ?? []).filter(
+      (v) => v.trade === vendor.trade && v.id !== vendor.id && v.is_favorite,
+    );
+    for (const s of siblings) {
+      const { error: e } = await supabase
+        .from("vendors")
+        .update({ is_favorite: false })
+        .eq("id", s.id);
+      if (e) {
+        setError(e.message);
+        return;
+      }
+    }
+    const { error: e2 } = await supabase
+      .from("vendors")
+      .update({ is_favorite: !vendor.is_favorite })
+      .eq("id", vendor.id);
+    if (e2) {
+      setError(e2.message);
+      return;
+    }
+    await load();
+  }
 
   return (
     <section>
@@ -142,7 +172,8 @@ function VendorSettings() {
         Vendors
       </h2>
       <p className="mb-6 text-sm text-muted-foreground">
-        One vendor per trade. Trade assignment is fixed and cannot be changed here.
+        Multiple vendors per trade. Star one favorite per trade. Trade assignment is fixed
+        at creation and cannot be changed here.
       </p>
 
       {error && (
@@ -169,13 +200,112 @@ function VendorSettings() {
                   link={links.find((l) => l.vendor_id === vendor.id) ?? null}
                   onChanged={load}
                   onError={setError}
+                  onToggleFavorite={() => setFavorite(vendor)}
                 />
               ))}
+              <AddVendorCard trade={group.trade} onChanged={load} onError={setError} />
             </div>
           </div>
         ))}
       </div>
     </section>
+  );
+}
+
+function AddVendorCard({
+  trade,
+  onChanged,
+  onError,
+}: {
+  trade: string;
+  onChanged: () => Promise<void>;
+  onError: (m: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function create() {
+    setSaving(true);
+    onError(null);
+    const { error } = await supabase.from("vendors").insert({
+      name: name.trim() || null,
+      email: email.trim() || null,
+      trade,
+      is_favorite: false,
+    });
+    setSaving(false);
+    if (error) {
+      onError(error.message);
+      return;
+    }
+    setName("");
+    setEmail("");
+    setOpen(false);
+    await onChanged();
+  }
+
+  if (!open) {
+    return (
+      <ActionButton variant="secondary" onClick={() => setOpen(true)}>
+        <Plus className="h-3.5 w-3.5" />
+        Add vendor
+      </ActionButton>
+    );
+  }
+
+  return (
+    <div className="rounded-md border border-dashed border-border bg-background p-5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Name
+          </label>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Email
+          </label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Trade: {TRADE_LABELS[trade] ?? trade} (fixed)
+      </p>
+      <div className="mt-4 flex items-center gap-2">
+        <ActionButton
+          variant="primary"
+          disabled={saving || (!name.trim() && !email.trim())}
+          onClick={create}
+        >
+          <Check className="h-3.5 w-3.5" />
+          {saving ? "Adding…" : "Add vendor"}
+        </ActionButton>
+        <ActionButton
+          variant="secondary"
+          disabled={saving}
+          onClick={() => {
+            setName("");
+            setEmail("");
+            setOpen(false);
+          }}
+        >
+          <X className="h-3.5 w-3.5" />
+          Cancel
+        </ActionButton>
+      </div>
+    </div>
   );
 }
 
