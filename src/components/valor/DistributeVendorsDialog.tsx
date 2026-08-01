@@ -754,6 +754,18 @@ export function DistributeVendorsDialog({
                         ? fmtStamp(r.thread[r.thread.length - 1].created_at) || "—"
                         : "—"}
                     </p>
+
+                    {r.sendByVendor[r.vendor.id] && (
+                      <button
+                        type="button"
+                        disabled={submitting || removing}
+                        onClick={() => setPendingRemove(r)}
+                        className="mt-1 text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-destructive disabled:opacity-50"
+                      >
+                        Remove from this vendor's portal…
+                      </button>
+                    )}
+
                   </div>
                 </div>
 
