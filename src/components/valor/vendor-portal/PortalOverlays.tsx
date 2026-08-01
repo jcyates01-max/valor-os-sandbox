@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
+import { downloadUrl } from "./portalDownload";
 
 const PdfCanvas = lazy(() => import("@/components/valor/PdfCanvas"));
 
