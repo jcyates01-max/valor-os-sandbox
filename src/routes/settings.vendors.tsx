@@ -314,11 +314,13 @@ function VendorCard({
   link,
   onChanged,
   onError,
+  onToggleFavorite,
 }: {
   vendor: Vendor;
   link: VendorLink | null;
   onChanged: () => Promise<void>;
   onError: (m: string | null) => void;
+  onToggleFavorite: () => void | Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(vendor.name ?? "");
