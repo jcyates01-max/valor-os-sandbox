@@ -567,7 +567,7 @@ function DateCell({
   changed?: boolean;
 }) {
   const v = formatCellDate(iso);
-  if (!v) return <ValueCell tone="muted">Not scheduled</ValueCell>;
+  if (!v) return <ValueCell tone="muted">—</ValueCell>;
   return <ValueCell tone={changed ? "teal" : "neutral"}>{v}</ValueCell>;
 }
 
