@@ -177,19 +177,32 @@ export function VendorDocument({
           </View>
         )}
 
+        {(extras ?? [])
+          .filter((e) => e.items.length > 0)
+          .map((e) => (
+            <View key={e.title} style={styles.callout}>
+              <Text style={styles.calloutTitle}>{e.title}</Text>
+              <View style={{ marginTop: 4 }}>
+                {e.items.map((it, i) => (
+                  <Text key={i}>{it}</Text>
+                ))}
+              </View>
+            </View>
+          ))}
+
         <View style={styles.tableHeader}>
           <Text style={[styles.th, styles.colDesc]}>Description</Text>
           <Text style={[styles.th, styles.colQty, styles.right]}>Qty / Unit</Text>
         </View>
         {rows.map((r) => {
-          const label = vendorLineLabel(r, vendor);
+          const rowLabel = vendorLineLabel(r, vendor);
           const qtyText =
             r.quantity == null
               ? DASH
               : `${Number(r.quantity)}${r.unit ? ` ${r.unit}` : ""}`;
           return (
             <View key={r.id} style={styles.row}>
-              <Text style={[styles.cell, styles.colDesc]}>{label}</Text>
+              <Text style={[styles.cell, styles.colDesc]}>{rowLabel}</Text>
               <Text style={[styles.cell, styles.colQty, styles.right]}>{qtyText}</Text>
             </View>
           );
@@ -197,10 +210,11 @@ export function VendorDocument({
 
         {vendorNote && vendorNote.trim().length > 0 && (
           <View style={styles.noteBox}>
-            <Text style={styles.noteLabel}>{VENDOR_LABELS[vendor]} Note</Text>
+            <Text style={styles.noteLabel}>{label} Note</Text>
             <Text style={styles.noteBody}>{vendorNote}</Text>
           </View>
         )}
+
       </Page>
     </Document>
   );
