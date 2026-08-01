@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
+import { downloadUrl } from "./portalDownload";
 
 const PdfCanvas = lazy(() => import("@/components/valor/PdfCanvas"));
 
@@ -119,21 +120,33 @@ export function ImageLightbox({
   url: string;
   onClose: () => void;
 }) {
+  const [saving, setSaving] = useState(false);
+
+  async function onDownload() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await downloadUrl(url, name);
+    } catch (err) {
+      console.error("[ImageLightbox] download failed:", err);
+    }
+    setSaving(false);
+  }
+
   return (
     <Overlay
       title={name}
       onClose={onClose}
       action={
-        <a
-          href={url}
-          download={name}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+        <button
+          type="button"
+          onClick={() => void onDownload()}
+          disabled={saving}
+          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-60"
         >
           <Download className="h-3.5 w-3.5" />
           Download
-        </a>
+        </button>
       }
     >
       <div className="flex items-center justify-center p-3">
@@ -142,3 +155,4 @@ export function ImageLightbox({
     </Overlay>
   );
 }
+

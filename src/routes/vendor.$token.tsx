@@ -6,6 +6,7 @@ import {
   ImageLightbox,
   PdfViewerOverlay,
 } from "@/components/valor/vendor-portal/PortalOverlays";
+import { downloadUrl } from "@/components/valor/vendor-portal/portalDownload";
 
 /** At most one decimal, trailing zeros dropped (42.099 → 42.1; 16 → 16). */
 function formatQty(q: number | null): string {
@@ -14,6 +15,38 @@ function formatQty(q: number | null): string {
 }
 
 
+
+/**
+ * Portal-scoped error view. The vendor has no account and no home page, so the
+ * only affordance is retrying the same tokenized URL. This does not touch the
+ * app's shared error boundary.
+ */
+function VendorPortalError({ error }: { error: Error }) {
+  console.error(error);
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="max-w-md text-center">
+        <BrandHeader />
+        <h1 className="mt-6 text-xl font-semibold tracking-tight text-foreground">
+          This page didn't load
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Your project details couldn't be loaded just now. Please try again — your
+          link is still valid.
+        </p>
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/vendor/$token")({
   head: () => ({
@@ -28,7 +61,9 @@ export const Route = createFileRoute("/vendor/$token")({
     ],
   }),
   component: VendorPortalPage,
+  errorComponent: VendorPortalError,
 });
+
 
 type Slice =
   | {
@@ -884,7 +919,11 @@ function FilesSection({
         <PdfViewerOverlay
           title={pdfPreview.name}
           file={pdfPreview.url}
-          onDownload={() => window.open(pdfPreview.url, "_blank", "noopener,noreferrer")}
+          onDownload={() => {
+            void downloadUrl(pdfPreview.url, pdfPreview.name).catch((err) =>
+              console.error("[VendorPortal] download failed:", err),
+            );
+          }}
           onClose={() => setPdfPreview(null)}
           onLoadFailure={() => {
             window.open(pdfPreview.url, "_blank", "noopener,noreferrer");
