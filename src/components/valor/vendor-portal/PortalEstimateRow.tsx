@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Download, Eye, Loader2 } from "lucide-react";
 import type { PortalJobForPdf } from "./portalPdfMapping";
 import { PdfViewerOverlay } from "./PortalOverlays";
+import { downloadBlob } from "./portalDownload";
 
 /**
  * "Estimate — {trade} (PDF)" file row. The PDF engine is imported only on
@@ -22,7 +23,15 @@ export function PortalEstimateRow({
 }) {
   const [busy, setBusy] = useState<"preview" | "download" | null>(null);
   const [error, setError] = useState(false);
-  const [preview, setPreview] = useState<{ data: ArrayBuffer; filename: string } | null>(null);
+  // `file` is kept as one stable object: react-pdf detaches the ArrayBuffer it
+  // parses, so re-creating `{ data }` on any re-render would make the viewer
+  // reload a detached buffer and throw. `blob` is an independent copy used for
+  // downloads, so saving never disturbs the open viewer.
+  const [preview, setPreview] = useState<{
+    file: { data: ArrayBuffer };
+    blob: Blob;
+    filename: string;
+  } | null>(null);
 
   async function build() {
     const mod = await import("./generatePortalVendorPdf");
@@ -35,7 +44,7 @@ export function PortalEstimateRow({
     setError(false);
     try {
       const { blob, filename } = await build();
-      setPreview({ data: await blob.arrayBuffer(), filename });
+      setPreview({ file: { data: await blob.arrayBuffer() }, blob, filename });
     } catch (err) {
       console.error("[PortalEstimateRow] preview failed:", err);
       setError(true);
@@ -48,15 +57,19 @@ export function PortalEstimateRow({
     setBusy("download");
     setError(false);
     try {
-      const { blob, filename } = await build();
-      const mod = await import("./generatePortalVendorPdf");
-      mod.downloadBlob(blob, filename);
+      if (preview) {
+        downloadBlob(preview.blob, preview.filename);
+      } else {
+        const { blob, filename } = await build();
+        downloadBlob(blob, filename);
+      }
     } catch (err) {
       console.error("[PortalEstimateRow] download failed:", err);
       setError(true);
     }
     setBusy(null);
   }
+
 
   const label = `Estimate — ${tradeLabel} (PDF)`;
 
