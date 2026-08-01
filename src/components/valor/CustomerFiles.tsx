@@ -8,6 +8,7 @@ import {
   type CustomerFileType,
 } from "@/lib/customerFiles";
 import { ActionButton, actionButtonClasses } from "./ActionButton";
+import { TradeShareChips, fetchFileShares } from "./TradeShareChips";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -169,6 +170,28 @@ export function CustomerFiles({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const showShareChips = active === "site_picture" || active === "render";
+  const [shares, setShares] = useState<Record<string, string[]>>({});
+
+  useEffect(() => {
+    if (!showShareChips || !files || files.length === 0) {
+      setShares({});
+      return;
+    }
+    let cancelled = false;
+    fetchFileShares(files.map((f) => f.id))
+      .then((m) => {
+        if (!cancelled) setShares(m);
+      })
+      .catch(() => {
+        if (!cancelled) setShares({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showShareChips, files]);
+
 
   useEffect(() => {
     setWarning(null);
@@ -342,41 +365,60 @@ export function CustomerFiles({
           No files yet.
         </p>
       ) : (
-        <ul className="divide-y divide-border">
-          {files.map((f) => (
-            <li
-              key={f.id}
-              className="flex items-center gap-3 py-2"
-            >
-              <FileThumbnail
-                file={f}
-                onClick={getIsImage(f) ? () => setPreviewFile(f) : undefined}
-              />
-              <span className="flex-1 truncate text-sm text-foreground">
-                {f.file_name ?? f.storage_path.split("/").pop()}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label={`Download ${f.file_name ?? "file"}`}
-                  onClick={() => void handleDownload(f)}
-                  className="rounded p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                >
-                  <Download className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete ${f.file_name ?? "file"}`}
-                  onClick={() => setPendingDelete(f)}
-                  className="rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          {showShareChips && (
+            <p className="text-xs text-muted-foreground">
+              Shared files appear on that trade's vendor portal for this
+              customer's distributed jobs.
+            </p>
+          )}
+          <ul className="divide-y divide-border">
+            {files.map((f) => (
+              <li key={f.id} className="flex flex-col gap-2 py-2">
+                <div className="flex items-center gap-3">
+                  <FileThumbnail
+                    file={f}
+                    onClick={getIsImage(f) ? () => setPreviewFile(f) : undefined}
+                  />
+                  <span className="flex-1 truncate text-sm text-foreground">
+                    {f.file_name ?? f.storage_path.split("/").pop()}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label={`Download ${f.file_name ?? "file"}`}
+                      onClick={() => void handleDownload(f)}
+                      className="rounded p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                    >
+                      <Download className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${f.file_name ?? "file"}`}
+                      onClick={() => setPendingDelete(f)}
+                      className="rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                {showShareChips && (
+                  <div className="pl-[3.25rem]">
+                    <TradeShareChips
+                      fileId={f.id}
+                      trades={shares[f.id] ?? []}
+                      onChange={(id, next) =>
+                        setShares((prev) => ({ ...prev, [id]: next }))
+                      }
+                    />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
+
 
       {previewFile && (
         <div
