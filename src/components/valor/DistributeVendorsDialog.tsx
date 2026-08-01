@@ -143,6 +143,10 @@ export function DistributeVendorsDialog({
   const [submitting, setSubmitting] = useState(false);
   const [shareFiles, setShareFiles] = useState<ShareableFile[]>([]);
   const [sharesByTrade, setSharesByTrade] = useState<Record<string, string[]>>({});
+  const [reloadKey, setReloadKey] = useState(0);
+  const [pendingRemove, setPendingRemove] = useState<RowState | null>(null);
+  const [removing, setRemoving] = useState(false);
+
 
   // Photo/render sharing: trade-keyed, independent of vendor selection.
   useEffect(() => {
