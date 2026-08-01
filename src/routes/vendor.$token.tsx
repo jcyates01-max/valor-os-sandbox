@@ -884,7 +884,11 @@ function FilesSection({
         <PdfViewerOverlay
           title={pdfPreview.name}
           file={pdfPreview.url}
-          onDownload={() => window.open(pdfPreview.url, "_blank", "noopener,noreferrer")}
+          onDownload={() => {
+            void downloadUrl(pdfPreview.url, pdfPreview.name).catch((err) =>
+              console.error("[VendorPortal] download failed:", err),
+            );
+          }}
           onClose={() => setPdfPreview(null)}
           onLoadFailure={() => {
             window.open(pdfPreview.url, "_blank", "noopener,noreferrer");
