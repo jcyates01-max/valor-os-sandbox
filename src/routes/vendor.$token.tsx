@@ -423,7 +423,6 @@ function VendorPortalContent({
                           <td colSpan={3 + cols.length} className="bg-background px-4 py-4">
                             <ExpandedJob
                               job={job}
-                              cols={cols}
                               thread={thread}
                               vendorName={data.vendor.name}
                               trade={trade}
@@ -493,7 +492,6 @@ function VendorPortalContent({
                     <div className="border-t border-border px-4 py-4">
                       <ExpandedJob
                         job={job}
-                        cols={cols}
                         thread={thread}
                         vendorName={data.vendor.name}
                         trade={trade}
