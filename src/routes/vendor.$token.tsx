@@ -621,14 +621,9 @@ function ExpandedJob({
   const panelSelections = selectionsForPanel(trade, job.selections ?? null);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-foreground">{projectLabel}</h2>
-      </div>
-
-      <div>
-        <SectionHeading>Details</SectionHeading>
-        <dl className="mt-2 grid grid-cols-1 gap-3">
+    <div className="space-y-6">
+      <SectionCard title="Details">
+        <dl className="grid grid-cols-1 gap-3">
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Address
@@ -642,12 +637,11 @@ function ExpandedJob({
             </dd>
           </div>
         </dl>
-      </div>
+      </SectionCard>
 
       {panelSelections.length > 0 && (
-        <div>
-          <SectionHeading>Selections</SectionHeading>
-          <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <SectionCard title="Selections">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {panelSelections.map((item) => {
               const missing = item.value == null || String(item.value).trim() === "";
               const isSlab = /slab|color/i.test(item.label);
@@ -673,10 +667,12 @@ function ExpandedJob({
               );
             })}
           </dl>
-        </div>
+        </SectionCard>
       )}
 
-      <SliceView slice={job.slice} />
+      <SectionCard title="Scope">
+        <SliceView slice={job.slice} />
+      </SectionCard>
 
       <FilesSection
         files={job.files ?? null}
@@ -686,18 +682,15 @@ function ExpandedJob({
         tradeLabel={(trade && TRADE_LABEL[trade]) || "Vendor"}
       />
 
-
-
       {(job.note || thread.length > 0) && (
-        <div>
-          <SectionHeading>Notes &amp; updates</SectionHeading>
-          <div className="mt-2 space-y-4">
+        <SectionCard title="Notes &amp; updates">
+          <div className="space-y-4">
             {job.note && (
               <div className="rounded-md bg-muted/50 px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   From estimate
                 </div>
-                <p className="mt-1 whitespace-pre-wrap text-sm italic text-muted-foreground">
+                <p className="mt-1 whitespace-pre-wrap text-sm font-normal not-italic text-muted-foreground">
                   {job.note}
                 </p>
               </div>
@@ -726,7 +719,7 @@ function ExpandedJob({
               );
             })}
           </div>
-        </div>
+        </SectionCard>
       )}
     </div>
   );
