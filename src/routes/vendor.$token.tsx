@@ -494,7 +494,10 @@ function VendorPortalContent({
                         cols={cols}
                         thread={thread}
                         vendorName={data.vendor.name}
+                        trade={trade}
+                        projectLabel={names.get(job.estimateId) ?? "Project"}
                       />
+
                     </div>
                   )}
                 </li>
