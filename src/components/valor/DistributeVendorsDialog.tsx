@@ -35,6 +35,7 @@ type VendorRow = {
   name: string | null;
   email: string | null;
   trade: string | null;
+  is_favorite?: boolean | null;
 };
 
 type LineRow = {
@@ -63,6 +64,8 @@ type Selection = { complete: boolean; missing: string[] } | null;
 type RowState = {
   trade: TradeKey;
   vendor: VendorRow;
+  vendorOptions: VendorRow[];
+  sendByVendor: Record<string, SendRow>;
   checked: boolean;
   specNote: string;
   thread: ThreadNote[];
@@ -204,7 +207,7 @@ export function DistributeVendorsDialog({
 
         const vendorsRes = await supabase
           .from("vendors")
-          .select("id, name, email, trade")
+          .select("id, name, email, trade, is_favorite")
           .in("trade", trades);
         if (vendorsRes.error) throw new Error(vendorsRes.error.message);
         const vendors = (vendorsRes.data ?? []) as VendorRow[];
@@ -321,19 +324,41 @@ export function DistributeVendorsDialog({
           return { complete: missing.length === 0, missing };
         }
 
+        const orderedSends = (sendsRes.data ?? []) as SendRow[];
+
         const built: RowState[] = [];
         for (const trade of trades) {
-          const v = vendors.find((x) => x.trade === trade);
-          if (!v) continue;
+          const options = vendors
+            .filter((x) => x.trade === trade)
+            .sort((a, b) => {
+              const fa = a.is_favorite ? 0 : 1;
+              const fb = b.is_favorite ? 0 : 1;
+              if (fa !== fb) return fa - fb;
+              return (a.name ?? "").localeCompare(b.name ?? "");
+            });
+          if (options.length === 0) continue;
+          const optionIds = new Set(options.map((o) => o.id));
+          const newestSend = orderedSends.find((s) => optionIds.has(s.vendor_id)) ?? null;
+          const v =
+            (newestSend ? options.find((o) => o.id === newestSend.vendor_id) : null) ??
+            options.find((o) => o.is_favorite) ??
+            options[0];
           const specNote =
             trade === "hdpe"
               ? ""
               : ((job[NOTE_COLUMN[trade] as keyof typeof job] as string | null) ?? "");
           const all = notesByTrade.get(trade) ?? [];
           const lastSend = lastByVendor.get(v.id) ?? null;
+          const sendByVendor: Record<string, SendRow> = {};
+          for (const o of options) {
+            const s = lastByVendor.get(o.id);
+            if (s) sendByVendor[o.id] = s;
+          }
           built.push({
             trade,
             vendor: v,
+            vendorOptions: options,
+            sendByVendor,
             checked: false,
             specNote: specNote ?? "",
             thread: all.slice(-3),
@@ -344,10 +369,10 @@ export function DistributeVendorsDialog({
             templateDate: "",
             installDate: "",
             requestedDeliveryDate: "",
-            roughInDate: lastSend?.rough_in_date ?? "",
-            finalDate: lastSend?.final_date ?? "",
-            materialSelection: lastSend?.material_selection ?? "",
-            selection: selectionFor(trade, lastSend),
+            roughInDate: newestSend?.rough_in_date ?? "",
+            finalDate: newestSend?.final_date ?? "",
+            materialSelection: newestSend?.material_selection ?? "",
+            selection: selectionFor(trade, newestSend),
             error: null,
           });
         }
@@ -538,7 +563,7 @@ export function DistributeVendorsDialog({
           <ul className="space-y-4">
             {rows.map((r, idx) => (
               <li
-                key={r.vendor.id}
+                key={r.trade}
                 className="rounded-md border border-border bg-card p-4 space-y-3"
               >
                 <div className="flex items-start gap-3">
@@ -555,8 +580,31 @@ export function DistributeVendorsDialog({
                       className="flex flex-wrap items-baseline gap-2 cursor-pointer"
                     >
                       <span className="text-sm font-semibold text-foreground">
-                        {TRADE_LABEL[r.trade]} — {r.vendor.name ?? "Vendor"}
+                        {TRADE_LABEL[r.trade]}
                       </span>
+                    </label>
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <select
+                        value={r.vendor.id}
+                        disabled={submitting}
+                        onChange={(e) => {
+                          const next = r.vendorOptions.find((o) => o.id === e.target.value);
+                          if (!next) return;
+                          const send = r.sendByVendor[next.id] ?? null;
+                          update(idx, {
+                            vendor: next,
+                            lastSent: send?.sent_at ?? null,
+                            lastSentFailed: (send?.status ?? "") === "failed",
+                          });
+                        }}
+                        className="rounded-[4px] border border-border bg-background px-2 py-1 text-sm text-foreground"
+                      >
+                        {r.vendorOptions.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name ?? "Vendor"}
+                          </option>
+                        ))}
+                      </select>
                       <span className="text-xs text-muted-foreground">
                         {r.vendor.email ?? "no email"}
                       </span>
@@ -574,7 +622,7 @@ export function DistributeVendorsDialog({
                             : `Pending: ${r.selection.missing.join(", ")}`}
                         </span>
                       )}
-                    </label>
+                    </div>
 
                     <p className="text-xs text-muted-foreground mt-0.5">
                       Last sent: {fmtDate(r.lastSent)}
