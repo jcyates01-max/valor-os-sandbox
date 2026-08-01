@@ -683,7 +683,7 @@ function ExpandedJob({
       />
 
       {(job.note || thread.length > 0) && (
-        <SectionCard title="Notes &amp; updates">
+        <SectionCard title="Notes & updates">
           <div className="space-y-4">
             {job.note && (
               <div className="rounded-md bg-muted/50 px-3 py-2">
@@ -801,11 +801,21 @@ function Field({ label, value }: { label: string; value: string | null }) {
 
 function SectionHeading({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-6 border-b border-border pb-2 first:mt-0">
-      <h2 className="text-sm font-semibold uppercase tracking-widest text-foreground">
+    <div className="flex items-center gap-2">
+      <span aria-hidden="true" className="h-4 w-[3px] shrink-0 rounded-full bg-teal" />
+      <h2 className="text-xs font-semibold uppercase tracking-widest text-foreground">
         {children}
       </h2>
     </div>
+  );
+}
+
+function SectionCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-lg border border-border bg-card p-4">
+      <SectionHeading>{title}</SectionHeading>
+      <div className="mt-3">{children}</div>
+    </section>
   );
 }
 
